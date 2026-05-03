@@ -1,0 +1,59 @@
+package com.purefit.app.data.api
+
+import android.content.Context
+import com.purefit.app.data.local.TokenDataStore
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+object ApiClient {
+
+    private const val BASE_URL = "http://192.168.2.70:5205/"
+
+    private val loggingInterceptor = HttpLoggingInterceptor().apply {
+        level = HttpLoggingInterceptor.Level.BODY
+    }
+
+    // Base retrofit without authenticator — used only for auth endpoints (login, refresh)
+    private val baseRetrofit = Retrofit.Builder()
+        .baseUrl(BASE_URL)
+        .client(
+            OkHttpClient.Builder()
+                .addInterceptor(loggingInterceptor)
+                .build()
+        )
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+
+    val authApi: AuthApi = baseRetrofit.create(AuthApi::class.java)
+
+    // Authenticated retrofit — initialized once with context
+    private var _profileApi: ProfileApi? = null
+    private var _exerciseApi: ExerciseApi? = null
+    private var _muscleApi: MuscleApi? = null
+
+    val profileApi: ProfileApi get() = _profileApi!!
+    val exerciseApi: ExerciseApi get() = _exerciseApi!!
+    val muscleApi: MuscleApi get() = _muscleApi!!
+
+    fun init(context: Context) {
+        if (_profileApi != null) return
+
+        val tokenDataStore = TokenDataStore(context)
+        val authenticatedClient = OkHttpClient.Builder()
+            .addInterceptor(loggingInterceptor)
+            .authenticator(TokenAuthenticator(tokenDataStore))
+            .build()
+
+        val authenticatedRetrofit = Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(authenticatedClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+
+        _profileApi = authenticatedRetrofit.create(ProfileApi::class.java)
+        _exerciseApi = authenticatedRetrofit.create(ExerciseApi::class.java)
+        _muscleApi  = authenticatedRetrofit.create(MuscleApi::class.java)
+    }
+}
