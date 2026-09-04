@@ -33,7 +33,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
 import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
-import com.purefit.app.ui.theme.*
+import com.purefit.app.ui.theme.Error
+import com.purefit.app.ui.theme.Lime
+import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -42,6 +44,7 @@ fun LoginScreen(
     onLoggedIn: () -> Unit = {},
     onNeedsProfile: () -> Unit = {}
 ) {
+    val colors = LocalAppColors.current
     val context = LocalContext.current
     val viewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context))
     val uiState by viewModel.uiState.collectAsState()
@@ -85,7 +88,7 @@ fun LoginScreen(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Black)
+        modifier = Modifier.fillMaxSize().background(colors.background)
     ) {
         Column(
             modifier = Modifier
@@ -103,13 +106,13 @@ fun LoginScreen(
                             withStyle(SpanStyle(color = Lime)) { append("back") }
                         },
                         style = MaterialTheme.typography.headlineLarge,
-                        color = White
+                        color = colors.onBackground
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "Sign in to continue your journey",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -179,7 +182,7 @@ fun LoginScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Don't have an account? ", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                        Text("Don't have an account? ", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = onNavigateToRegister) {
                             Text("Sign Up", color = Lime)
                         }
@@ -192,12 +195,13 @@ fun LoginScreen(
 
 @Composable
 internal fun GoogleSignInButton(isLoading: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalAppColors.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(SurfaceVariant)
-            .border(1.dp, TextHint, RoundedCornerShape(14.dp))
+            .background(colors.surfaceVariant)
+            .border(1.dp, colors.textHint, RoundedCornerShape(14.dp))
             .clickable(enabled = !isLoading, onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
@@ -216,7 +220,7 @@ internal fun GoogleSignInButton(isLoading: Boolean = false, onClick: () -> Unit)
             Text(
                 text = "Continue with Google",
                 style = MaterialTheme.typography.titleSmall,
-                color = White,
+                color = colors.onBackground,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -225,13 +229,14 @@ internal fun GoogleSignInButton(isLoading: Boolean = false, onClick: () -> Unit)
 
 @Composable
 internal fun OrDivider() {
+    val colors = LocalAppColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.weight(1f).height(1.dp).background(TextHint.copy(alpha = 0.3f)))
-        Text("or", style = MaterialTheme.typography.bodySmall, color = TextHint)
-        Box(Modifier.weight(1f).height(1.dp).background(TextHint.copy(alpha = 0.3f)))
+        Box(Modifier.weight(1f).height(1.dp).background(colors.textHint.copy(alpha = 0.3f)))
+        Text("or", style = MaterialTheme.typography.bodySmall, color = colors.textHint)
+        Box(Modifier.weight(1f).height(1.dp).background(colors.textHint.copy(alpha = 0.3f)))
     }
 }

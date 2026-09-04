@@ -7,6 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,12 +28,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.purefit.app.data.api.models.WeightEntryDto
 import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
-import com.purefit.app.ui.theme.*
+import com.purefit.app.ui.theme.AppColors
+import com.purefit.app.ui.theme.Error
+import com.purefit.app.ui.theme.Lime
+import com.purefit.app.ui.theme.LocalAppColors
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun ProgressScreen() {
+fun ProgressScreen(onBack: (() -> Unit)? = null) {
+    val colors = LocalAppColors.current
     val context = LocalContext.current
     val viewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory(context))
     val uiState by viewModel.uiState.collectAsState()
@@ -51,18 +57,23 @@ fun ProgressScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(colors.background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 56.dp, bottom = 32.dp)
     ) {
-        Text("Progress", style = MaterialTheme.typography.headlineLarge, color = White)
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.onBackground)
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        Text("Progress", style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
         Spacer(Modifier.height(4.dp))
-        Text("Track your weight over time", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text("Track your weight over time", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
 
         Spacer(Modifier.height(28.dp))
 
-        // Current weight card
         val latest = uiState.weightHistory.lastOrNull()
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -72,11 +83,11 @@ fun ProgressScreen() {
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Card)
+                    .background(colors.card)
                     .padding(20.dp)
             ) {
                 Column {
-                    Text("Current weight", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Current weight", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
@@ -87,7 +98,7 @@ fun ProgressScreen() {
                         )
                         if (latest != null) {
                             Spacer(Modifier.width(4.dp))
-                            Text("kg", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                            Text("kg", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                         }
                     }
                     if (uiState.weightHistory.size >= 2) {
@@ -107,19 +118,19 @@ fun ProgressScreen() {
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Card)
+                    .background(colors.card)
                     .padding(20.dp)
             ) {
                 Column {
-                    Text("Entries", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Entries", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = uiState.weightHistory.size.toString(),
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,
-                        color = White
+                        color = colors.onBackground
                     )
-                    Text("total logs", style = MaterialTheme.typography.labelSmall, color = TextHint)
+                    Text("total logs", style = MaterialTheme.typography.labelSmall, color = colors.textHint)
                 }
             }
         }
@@ -131,32 +142,29 @@ fun ProgressScreen() {
             onClick = { showDialog = true }
         )
 
-        // Chart
         if (uiState.weightHistory.size >= 2) {
             Spacer(Modifier.height(28.dp))
-            Text("History", style = MaterialTheme.typography.titleMedium, color = White)
+            Text("History", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
             Spacer(Modifier.height(12.dp))
-            WeightChart(entries = uiState.weightHistory)
+            WeightChart(entries = uiState.weightHistory, colors = colors)
         }
 
-        // Recent entries list
         if (uiState.weightHistory.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
-            Text("Recent entries", style = MaterialTheme.typography.titleMedium, color = White)
+            Text("Recent entries", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
             Spacer(Modifier.height(12.dp))
             uiState.weightHistory.reversed().take(10).forEach { entry ->
-                WeightLogRow(entry)
+                WeightLogRow(entry, colors)
                 Spacer(Modifier.height(8.dp))
             }
         }
     }
 
-    // Log weight dialog
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false; weightInput = ""; weightError = null },
-            containerColor = Surface,
-            title = { Text("Log Weight", color = White) },
+            containerColor = colors.surface,
+            title = { Text("Log Weight", color = colors.onBackground) },
             text = {
                 Column {
                     PureFitTextField(
@@ -186,7 +194,7 @@ fun ProgressScreen() {
             },
             dismissButton = {
                 TextButton(onClick = { showDialog = false; weightInput = ""; weightError = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text("Cancel", color = colors.textSecondary)
                 }
             }
         )
@@ -194,16 +202,16 @@ fun ProgressScreen() {
 }
 
 @Composable
-private fun WeightChart(entries: List<WeightEntryDto>) {
+private fun WeightChart(entries: List<WeightEntryDto>, colors: AppColors) {
     val limeColor = Lime
-    val hintColor = TextHint
+    val hintColor = colors.textHint
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(180.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Card)
+            .background(colors.card)
             .padding(16.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -220,13 +228,11 @@ private fun WeightChart(entries: List<WeightEntryDto>) {
                 )
             }
 
-            // Grid lines
             repeat(3) { i ->
                 val y = size.height * (i + 1) / 4f
                 drawLine(hintColor.copy(alpha = 0.2f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
             }
 
-            // Line path
             val path = Path().apply {
                 moveTo(points.first().x, points.first().y)
                 for (k in 1 until points.size) {
@@ -237,17 +243,16 @@ private fun WeightChart(entries: List<WeightEntryDto>) {
             }
             drawPath(path, limeColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
 
-            // Dots
             points.forEach { pt ->
                 drawCircle(limeColor, radius = 5f, center = pt)
-                drawCircle(Color(0xFF0A0A0A), radius = 3f, center = pt)
+                drawCircle(colors.background, radius = 3f, center = pt)
             }
         }
     }
 }
 
 @Composable
-private fun WeightLogRow(entry: WeightEntryDto) {
+private fun WeightLogRow(entry: WeightEntryDto, colors: AppColors) {
     val date = try {
         ZonedDateTime.parse(entry.loggedAt)
             .format(DateTimeFormatter.ofPattern("d MMM, HH:mm"))
@@ -257,16 +262,16 @@ private fun WeightLogRow(entry: WeightEntryDto) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Card)
+            .background(colors.card)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(date, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        Text(date, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         Text(
             text = "${"%.1f".format(entry.weightKg)} kg",
             style = MaterialTheme.typography.titleSmall,
-            color = White,
+            color = colors.onBackground,
             fontWeight = FontWeight.Medium
         )
     }

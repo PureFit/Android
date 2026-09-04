@@ -14,9 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
-import com.purefit.app.ui.theme.Black
 import com.purefit.app.ui.theme.Lime
-import com.purefit.app.ui.theme.TextHint
+import com.purefit.app.ui.theme.LocalAppColors
 
 @Composable
 fun PureFitButton(
@@ -26,6 +25,7 @@ fun PureFitButton(
     isLoading: Boolean = false,
     enabled: Boolean = true
 ) {
+    val colors = LocalAppColors.current
     val scale by animateFloatAsState(
         targetValue = if (enabled && !isLoading) 1f else 0.97f,
         animationSpec = tween(150),
@@ -42,14 +42,14 @@ fun PureFitButton(
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = Lime,
-            contentColor = Black,
-            disabledContainerColor = TextHint,
-            disabledContentColor = Black
+            contentColor = colors.background,
+            disabledContainerColor = colors.textHint,
+            disabledContentColor = colors.background
         )
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                color = Black,
+                color = colors.background,
                 strokeWidth = 2.dp,
                 modifier = Modifier.height(20.dp)
             )

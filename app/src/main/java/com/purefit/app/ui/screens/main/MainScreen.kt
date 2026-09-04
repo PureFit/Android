@@ -1,13 +1,29 @@
 package com.purefit.app.ui.screens.main
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -17,84 +33,223 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.purefit.app.data.api.models.AchievementDto
+import kotlinx.coroutines.delay
 import com.purefit.app.ui.screens.ai.AiTrainerScreen
 import com.purefit.app.ui.screens.catalog.CatalogScreen
 import com.purefit.app.ui.screens.home.HomeScreen
+import com.purefit.app.ui.screens.plan.TrainingPlanScreen
+import com.purefit.app.ui.screens.profile.AchievementsScreen
 import com.purefit.app.ui.screens.profile.ProfileScreen
+import com.purefit.app.ui.screens.session.SessionHistoryScreen
 import com.purefit.app.ui.screens.progress.ProgressScreen
-import com.purefit.app.ui.theme.Black
+import com.purefit.app.ui.screens.social.SocialScreen
 import com.purefit.app.ui.theme.Lime
-import com.purefit.app.ui.theme.Surface
-import com.purefit.app.ui.theme.SurfaceVariant
-import com.purefit.app.ui.theme.TextHint
+import com.purefit.app.ui.theme.LocalAppColors
 
-private data class BottomNavItem(
-    val label: String,
-    val icon: ImageVector
-)
+private data class BottomNavItem(val label: String, val icon: ImageVector)
 
-private val navItems = listOf(
-    BottomNavItem("Home", Icons.Default.Home),
-    BottomNavItem("Progress", Icons.Default.ShowChart),
+private val baseNavItems = listOf(
+    BottomNavItem("Home",    Icons.Default.Home),
     BottomNavItem("Catalog", Icons.Default.FitnessCenter),
-    BottomNavItem("AI", Icons.Default.SmartToy),
+    BottomNavItem("AI",      Icons.Default.SmartToy),
+    BottomNavItem("Social",  Icons.Default.Group),
     BottomNavItem("Profile", Icons.Default.Person)
 )
 
-@Composable
-fun MainScreen(onLogout: () -> Unit = {}) {
-    var selectedTab by remember { mutableStateOf(0) }
+private val planNavItem = BottomNavItem("Plan", Icons.Default.CalendarMonth)
 
-    Scaffold(
-        containerColor = Black,
-        bottomBar = {
-            NavigationBar(
-                containerColor = Surface,
-                tonalElevation = 0.dp
-            ) {
-                navItems.forEachIndexed { index, item ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel,
+    onCreatePlan: () -> Unit = {},
+    onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
+    onStartWorkout: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
+    onViewUserProfile: (userId: String) -> Unit = {},
+    onLogout: () -> Unit = {}
+) {
+    val colors = LocalAppColors.current
+
+    val hasPlan by viewModel.hasPlan.collectAsState()
+    val isGenerating by viewModel.isGenerating.collectAsState()
+
+    // Build nav items: Plan tab inserted at index 1 when user has a plan
+    val navItems = remember(hasPlan) {
+        if (hasPlan == true) {
+            listOf(baseNavItems[0], planNavItem) + baseNavItems.drop(1)
+        } else {
+            baseNavItems
+        }
+    }
+
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var showProgress by rememberSaveable { mutableStateOf(false) }
+    var showAchievements by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+
+    // Reload plan when switching to Plan tab
+    var planRefreshKey by rememberSaveable { mutableStateOf(0) }
+    val workoutFinishCount by viewModel.workoutFinishCount.collectAsState()
+
+    // Reload plan when switching to Plan tab
+    LaunchedEffect(selectedTab) {
+        val planIdx = navItems.indexOfFirst { it.label == "Plan" }
+        if (selectedTab == planIdx && planIdx >= 0) planRefreshKey++
+    }
+    // Reload plan after finishing a workout (even if already on Plan tab)
+    LaunchedEffect(workoutFinishCount) {
+        if (workoutFinishCount > 0) planRefreshKey++
+    }
+
+    // SignalR — показываем попап когда пришла ачивка (собирается в ViewModel, живёт вне навигации)
+    val unlockedAchievement by viewModel.unlockedAchievement.collectAsState()
+    LaunchedEffect(unlockedAchievement) {
+        if (unlockedAchievement != null) {
+            delay(4000)
+            viewModel.clearAchievement()
+        }
+    }
+
+    // If plan is added/removed while on Plan tab, reset to Home
+    LaunchedEffect(hasPlan) {
+        if (hasPlan == false && selectedTab == 1 && navItems.getOrNull(1) == planNavItem) {
+            selectedTab = 0
+        }
+        // Refresh Plan tab content whenever plan status changes (creation or deletion)
+        if (hasPlan != null) planRefreshKey++
+    }
+
+    BackHandler(enabled = showHistory) { showHistory = false }
+    BackHandler(enabled = showAchievements && !showHistory) { showAchievements = false }
+    BackHandler(enabled = showProgress && !showAchievements && !showHistory) { showProgress = false }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = colors.background,
+            bottomBar = {
+                NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+                    navItems.forEachIndexed { index, item ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lime,
+                                selectedTextColor = Lime,
+                                unselectedIconColor = colors.textHint,
+                                unselectedTextColor = colors.textHint,
+                                indicatorColor = colors.surfaceVariant
                             )
-                        },
-                        label = {
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Lime,
-                            selectedTextColor = Lime,
-                            unselectedIconColor = TextHint,
-                            unselectedTextColor = TextHint,
-                            indicatorColor = SurfaceVariant
                         )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                val currentRoute = navItems.getOrNull(selectedTab)?.label
+                when (currentRoute) {
+                    "Home"    -> HomeScreen(
+                        showCreatePlan = hasPlan == false && !isGenerating,
+                        isGenerating = isGenerating,
+                        onCreatePlan = onCreatePlan,
+                        onNavigateToProgress = { showProgress = true },
+                        onTrainingClick = onTrainingClick,
+                        reloadTrigger = planRefreshKey
+                    )
+                    "Plan"    -> TrainingPlanScreen(
+                        onTrainingClick = onTrainingClick,
+                        onCreatePlan = onCreatePlan,
+                        onPlanDeleted = { viewModel.loadPlanStatus() },
+                        reloadTrigger = planRefreshKey
+                    )
+                    "Catalog" -> CatalogScreen(onStartWorkout = onStartWorkout, onViewProfile = onViewUserProfile, onSetChanged = { planRefreshKey++ })
+                    "AI"      -> AiTrainerScreen()
+                    "Social"  -> SocialScreen(onViewProfile = onViewUserProfile)
+                    "Profile" -> ProfileScreen(
+                        onLogout = onLogout,
+                        onViewAchievements = { showAchievements = true },
+                        onViewHistory = { showHistory = true }
                     )
                 }
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> HomeScreen()
-                1 -> ProgressScreen()
-                2 -> CatalogScreen()
-                3 -> AiTrainerScreen()
-                4 -> ProfileScreen(onLogout = onLogout)
+
+        if (showProgress) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                ProgressScreen(onBack = { showProgress = false })
             }
+        }
+
+        if (showAchievements) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                AchievementsScreen(onBack = { showAchievements = false })
+            }
+        }
+
+        if (showHistory) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                SessionHistoryScreen(onBack = { showHistory = false })
+            }
+        }
+
+        // Achievement unlock toast — поверх всего
+        AnimatedVisibility(
+            visible = unlockedAchievement != null,
+            enter = slideInVertically { -it } + fadeIn(),
+            exit = slideOutVertically { -it } + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            unlockedAchievement?.let { AchievementToast(it) }
+        }
+    }
+}
+
+@Composable
+private fun AchievementToast(achievement: AchievementDto) {
+    val colors = LocalAppColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.card)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(achievement.iconEmoji ?: "🏆", fontSize = 32.sp)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                "Достижение разблокировано!",
+                fontSize = 11.sp,
+                color = Lime,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                achievement.name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onBackground
+            )
+            Text(
+                achievement.description,
+                fontSize = 11.sp,
+                color = colors.textSecondary,
+                maxLines = 1
+            )
         }
     }
 }

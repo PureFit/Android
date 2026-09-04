@@ -2,9 +2,13 @@ package com.purefit.app.data.repository
 
 import com.purefit.app.data.api.ApiClient
 import com.purefit.app.data.api.models.BodyPartItemDto
+import com.purefit.app.data.api.models.EquipmentItemDto
 import com.purefit.app.data.api.models.ExerciseDetailsDto
 import com.purefit.app.data.api.models.ExerciseDto
 import com.purefit.app.data.api.models.ExercisePagedResult
+import com.purefit.app.data.api.models.MuscleDto
+import com.purefit.app.data.api.models.MusclePercentageItem
+import com.purefit.app.data.api.models.MuscleSvgPercentageRequest
 import com.purefit.app.data.api.models.MuscleSvgTargetRequest
 import com.purefit.app.data.local.TokenDataStore
 
@@ -14,26 +18,36 @@ class ExerciseRepository(private val tokenDataStore: TokenDataStore) {
         tokenDataStore.getAccessToken()?.let { "Bearer $it" }
 
     suspend fun getExercises(
+        keywords: String? = null,
         bodyPart: String? = null,
         muscle: String? = null,
         equipment: String? = null,
-        type: String? = null,
-        cursor: String? = null,
-        limit: Int = 20
+        category: String? = null,
+        page: Int = 1,
+        pageSize: Int = 20
     ): ExercisePagedResult? {
         return try {
             val token = bearer() ?: return null
             val response = ApiClient.exerciseApi.getExercises(
                 bearer = token,
+                keywords = keywords,
                 bodyPart = bodyPart,
                 muscle = muscle,
                 equipment = equipment,
-                type = type,
-                cursor = cursor,
-                limit = limit
+                category = category,
+                page = page,
+                pageSize = pageSize
             )
             if (response.isSuccessful) response.body()?.data else null
         } catch (e: Exception) { null }
+    }
+
+    suspend fun getEquipments(): List<EquipmentItemDto> {
+        return try {
+            val token = bearer() ?: return emptyList()
+            val response = ApiClient.exerciseApi.getEquipments(token)
+            if (response.isSuccessful) response.body()?.data ?: emptyList() else emptyList()
+        } catch (e: Exception) { emptyList() }
     }
 
     suspend fun getExerciseById(id: String): ExerciseDetailsDto? {
@@ -52,18 +66,10 @@ class ExerciseRepository(private val tokenDataStore: TokenDataStore) {
         } catch (e: Exception) { emptyList() }
     }
 
-    suspend fun getMuscles(): List<String> {
+    suspend fun getMuscles(): List<MuscleDto> {
         return try {
             val token = bearer() ?: return emptyList()
             val response = ApiClient.exerciseApi.getMuscles(token)
-            if (response.isSuccessful) response.body()?.data ?: emptyList() else emptyList()
-        } catch (e: Exception) { emptyList() }
-    }
-
-    suspend fun getTypes(): List<String> {
-        return try {
-            val token = bearer() ?: return emptyList()
-            val response = ApiClient.exerciseApi.getTypes(token)
             if (response.isSuccessful) response.body()?.data ?: emptyList() else emptyList()
         } catch (e: Exception) { emptyList() }
     }
@@ -87,9 +93,26 @@ class ExerciseRepository(private val tokenDataStore: TokenDataStore) {
         } catch (e: Exception) { null }
     }
 
+    suspend fun getMuscleSvgByPercentages(
+        percentages: Map<String, Float>,
+        isMale: Boolean = true
+    ): String? {
+        return try {
+            val token = bearer() ?: return null
+            val response = ApiClient.muscleApi.getPercentageSvg(
+                bearer = token,
+                request = MuscleSvgPercentageRequest(
+                    isMale = isMale,
+                    muscles = percentages.map { (name, pct) -> MusclePercentageItem(name, pct) }
+                )
+            )
+            if (response.isSuccessful) response.body()?.string() else null
+        } catch (e: Exception) { null }
+    }
+
     suspend fun getRelatedExercises(bodyPart: String?, excludeId: String): List<ExerciseDto> {
         return try {
-            val result = getExercises(bodyPart = bodyPart, limit = 10)
+            val result = getExercises(bodyPart = bodyPart, pageSize = 10)
             result?.items?.filter { it.id != excludeId }?.take(6) ?: emptyList()
         } catch (e: Exception) { emptyList() }
     }

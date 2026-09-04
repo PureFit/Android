@@ -2,8 +2,6 @@ package com.purefit.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,17 +16,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.purefit.app.ui.theme.Card
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
-import com.purefit.app.ui.theme.TextHint
-import com.purefit.app.ui.theme.TextSecondary
-import com.purefit.app.ui.theme.White
+import com.purefit.app.ui.theme.LocalAppColors
 
 @Composable
 fun PureFitTextField(
@@ -42,13 +35,14 @@ fun PureFitTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     leadingIcon: @Composable (() -> Unit)? = null
 ) {
+    val colors = LocalAppColors.current
     var passwordVisible by remember { mutableStateOf(false) }
 
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> Error
             value.isNotEmpty() -> Lime
-            else -> TextHint
+            else -> colors.textHint
         },
         animationSpec = tween(300),
         label = "borderColor"
@@ -73,7 +67,7 @@ fun PureFitTextField(
                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                     Text(
                         text = if (passwordVisible) "👁" else "🙈",
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -84,13 +78,13 @@ fun PureFitTextField(
             unfocusedBorderColor = borderColor,
             errorBorderColor = Error,
             focusedLabelColor = Lime,
-            unfocusedLabelColor = TextSecondary,
+            unfocusedLabelColor = colors.textSecondary,
             cursorColor = Lime,
-            focusedTextColor = White,
-            unfocusedTextColor = White,
-            focusedContainerColor = Card,
-            unfocusedContainerColor = Card,
-            errorContainerColor = Card
+            focusedTextColor = colors.onBackground,
+            unfocusedTextColor = colors.onBackground,
+            focusedContainerColor = colors.card,
+            unfocusedContainerColor = colors.card,
+            errorContainerColor = colors.card
         )
     )
 }

@@ -29,9 +29,12 @@ class TokenAuthenticator(private val tokenDataStore: TokenDataStore) : Authentic
                     body.data.accessToken
                 } else {
                     tokenDataStore.clearTokens()
+                    AuthEventBus.notifySessionExpired()
                     null
                 }
             } catch (e: Exception) {
+                tokenDataStore.clearTokens()
+                AuthEventBus.notifySessionExpired()
                 null
             }
         } ?: return null

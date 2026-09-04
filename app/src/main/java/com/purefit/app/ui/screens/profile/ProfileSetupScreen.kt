@@ -1,5 +1,6 @@
 package com.purefit.app.ui.screens.profile
 
+import android.app.DatePickerDialog
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -22,7 +23,10 @@ import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
 import com.purefit.app.ui.components.WeightRulerPicker
 import com.purefit.app.ui.components.WheelNumberPicker
-import com.purefit.app.ui.theme.*
+import com.purefit.app.ui.theme.Error
+import com.purefit.app.ui.theme.Lime
+import com.purefit.app.ui.theme.LocalAppColors
+import java.util.Calendar
 
 private const val TOTAL_STEPS = 5
 
@@ -30,6 +34,7 @@ private const val TOTAL_STEPS = 5
 fun ProfileSetupScreen(
     onProfileCompleted: () -> Unit
 ) {
+    val colors = LocalAppColors.current
     val context = LocalContext.current
     val viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory(context))
     val uiState by viewModel.setupState.collectAsState()
@@ -37,7 +42,7 @@ fun ProfileSetupScreen(
     var step by remember { mutableStateOf(1) }
 
     var sex by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf(20) }
+    var dateOfBirth by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf(70f) }
     var height by remember { mutableStateOf(170) }
     var level by remember { mutableStateOf("") }
@@ -58,7 +63,7 @@ fun ProfileSetupScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(colors.background)
             .padding(horizontal = 24.dp)
             .padding(top = 56.dp, bottom = 40.dp)
     ) {
@@ -82,7 +87,7 @@ fun ProfileSetupScreen(
         ) { currentStep ->
             when (currentStep) {
                 1 -> StepSex(selected = sex, onSelect = { sex = it })
-                2 -> StepAge(selected = age, onSelect = { age = it })
+                2 -> StepDateOfBirth(selected = dateOfBirth, onSelect = { dateOfBirth = it })
                 3 -> StepWeight(value = weight, onValueChange = { weight = it })
                 4 -> StepHeight(selected = height, onSelect = { height = it })
                 5 -> StepLevel(selected = level, onSelect = { level = it }, error = serverError)
@@ -99,7 +104,7 @@ fun ProfileSetupScreen(
 
             val isNextEnabled = when (step) {
                 1 -> sex.isNotEmpty()
-                2 -> true
+                2 -> dateOfBirth.isNotEmpty()
                 3 -> true
                 4 -> true
                 5 -> level.isNotEmpty()
@@ -120,7 +125,7 @@ fun ProfileSetupScreen(
                             fitnessLevel = level,
                             weightKg = weight.toDouble(),
                             heightCm = height,
-                            age = age
+                            dateOfBirth = dateOfBirth
                         )
                     }
                 }
@@ -133,6 +138,7 @@ fun ProfileSetupScreen(
 
 @Composable
 private fun StepProgressBar(current: Int, total: Int) {
+    val colors = LocalAppColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -143,7 +149,7 @@ private fun StepProgressBar(current: Int, total: Int) {
                     .weight(1f)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(if (i < current) Lime else SurfaceVariant)
+                    .background(if (i < current) Lime else colors.surfaceVariant)
             )
         }
     }
@@ -166,33 +172,62 @@ private fun StepSex(selected: String, onSelect: (String) -> Unit) {
 
 @Composable
 private fun SexCard(label: String, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalAppColors.current
     Box(
         modifier = modifier
             .height(120.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(if (isSelected) Lime else Card)
+            .background(if (isSelected) Lime else colors.card)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.titleLarge,
-            color = if (isSelected) Black else White
+            color = if (isSelected) colors.background else colors.onBackground
         )
     }
 }
 
-// ── Step 2: Age ───────────────────────────────────────────────────────────────
+// ── Step 2: Date of Birth ─────────────────────────────────────────────────────
 
 @Composable
-private fun StepAge(selected: Int, onSelect: (Int) -> Unit) {
-    StepWrapper(title = "How old are you?", subtitle = "Scroll to your age") {
-        WheelNumberPicker(
-            range = 10..100,
-            selected = selected,
-            onSelectedChange = onSelect,
-            suffix = "years"
-        )
+private fun StepDateOfBirth(selected: String, onSelect: (String) -> Unit) {
+    val colors = LocalAppColors.current
+    val context = LocalContext.current
+    val calendar = Calendar.getInstance().apply { add(Calendar.YEAR, -20) }
+
+    val dialog = DatePickerDialog(
+        context,
+        { _, year, month, day ->
+            onSelect("%04d-%02d-%02d".format(year, month + 1, day))
+        },
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH),
+        calendar.get(Calendar.DAY_OF_MONTH)
+    ).apply {
+        datePicker.maxDate = Calendar.getInstance().apply { add(Calendar.YEAR, -10) }.timeInMillis
+        datePicker.minDate = Calendar.getInstance().apply { add(Calendar.YEAR, -100) }.timeInMillis
+    }
+
+    StepWrapper(title = "When were you born?", subtitle = "Tap to select your date of birth") {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (selected.isNotEmpty()) {
+                Text(
+                    text = selected,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.onBackground
+                )
+            }
+            PureFitButton(
+                text = if (selected.isEmpty()) "Select date" else "Change date",
+                onClick = { dialog.show() }
+            )
+        }
     }
 }
 
@@ -231,6 +266,7 @@ private val LEVELS = listOf(
 
 @Composable
 private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: String?) {
+    val colors = LocalAppColors.current
     StepWrapper(title = "Your fitness level?", subtitle = "We'll pick the right difficulty for you") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LEVELS.forEach { (key, desc) ->
@@ -239,7 +275,7 @@ private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: Strin
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(if (isSelected) Lime else Card)
+                        .background(if (isSelected) Lime else colors.card)
                         .clickable { onSelect(key) }
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -249,12 +285,12 @@ private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: Strin
                         Text(
                             text = key,
                             style = MaterialTheme.typography.titleSmall,
-                            color = if (isSelected) Black else White
+                            color = if (isSelected) colors.background else colors.onBackground
                         )
                         Text(
                             text = desc,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isSelected) Black.copy(alpha = 0.6f) else TextSecondary
+                            color = if (isSelected) colors.background.copy(alpha = 0.6f) else colors.textSecondary
                         )
                     }
                     if (isSelected) {
@@ -262,7 +298,7 @@ private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: Strin
                             modifier = Modifier
                                 .size(20.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Black),
+                                .background(colors.background),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("✓", fontSize = 12.sp, color = Lime)
@@ -286,10 +322,11 @@ private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: Strin
 
 @Composable
 private fun StepWrapper(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalAppColors.current
     Column(modifier = Modifier.fillMaxSize()) {
-        Text(text = title, style = MaterialTheme.typography.headlineMedium, color = White)
+        Text(text = title, style = MaterialTheme.typography.headlineMedium, color = colors.onBackground)
         Spacer(Modifier.height(8.dp))
-        Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
         Spacer(Modifier.height(40.dp))
         content()
     }
@@ -297,14 +334,15 @@ private fun StepWrapper(title: String, subtitle: String, content: @Composable Co
 
 @Composable
 private fun OutlineSmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalAppColors.current
     Box(
         modifier = modifier
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, TextHint, RoundedCornerShape(16.dp))
+            .border(1.dp, colors.textHint, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge, color = White)
+        Text(text = text, style = MaterialTheme.typography.labelLarge, color = colors.onBackground)
     }
 }

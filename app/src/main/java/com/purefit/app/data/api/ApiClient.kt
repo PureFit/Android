@@ -9,7 +9,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object ApiClient {
 
-    private const val BASE_URL = "http://192.168.2.70:5205/"
+    private const val BASE_URL = "http://192.168.2.94:5205/"
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
@@ -32,10 +32,24 @@ object ApiClient {
     private var _profileApi: ProfileApi? = null
     private var _exerciseApi: ExerciseApi? = null
     private var _muscleApi: MuscleApi? = null
+    private var _trainingSetApi: TrainingSetApi? = null
+    private var _planApi: PlanApi? = null
+    private var _sessionApi: SessionApi? = null
+    private var _achievementApi: AchievementApi? = null
+    private var _socialApi: SocialApi? = null
+    private var _mediaApi: MediaApi? = null
+    private var _aiChatApi: AiChatApi? = null
 
     val profileApi: ProfileApi get() = _profileApi!!
     val exerciseApi: ExerciseApi get() = _exerciseApi!!
     val muscleApi: MuscleApi get() = _muscleApi!!
+    val trainingSetApi: TrainingSetApi get() = _trainingSetApi!!
+    val planApi: PlanApi get() = _planApi!!
+    val sessionApi: SessionApi get() = _sessionApi!!
+    val achievementApi: AchievementApi get() = _achievementApi!!
+    val socialApi: SocialApi get() = _socialApi!!
+    val mediaApi: MediaApi get() = _mediaApi!!
+    val aiChatApi: AiChatApi get() = _aiChatApi!!
 
     fun init(context: Context) {
         if (_profileApi != null) return
@@ -52,8 +66,15 @@ object ApiClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
 
-        _profileApi = authenticatedRetrofit.create(ProfileApi::class.java)
-        _exerciseApi = authenticatedRetrofit.create(ExerciseApi::class.java)
-        _muscleApi  = authenticatedRetrofit.create(MuscleApi::class.java)
+        _profileApi      = authenticatedRetrofit.create(ProfileApi::class.java)
+        _exerciseApi     = authenticatedRetrofit.create(ExerciseApi::class.java)
+        _muscleApi       = authenticatedRetrofit.create(MuscleApi::class.java)
+        _trainingSetApi  = authenticatedRetrofit.create(TrainingSetApi::class.java)
+        _planApi         = authenticatedRetrofit.create(PlanApi::class.java)
+        _sessionApi      = authenticatedRetrofit.create(SessionApi::class.java)
+        _achievementApi  = authenticatedRetrofit.create(AchievementApi::class.java)
+        _socialApi       = authenticatedRetrofit.create(SocialApi::class.java)
+        _mediaApi        = authenticatedRetrofit.create(MediaApi::class.java)
+        _aiChatApi       = authenticatedRetrofit.create(AiChatApi::class.java)
     }
 }

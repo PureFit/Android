@@ -5,6 +5,7 @@ import com.purefit.app.data.api.models.CompleteProfileRequest
 import com.purefit.app.data.api.models.GoogleCalendarConnectRequest
 import com.purefit.app.data.api.models.GoogleCalendarEventDto
 import com.purefit.app.data.api.models.ProfileDto
+import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.api.models.mapServerError
 import com.purefit.app.data.local.TokenDataStore
 
@@ -142,12 +143,23 @@ class ProfileRepository(private val tokenDataStore: TokenDataStore) {
         }
     }
 
+    suspend fun getWorkloadStats(): List<WorkloadStatDto> {
+        return try {
+            val token = tokenDataStore.getAccessToken() ?: return emptyList()
+            val response = ApiClient.profileApi.getWorkloadStats("Bearer $token")
+            if (response.isSuccessful) response.body()?.data ?: emptyList()
+            else emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     suspend fun completeProfile(
         sex: String,
         fitnessLevel: String,
         weightKg: Double,
         heightCm: Int,
-        age: Int
+        dateOfBirth: String
     ): ProfileResult {
         return try {
             val token = tokenDataStore.getAccessToken()
@@ -160,7 +172,7 @@ class ProfileRepository(private val tokenDataStore: TokenDataStore) {
                     fitnessLevel = fitnessLevel,
                     weightKg = weightKg,
                     heightCm = heightCm,
-                    age = age
+                    dateOfBirth = dateOfBirth
                 )
             )
             val body = response.body()

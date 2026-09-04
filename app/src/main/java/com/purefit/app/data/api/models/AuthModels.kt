@@ -41,7 +41,7 @@ data class CompleteProfileRequest(
     val fitnessLevel: String,
     val weightKg: Double,
     val heightCm: Int,
-    val age: Int
+    val dateOfBirth: String // ISO format: "yyyy-MM-dd"
 )
 
 data class GoogleAuthRequest(val idToken: String)
@@ -70,5 +70,5 @@ data class ProfileDto(
     val fitnessLevel: String,
     val weightKg: Double,
     val heightCm: Int,
-    val age: Int
+    val dateOfBirth: String // ISO format: "yyyy-MM-dd"
 )

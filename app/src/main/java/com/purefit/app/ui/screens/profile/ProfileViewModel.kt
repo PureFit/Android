@@ -4,8 +4,13 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.purefit.app.data.api.models.AchievementDto
+import com.purefit.app.data.signalr.SignalRManager
 import com.purefit.app.data.api.models.ProfileDto
+import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.local.TokenDataStore
+import com.purefit.app.data.repository.AchievementRepository
+import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.GetProfileResult
 import com.purefit.app.data.repository.ProfileRepository
 import com.purefit.app.data.repository.ProfileResult
@@ -26,6 +31,19 @@ data class UserProfileState(
     val error: String? = null
 )
 
+data class AchievementsUiState(
+    val isLoading: Boolean = false,
+    val achievements: List<AchievementDto> = emptyList()
+)
+
+data class WorkloadUiState(
+    val isLoading: Boolean = false,
+    val muscleStats: List<WorkloadStatDto> = emptyList(),
+    val bodyPartStats: List<WorkloadStatDto> = emptyList(),
+    val muscleSvg: String? = null,
+    val svgLoading: Boolean = false
+)
+
 data class CalendarState(
     val isLoading: Boolean = true,
     val isConnected: Boolean = false,
@@ -37,6 +55,8 @@ data class CalendarState(
 
 class ProfileViewModel(
     private val repository: ProfileRepository,
+    private val exerciseRepository: ExerciseRepository,
+    private val achievementRepository: AchievementRepository,
     private val tokenDataStore: TokenDataStore
 ) : ViewModel() {
 
@@ -48,6 +68,40 @@ class ProfileViewModel(
 
     private val _calendarState = MutableStateFlow(CalendarState())
     val calendarState: StateFlow<CalendarState> = _calendarState
+
+    private val _workloadState = MutableStateFlow(WorkloadUiState())
+    val workloadState: StateFlow<WorkloadUiState> = _workloadState
+
+    private val _achievementsState = MutableStateFlow(AchievementsUiState())
+    val achievementsState: StateFlow<AchievementsUiState> = _achievementsState
+
+    fun loadWorkloadStats() {
+        viewModelScope.launch {
+            _workloadState.value = WorkloadUiState(isLoading = true)
+            val stats = repository.getWorkloadStats()
+            val muscleStats   = stats.filter { it.category == "Muscle" }.sortedByDescending { it.percent }
+            val bodyPartStats = stats.filter { it.category == "BodyPart" }.sortedByDescending { it.percent }
+            _workloadState.value = WorkloadUiState(
+                isLoading = false,
+                muscleStats = muscleStats,
+                bodyPartStats = bodyPartStats,
+                svgLoading = muscleStats.isNotEmpty()
+            )
+            if (muscleStats.isNotEmpty()) {
+                val percentMap = muscleStats.associate { it.name to it.percent }
+                val svg = exerciseRepository.getMuscleSvgByPercentages(percentMap)
+                _workloadState.value = _workloadState.value.copy(muscleSvg = svg, svgLoading = false)
+            }
+        }
+    }
+
+    fun loadAchievements() {
+        viewModelScope.launch {
+            _achievementsState.value = AchievementsUiState(isLoading = true)
+            val list = achievementRepository.getMyAchievements()
+            _achievementsState.value = AchievementsUiState(isLoading = false, achievements = list)
+        }
+    }
 
     fun loadCalendarStatus() {
         viewModelScope.launch {
@@ -100,6 +154,7 @@ class ProfileViewModel(
 
     fun logout(onDone: () -> Unit) {
         viewModelScope.launch {
+            SignalRManager.disconnect()
             tokenDataStore.clearTokens()
             onDone()
         }
@@ -110,11 +165,11 @@ class ProfileViewModel(
         fitnessLevel: String,
         weightKg: Double,
         heightCm: Int,
-        age: Int
+        dateOfBirth: String
     ) {
         viewModelScope.launch {
             _setupState.value = ProfileUiState.Loading
-            _setupState.value = when (val result = repository.completeProfile(sex, fitnessLevel, weightKg, heightCm, age)) {
+            _setupState.value = when (val result = repository.completeProfile(sex, fitnessLevel, weightKg, heightCm, dateOfBirth)) {
                 is ProfileResult.Success -> ProfileUiState.Success
                 is ProfileResult.Error -> ProfileUiState.Error(result.message)
             }
@@ -130,7 +185,9 @@ class ProfileViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val tokenDataStore = TokenDataStore(context)
             val repository = ProfileRepository(tokenDataStore)
-            return ProfileViewModel(repository, tokenDataStore) as T
+            val exerciseRepository = ExerciseRepository(tokenDataStore)
+            val achievementRepository = AchievementRepository(tokenDataStore)
+            return ProfileViewModel(repository, exerciseRepository, achievementRepository, tokenDataStore) as T
         }
     }
 }

@@ -47,6 +47,16 @@ class TokenDataStore(private val context: Context) {
     suspend fun hasProfile(): Boolean =
         context.dataStore.data.map { it[stringPreferencesKey("has_profile")] != "false" }.first()
 
+    suspend fun getUserId(): String? {
+        val token = getAccessToken() ?: return null
+        return try {
+            val payload = token.split(".").getOrNull(1) ?: return null
+            val decoded = String(android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING))
+            val json = org.json.JSONObject(decoded)
+            json.optString("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid").takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null }
+    }
+
     suspend fun clearTokens() {
         context.dataStore.edit { it.clear() }
     }

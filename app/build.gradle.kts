@@ -75,11 +75,21 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("io.coil-kt:coil-gif:2.6.0")
 
+    // ExoPlayer (MP4 video playback)
+    implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("androidx.media3:media3-ui:1.3.1")
+
     // Extended Material Icons (bottom nav icons)
     implementation("androidx.compose.material:material-icons-extended")
 
+    // Drag-to-reorder for LazyColumn/LazyRow
+    implementation("sh.calvin.reorderable:reorderable:2.4.0")
+
     // Google Sign-In
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    // SignalR
+    implementation("com.microsoft.signalr:signalr:8.0.0")
 
     // Tests
     testImplementation(libs.junit)

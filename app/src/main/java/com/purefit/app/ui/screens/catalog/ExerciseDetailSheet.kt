@@ -1,5 +1,7 @@
 package com.purefit.app.ui.screens.catalog
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,11 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.purefit.app.data.api.models.ExerciseDetailsDto
@@ -25,11 +30,12 @@ import com.purefit.app.ui.theme.*
 @Composable
 fun ExerciseDetailSheet(
     exerciseId: String,
-    viewModel: CatalogViewModel,
     onDismiss: () -> Unit
 ) {
     var detail by remember { mutableStateOf<ExerciseDetailsDto?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var muscleSvg by remember { mutableStateOf<String?>(null) }
+    var muscleSvgLoading by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val repository = remember {
         com.purefit.app.data.repository.ExerciseRepository(
@@ -39,8 +45,14 @@ fun ExerciseDetailSheet(
 
     LaunchedEffect(exerciseId) {
         loading = true
-        detail = repository.getExerciseById(exerciseId)
+        val ex = repository.getExerciseById(exerciseId)
+        detail = ex
         loading = false
+        if (ex != null && (ex.primaryMuscles.isNotEmpty() || ex.secondaryMuscles.isNotEmpty())) {
+            muscleSvgLoading = true
+            muscleSvg = repository.getMuscleSvg(ex.primaryMuscles, ex.secondaryMuscles)
+            muscleSvgLoading = false
+        }
     }
 
     ModalBottomSheet(
@@ -73,11 +85,10 @@ fun ExerciseDetailSheet(
                     Box(modifier = Modifier.fillMaxWidth()) {
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
-                                .data(ex.imageUrl480p ?: ex.imageUrl)
-                                .crossfade(true)
-                                .build(),
+                                .data(ex.gifUrl)
+                                                .build(),
                             contentDescription = ex.name,
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(240.dp)
@@ -110,7 +121,7 @@ fun ExerciseDetailSheet(
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TypeChip(ex.exerciseType)
+                            TypeChip(ex.category)
                             ex.bodyParts.forEach { BodyPartChip(it) }
                         }
                     }
@@ -133,8 +144,8 @@ fun ExerciseDetailSheet(
                 // Target muscles + equipment
                 item {
                     SectionBlock(title = "Muscles & Equipment") {
-                        if (ex.targetMuscles.isNotEmpty()) {
-                            LabelRow("Primary", ex.targetMuscles)
+                        if (ex.primaryMuscles.isNotEmpty()) {
+                            LabelRow("Primary", ex.primaryMuscles)
                         }
                         if (ex.secondaryMuscles.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
@@ -143,6 +154,24 @@ fun ExerciseDetailSheet(
                         if (ex.equipments.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
                             LabelRow("Equipment", ex.equipments)
+                        }
+                    }
+                }
+
+                // Muscle percentage bars
+                if (ex.primaryMuscles.isNotEmpty()) {
+                    item {
+                        SectionBlock(title = "Muscle Load") {
+                            ExerciseMusclePercentages(ex.primaryMuscles, ex.secondaryMuscles)
+                        }
+                    }
+                }
+
+                // SVG body map
+                if (muscleSvgLoading || muscleSvg != null) {
+                    item {
+                        SectionBlock(title = "Body Map") {
+                            ExerciseMuscleSvg(muscleSvg, muscleSvgLoading)
                         }
                     }
                 }
@@ -185,10 +214,10 @@ fun ExerciseDetailSheet(
                 }
 
                 // Tips
-                if (ex.exerciseTips.isNotEmpty()) {
+                if (ex.tips.isNotEmpty()) {
                     item {
                         SectionBlock(title = "Tips") {
-                            ex.exerciseTips.forEach { tip ->
+                            ex.tips.forEach { tip ->
                                 Row(
                                     modifier = Modifier.padding(vertical = 3.dp),
                                     verticalAlignment = Alignment.Top
@@ -283,5 +312,99 @@ private fun BodyPartChip(bodyPart: String) {
             color = TextSecondary,
             fontSize = 12.sp
         )
+    }
+}
+
+@Composable
+private fun ExerciseMusclePercentages(
+    primaryMuscles: List<String>,
+    secondaryMuscles: List<String>
+) {
+    // Synthetic percentages: primary muscles share 70%, secondary share 30%
+    val hasBoth = primaryMuscles.isNotEmpty() && secondaryMuscles.isNotEmpty()
+    val entries: List<Pair<String, Float>> = buildList {
+        val primaryPct = if (hasBoth) 70f else 100f
+        primaryMuscles.forEach { add(it to primaryPct / primaryMuscles.size) }
+        if (secondaryMuscles.isNotEmpty()) {
+            val secondaryPct = 30f
+            secondaryMuscles.forEach { add(it to secondaryPct / secondaryMuscles.size) }
+        }
+    }.sortedByDescending { it.second }
+
+    val max = entries.firstOrNull()?.second?.takeIf { it > 0f } ?: 1f
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        entries.forEach { (muscle, pct) ->
+            val isPrimary = primaryMuscles.contains(muscle)
+            val fraction = (pct / max).coerceIn(0f, 1f)
+            val animatedFraction by animateFloatAsState(fraction, tween(600), label = "bar_$muscle")
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        muscle.lowercase().replaceFirstChar { it.uppercase() },
+                        fontSize = 12.sp, color = TextSecondary,
+                        modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${pct.toInt()}%",
+                        fontSize = 12.sp,
+                        color = if (isPrimary) Lime else Lime.copy(alpha = 0.55f),
+                        fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)).background(SurfaceVariant)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(animatedFraction).fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    if (isPrimary) listOf(Lime, Lime.copy(alpha = 0.8f))
+                                    else listOf(Lime.copy(alpha = 0.45f), Lime.copy(alpha = 0.2f))
+                                )
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseMuscleSvg(svgContent: String?, isLoading: Boolean) {
+    Box(
+        modifier = Modifier.fillMaxWidth().height(260.dp)
+            .clip(RoundedCornerShape(12.dp)).background(SurfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isLoading -> CircularProgressIndicator(color = Lime, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+            svgContent != null -> AndroidView(
+                factory = { ctx ->
+                    android.webkit.WebView(ctx).apply {
+                        settings.javaScriptEnabled = false
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        isHorizontalScrollBarEnabled = false
+                        isVerticalScrollBarEnabled = false
+                    }
+                },
+                update = { wv ->
+                    val html = """<!DOCTYPE html><html><head>
+                        <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+                        <style>* { -webkit-user-select:none; user-select:none; } html,body{margin:0;padding:0;background:transparent;} svg{width:100%;height:auto;display:block;}</style>
+                        </head><body>${svgContent.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"")}</body></html>"""
+                    wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            else -> Unit
+        }
     }
 }

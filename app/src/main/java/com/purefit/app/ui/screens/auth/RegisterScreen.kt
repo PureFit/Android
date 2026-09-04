@@ -36,7 +36,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
-import com.purefit.app.ui.theme.*
+import com.purefit.app.ui.theme.Error
+import com.purefit.app.ui.theme.Lime
+import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -44,6 +46,7 @@ fun RegisterScreen(
     onNavigateToLogin: () -> Unit = {},
     onRegistered: () -> Unit = {}
 ) {
+    val colors = LocalAppColors.current
     val context = LocalContext.current
     val viewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context))
     val uiState by viewModel.uiState.collectAsState()
@@ -99,7 +102,7 @@ fun RegisterScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(colors.background)
     ) {
         Column(
             modifier = Modifier
@@ -119,13 +122,13 @@ fun RegisterScreen(
                             withStyle(SpanStyle(color = Lime)) { append("PureFit") }
                         },
                         style = MaterialTheme.typography.headlineLarge,
-                        color = White
+                        color = colors.onBackground
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "Start your fitness journey today",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -145,8 +148,8 @@ fun RegisterScreen(
                         modifier = Modifier
                             .size(96.dp)
                             .clip(CircleShape)
-                            .background(Card)
-                            .border(2.dp, if (avatarUri != null) Lime else TextHint, CircleShape)
+                            .background(colors.card)
+                            .border(2.dp, if (avatarUri != null) Lime else colors.textHint, CircleShape)
                             .clickable { imagePicker.launch("image/*") },
                         contentAlignment = Alignment.Center
                     ) {
@@ -164,7 +167,7 @@ fun RegisterScreen(
                                 Text(
                                     "Add photo",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
+                                    color = colors.textSecondary
                                 )
                             }
                         }
@@ -265,7 +268,7 @@ fun RegisterScreen(
                     ) {
                         Text(
                             "Already have an account? ",
-                            color = TextSecondary,
+                            color = colors.textSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         TextButton(onClick = onNavigateToLogin) {

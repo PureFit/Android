@@ -3,6 +3,7 @@ package com.purefit.app.data.repository
 import android.content.Context
 import android.net.Uri
 import com.purefit.app.data.api.ApiClient
+import com.purefit.app.data.signalr.SignalRManager
 import com.purefit.app.data.api.models.AuthTokenDto
 import com.purefit.app.data.api.models.GoogleAuthRequest
 import com.purefit.app.data.api.models.LoginRequest
@@ -51,6 +52,7 @@ class AuthRepository(private val tokenDataStore: TokenDataStore) {
             val body = response.body()
             if (response.isSuccessful && body?.success == true && body.data != null) {
                 tokenDataStore.saveTokens(body.data.accessToken, body.data.refreshToken, body.data.username)
+                SignalRManager.connect(body.data.accessToken)
                 tokenDataStore.saveHasProfile(false)
                 AuthResult.Success(hasProfile = false)
             } else {
@@ -67,6 +69,7 @@ class AuthRepository(private val tokenDataStore: TokenDataStore) {
             val body = response.body()
             if (response.isSuccessful && body?.success == true && body.data != null) {
                 tokenDataStore.saveTokens(body.data.accessToken, body.data.refreshToken, body.data.username)
+                SignalRManager.connect(body.data.accessToken)
                 tokenDataStore.saveHasProfile(body.data.hasProfile)
                 AuthResult.Success(hasProfile = body.data.hasProfile)
             } else {
@@ -83,6 +86,7 @@ class AuthRepository(private val tokenDataStore: TokenDataStore) {
             val body = response.body()
             if (response.isSuccessful && body?.success == true && body.data != null) {
                 tokenDataStore.saveTokens(body.data.accessToken, body.data.refreshToken, body.data.username)
+                SignalRManager.connect(body.data.accessToken)
                 tokenDataStore.saveHasProfile(body.data.hasProfile)
                 AuthResult.Success(hasProfile = body.data.hasProfile)
             } else {

@@ -5,31 +5,46 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.purefit.app.data.api.models.BodyPartItemDto
+import com.purefit.app.data.api.models.EquipmentItemDto
 import com.purefit.app.data.api.models.ExerciseDto
+import com.purefit.app.data.api.models.MuscleDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.ExerciseRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+enum class CatalogTab { EXERCISES, SETS }
 
 data class CatalogState(
     val exercises: List<ExerciseDto> = emptyList(),
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val hasNextPage: Boolean = false,
-    val nextCursor: String? = null,
+    val currentPage: Int = 1,
+    val totalCount: Int = 0,
+    val pageSize: Int = 20,
     val error: String? = null
-)
+) {
+    val hasNextPage: Boolean get() = exercises.size < totalCount
+}
 
 data class FilterState(
     val bodyParts: List<BodyPartItemDto> = emptyList(),
-    val muscles: List<String> = emptyList(),
-    val types: List<String> = emptyList(),
+    val muscles: List<MuscleDto> = emptyList(),
+    val equipments: List<EquipmentItemDto> = emptyList(),
+    val categories: List<String> = emptyList(),
+    val searchQuery: String = "",
     val selectedBodyPart: String? = null,
     val selectedMuscle: String? = null,
-    val selectedType: String? = null
-)
+    val selectedEquipment: String? = null,
+    val selectedCategory: String? = null
+) {
+    val activeCount: Int get() = listOfNotNull(
+        selectedBodyPart, selectedMuscle, selectedEquipment, selectedCategory
+    ).size + if (searchQuery.isNotBlank()) 1 else 0
+}
 
 class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel() {
 
@@ -42,7 +57,11 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
     private val _selectedExerciseId = MutableStateFlow<String?>(null)
     val selectedExerciseId: StateFlow<String?> = _selectedExerciseId
 
+    private val _selectedTab = MutableStateFlow(CatalogTab.EXERCISES)
+    val selectedTab: StateFlow<CatalogTab> = _selectedTab
+
     private var loadJob: Job? = null
+    private var searchDebounceJob: Job? = null
 
     init {
         loadFilterOptions()
@@ -53,12 +72,27 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
         viewModelScope.launch {
             val bodyParts = repository.getBodyParts()
             val muscles = repository.getMuscles()
-            val types = repository.getTypes()
+            val equipments = repository.getEquipments()
             _filters.value = _filters.value.copy(
                 bodyParts = bodyParts,
                 muscles = muscles,
-                types = types
+                equipments = equipments,
+                categories = listOf("Strength", "Cardio", "Plyometrics", "Stretching",
+                                    "Weightlifting", "Yoga", "Aerobic")
             )
+        }
+    }
+
+    fun selectTab(tab: CatalogTab) {
+        _selectedTab.value = tab
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _filters.value = _filters.value.copy(searchQuery = query)
+        searchDebounceJob?.cancel()
+        searchDebounceJob = viewModelScope.launch {
+            delay(400)
+            loadExercises(reset = true)
         }
     }
 
@@ -72,16 +106,23 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
         loadExercises(reset = true)
     }
 
-    fun selectType(name: String?) {
-        _filters.value = _filters.value.copy(selectedType = name)
+    fun selectEquipment(name: String?) {
+        _filters.value = _filters.value.copy(selectedEquipment = name)
+        loadExercises(reset = true)
+    }
+
+    fun selectCategory(name: String?) {
+        _filters.value = _filters.value.copy(selectedCategory = name)
         loadExercises(reset = true)
     }
 
     fun clearFilters() {
         _filters.value = _filters.value.copy(
+            searchQuery = "",
             selectedBodyPart = null,
             selectedMuscle = null,
-            selectedType = null
+            selectedEquipment = null,
+            selectedCategory = null
         )
         loadExercises(reset = true)
     }
@@ -89,12 +130,12 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
     fun loadExercises(reset: Boolean = false) {
         loadJob?.cancel()
         val currentState = _catalog.value
-        val currentFilters = _filters.value
+        val f = _filters.value
 
         if (!reset && !currentState.hasNextPage) return
         if (!reset && currentState.isLoadingMore) return
 
-        val cursor = if (reset) null else currentState.nextCursor
+        val nextPage = if (reset) 1 else currentState.currentPage + 1
 
         loadJob = viewModelScope.launch {
             if (reset) {
@@ -104,11 +145,13 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
             }
 
             val result = repository.getExercises(
-                bodyPart = currentFilters.selectedBodyPart,
-                muscle = currentFilters.selectedMuscle,
-                type = currentFilters.selectedType,
-                cursor = cursor,
-                limit = 20
+                keywords = f.searchQuery.takeIf { it.isNotBlank() },
+                bodyPart = f.selectedBodyPart,
+                muscle = f.selectedMuscle,
+                equipment = f.selectedEquipment,
+                category = f.selectedCategory,
+                page = nextPage,
+                pageSize = currentState.pageSize
             )
 
             if (result != null) {
@@ -117,8 +160,9 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
                     exercises = existing + result.items,
                     isLoading = false,
                     isLoadingMore = false,
-                    hasNextPage = result.hasNextPage,
-                    nextCursor = result.nextCursor
+                    currentPage = result.page,
+                    totalCount = result.totalCount,
+                    pageSize = result.pageSize
                 )
             } else {
                 _catalog.value = _catalog.value.copy(
@@ -130,9 +174,7 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
         }
     }
 
-    fun loadMore() {
-        loadExercises(reset = false)
-    }
+    fun loadMore() = loadExercises(reset = false)
 
     fun selectExercise(id: String?) {
         _selectedExerciseId.value = id
@@ -141,9 +183,7 @@ class CatalogViewModel(private val repository: ExerciseRepository) : ViewModel()
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val tokenDataStore = TokenDataStore(context)
-            val repository = ExerciseRepository(tokenDataStore)
-            return CatalogViewModel(repository) as T
+            return CatalogViewModel(ExerciseRepository(TokenDataStore(context))) as T
         }
     }
 }

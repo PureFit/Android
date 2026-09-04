@@ -19,7 +19,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.purefit.app.ui.components.PureFitButton
-import com.purefit.app.ui.theme.*
+import com.purefit.app.ui.theme.Lime
+import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -27,6 +28,7 @@ fun WelcomeScreen(
     onNavigateToRegister: () -> Unit,
     onNavigateToLogin: () -> Unit
 ) {
+    val colors = LocalAppColors.current
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(100)
@@ -36,7 +38,7 @@ fun WelcomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Black)
+            .background(colors.background)
             .padding(horizontal = 24.dp)
     ) {
         Column(
@@ -54,13 +56,13 @@ fun WelcomeScreen(
                             append("Fit")
                         },
                         style = MaterialTheme.typography.displayLarge,
-                        color = White
+                        color = colors.onBackground
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = "Train smarter. Look better.\nFeel stronger.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = TextSecondary,
+                        color = colors.textSecondary,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
@@ -90,9 +92,9 @@ fun WelcomeScreen(
                         .height(56.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = White
+                        contentColor = colors.onBackground
                     ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, TextHint)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.textHint)
                 ) {
                     Text(
                         text = "Sign In",

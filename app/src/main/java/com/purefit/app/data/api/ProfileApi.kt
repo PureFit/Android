@@ -8,6 +8,7 @@ import com.purefit.app.data.api.models.GoogleCalendarEventDto
 import com.purefit.app.data.api.models.ProfileDto
 import com.purefit.app.data.api.models.UpdateWeightRequest
 import com.purefit.app.data.api.models.WeightEntryDto
+import com.purefit.app.data.api.models.WorkloadStatDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -68,6 +69,11 @@ interface ProfileApi {
         @Header("Authorization") bearer: String,
         @Query("isActive") isActive: Boolean
     ): Response<BaseResponse<Boolean>>
+
+    @GET("api/profile/workload-stats")
+    suspend fun getWorkloadStats(
+        @Header("Authorization") bearer: String
+    ): Response<BaseResponse<List<WorkloadStatDto>>>
 
     @GET("api/profile/calendar/events")
     suspend fun getCalendarEvents(

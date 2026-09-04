@@ -4,7 +4,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,17 +24,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.purefit.app.ui.theme.*
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -39,9 +49,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val EVENT_COLORS = mapOf(
-    WorkoutEventType.PLANNED to Color(0xFF4C9BE8),
+    WorkoutEventType.PLANNED to Lime,
     WorkoutEventType.CUSTOM_EXTERNAL to Color(0xFFE8A44C),
-    WorkoutEventType.CUSTOM_INTERNAL to Lime,
+    WorkoutEventType.CUSTOM_INTERNAL to Color(0xFF4C9BE8),
     WorkoutEventType.GOOGLE_CALENDAR to Color(0xFF9C6FE8)
 )
 
@@ -56,6 +66,8 @@ enum class CalendarMode { MONTH, WEEK }
 @Composable
 fun WorkoutCalendar(
     events: List<WorkoutEvent> = emptyList(),
+    onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
+    onTrainingReschedule: (String, LocalDateTime) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var mode by remember { mutableStateOf(CalendarMode.WEEK) }
@@ -84,7 +96,11 @@ fun WorkoutCalendar(
 
                 val dayEvents = events.filter { it.startTime.toLocalDate() == selectedDate }
                 if (dayEvents.isNotEmpty()) {
-                    DayEventList(date = selectedDate, events = dayEvents)
+                    DayEventList(
+                        date = selectedDate,
+                        events = dayEvents,
+                        onTrainingClick = onTrainingClick
+                    )
                 } else {
                     EmptyDayHint(date = selectedDate)
                 }
@@ -94,7 +110,9 @@ fun WorkoutCalendar(
                 WeekGridView(
                     selectedDate = selectedDate,
                     events = events,
-                    onWeekChange = { selectedDate = it }
+                    onWeekChange = { selectedDate = it },
+                    onTrainingClick = onTrainingClick,
+                    onTrainingReschedule = onTrainingReschedule
                 )
             }
         }
@@ -105,10 +123,11 @@ fun WorkoutCalendar(
 
 @Composable
 private fun ModeToggle(mode: CalendarMode, onModeChange: (CalendarMode) -> Unit) {
+    val colors = LocalAppColors.current
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Card)
+            .background(colors.card)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -130,7 +149,7 @@ private fun ModeToggle(mode: CalendarMode, onModeChange: (CalendarMode) -> Unit)
                 Text(
                     text = m.name.lowercase().replaceFirstChar { it.uppercase() },
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) Black else TextSecondary,
+                    color = if (isSelected) colors.background else colors.textSecondary,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 )
             }
@@ -148,6 +167,7 @@ private fun MonthView(
     onDateSelected: (LocalDate) -> Unit,
     onMonthChange: (YearMonth) -> Unit
 ) {
+    val colors = LocalAppColors.current
     val today = LocalDate.now()
     val eventDates = remember(events) { events.map { it.startTime.toLocalDate() }.toSet() }
 
@@ -158,15 +178,15 @@ private fun MonthView(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(onClick = { onMonthChange(yearMonth.minusMonths(1)) }) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = TextSecondary)
+                Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = colors.textSecondary)
             }
             Text(
                 text = yearMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
                 style = MaterialTheme.typography.titleMedium,
-                color = White
+                color = colors.onBackground
             )
             IconButton(onClick = { onMonthChange(yearMonth.plusMonths(1)) }) {
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary)
             }
         }
 
@@ -179,7 +199,7 @@ private fun MonthView(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextHint
+                    color = colors.textHint
                 )
             }
         }
@@ -210,7 +230,7 @@ private fun MonthView(
                                 .clip(CircleShape)
                                 .background(when {
                                     isSelected -> Lime
-                                    isToday -> SurfaceVariant
+                                    isToday -> colors.surfaceVariant
                                     else -> Color.Transparent
                                 })
                                 .clickable { onDateSelected(date) },
@@ -222,9 +242,9 @@ private fun MonthView(
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
                                     color = when {
-                                        isSelected -> Black
+                                        isSelected -> colors.background
                                         isToday -> Lime
-                                        else -> White
+                                        else -> colors.onBackground
                                     }
                                 )
                                 if (hasEvent) {
@@ -233,7 +253,7 @@ private fun MonthView(
                                         modifier = Modifier
                                             .size(4.dp)
                                             .clip(CircleShape)
-                                            .background(if (isSelected) Black else Lime)
+                                            .background(if (isSelected) colors.background else Lime)
                                     )
                                 }
                             }
@@ -251,8 +271,11 @@ private fun MonthView(
 private fun WeekGridView(
     selectedDate: LocalDate,
     events: List<WorkoutEvent>,
-    onWeekChange: (LocalDate) -> Unit
+    onWeekChange: (LocalDate) -> Unit,
+    onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
+    onTrainingReschedule: (String, LocalDateTime) -> Unit = { _, _ -> }
 ) {
+    val colors = LocalAppColors.current
     val today = LocalDate.now()
     val monday = selectedDate.with(DayOfWeek.MONDAY)
     val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
@@ -262,31 +285,30 @@ private fun WeekGridView(
     val hourHeightPx = with(density) { HOUR_HEIGHT.toPx() }
     val totalHeightDp: Dp = HOUR_HEIGHT * totalHours
 
-    // Auto-scroll to current hour on first composition
     val now = LocalTime.now()
     val initialScrollOffset = remember {
         val hoursFromStart = (now.hour - GRID_START_HOUR - 1).coerceAtLeast(0)
         (hoursFromStart * hourHeightPx).roundToInt()
     }
     val scrollState = rememberScrollState(initial = initialScrollOffset)
+    var anyDragging by remember { mutableStateOf(false) }
 
     Column {
-        // Week navigation header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(onClick = { onWeekChange(selectedDate.minusWeeks(1)) }) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = TextSecondary)
+                Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = colors.textSecondary)
             }
             Text(
                 text = buildWeekLabel(monday),
                 style = MaterialTheme.typography.titleSmall,
-                color = White
+                color = colors.onBackground
             )
             IconButton(onClick = { onWeekChange(selectedDate.plusWeeks(1)) }) {
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary)
             }
         }
 
@@ -294,13 +316,13 @@ private fun WeekGridView(
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val colWidth = (maxWidth - TIME_COL_WIDTH) / 7
+            val colWidthPx = with(density) { colWidth.toPx() }
 
             Column {
-                // Sticky day headers
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Surface)
+                        .background(colors.surface)
                         .padding(bottom = 4.dp)
                 ) {
                     Spacer(Modifier.width(TIME_COL_WIDTH))
@@ -316,7 +338,7 @@ private fun WeekGridView(
                                     .take(2)
                                     .uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isToday) Lime else TextHint,
+                                color = if (isToday) Lime else colors.textHint,
                                 fontSize = 9.sp
                             )
                             Spacer(Modifier.height(2.dp))
@@ -331,34 +353,31 @@ private fun WeekGridView(
                                     text = date.dayOfMonth.toString(),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isToday) Black else White
+                                    color = if (isToday) colors.background else colors.onBackground
                                 )
                             }
                         }
                     }
                 }
 
-                // Divider
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(TextHint.copy(alpha = 0.2f))
+                        .background(colors.textHint.copy(alpha = 0.2f))
                 )
 
-                // Scrollable time grid
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(GRID_VISIBLE_HEIGHT)
-                        .verticalScroll(scrollState)
+                        .verticalScroll(scrollState, enabled = !anyDragging)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(totalHeightDp)
                     ) {
-                        // Time labels column
                         Column(modifier = Modifier.width(TIME_COL_WIDTH)) {
                             repeat(totalHours) { i ->
                                 val hour = GRID_START_HOUR + i
@@ -371,7 +390,7 @@ private fun WeekGridView(
                                     Text(
                                         text = "%02d:00".format(hour),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = TextHint,
+                                        color = colors.textHint,
                                         fontSize = 9.sp,
                                         modifier = Modifier.padding(end = 6.dp, top = 4.dp)
                                     )
@@ -379,15 +398,13 @@ private fun WeekGridView(
                             }
                         }
 
-                        // Vertical divider after time labels
                         Box(
                             Modifier
                                 .width(1.dp)
                                 .height(totalHeightDp)
-                                .background(TextHint.copy(alpha = 0.15f))
+                                .background(colors.textHint.copy(alpha = 0.15f))
                         )
 
-                        // Day columns
                         weekDates.forEach { date ->
                             val dayEvents = events
                                 .filter { it.startTime.toLocalDate() == date }
@@ -397,18 +414,16 @@ private fun WeekGridView(
                                     .width(colWidth)
                                     .height(totalHeightDp)
                             ) {
-                                // Hour grid lines
                                 repeat(totalHours) { i ->
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(1.dp)
                                             .offset(y = HOUR_HEIGHT * i)
-                                            .background(TextHint.copy(alpha = 0.08f))
+                                            .background(colors.textHint.copy(alpha = 0.08f))
                                     )
                                 }
 
-                                // Events
                                 dayEvents.forEach { event ->
                                     val startHourOffset = event.startTime.hour - GRID_START_HOUR
                                     val startMinOffset = event.startTime.minute
@@ -416,17 +431,68 @@ private fun WeekGridView(
                                             HOUR_HEIGHT * (startMinOffset / 60f)
                                     val heightDp = (HOUR_HEIGHT * (event.durationMinutes / 60f))
                                         .coerceAtLeast(20.dp)
-
                                     val color = EVENT_COLORS[event.type] ?: Lime
+                                    val isPlanned = event.type == WorkoutEventType.PLANNED
+
+                                    var dragOffsetX by remember(event.id) { mutableStateOf(0f) }
+                                    var dragOffsetY by remember(event.id) { mutableStateOf(0f) }
+                                    var isDragging by remember(event.id) { mutableStateOf(false) }
 
                                     Box(
                                         modifier = Modifier
                                             .padding(horizontal = 1.dp)
                                             .width(colWidth - 2.dp)
                                             .height(heightDp)
-                                            .offset(y = yOffsetDp)
+                                            .offset {
+                                                IntOffset(
+                                                    dragOffsetX.roundToInt(),
+                                                    (with(density) { yOffsetDp.toPx() } + dragOffsetY).roundToInt()
+                                                )
+                                            }
+                                            .zIndex(if (isDragging) 10f else 1f)
+                                            .shadow(if (isDragging) 8.dp else 0.dp, RoundedCornerShape(4.dp))
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(color.copy(alpha = 0.25f))
+                                            .background(color.copy(alpha = if (isDragging) 0.6f else 0.25f))
+                                            .then(if (isPlanned) Modifier.pointerInput(event.id) {
+                                                coroutineScope {
+                                                    launch {
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = { isDragging = true; anyDragging = true },
+                                                            onDrag = { change, delta ->
+                                                                change.consume()
+                                                                dragOffsetX += delta.x
+                                                                dragOffsetY += delta.y
+                                                            },
+                                                            onDragEnd = {
+                                                                val dayDelta = (dragOffsetX / colWidthPx).roundToInt()
+                                                                val deltaMinutes = (dragOffsetY / hourHeightPx * 60).roundToInt()
+                                                                val snapped = (deltaMinutes / 15) * 15
+                                                                val newDate = date.plusDays(dayDelta.toLong())
+                                                                val newTime = java.time.LocalDateTime.of(
+                                                                    newDate,
+                                                                    event.startTime.toLocalTime()
+                                                                ).plusMinutes(snapped.toLong())
+                                                                event.planTrainingId?.let { onTrainingReschedule(it, newTime) }
+                                                                dragOffsetX = 0f
+                                                                dragOffsetY = 0f
+                                                                isDragging = false
+                                                                anyDragging = false
+                                                            },
+                                                            onDragCancel = {
+                                                                dragOffsetX = 0f
+                                                                dragOffsetY = 0f
+                                                                isDragging = false
+                                                                anyDragging = false
+                                                            }
+                                                        )
+                                                    }
+                                                    launch {
+                                                        detectTapGestures(onTap = {
+                                                            event.trainingSetId?.let { onTrainingClick(it, event.planTrainingId) }
+                                                        })
+                                                    }
+                                                }
+                                            } else Modifier)
                                             .padding(start = 3.dp, top = 2.dp, end = 2.dp, bottom = 2.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.Top) {
@@ -442,7 +508,7 @@ private fun WeekGridView(
                                                 text = event.title,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontSize = 9.sp,
-                                                color = White,
+                                                color = colors.onBackground,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -450,7 +516,6 @@ private fun WeekGridView(
                                     }
                                 }
 
-                                // Current time indicator (today only)
                                 if (date == today && now.hour in GRID_START_HOUR..GRID_END_HOUR) {
                                     val nowYDp = HOUR_HEIGHT * (now.hour - GRID_START_HOUR) +
                                             HOUR_HEIGHT * (now.minute / 60f)
@@ -461,7 +526,6 @@ private fun WeekGridView(
                                             .offset(y = nowYDp)
                                             .background(Color(0xFFFF4D4D))
                                     )
-                                    // Dot on the left edge
                                     Box(
                                         modifier = Modifier
                                             .size(7.dp)
@@ -472,12 +536,11 @@ private fun WeekGridView(
                                 }
                             }
 
-                            // Column separator
                             Box(
                                 Modifier
                                     .width(1.dp)
                                     .height(totalHeightDp)
-                                    .background(TextHint.copy(alpha = 0.08f))
+                                    .background(colors.textHint.copy(alpha = 0.08f))
                             )
                         }
                     }
@@ -490,13 +553,14 @@ private fun WeekGridView(
 // ── Day events list (month mode, below calendar) ──────────────────────────────
 
 @Composable
-private fun DayEventList(date: LocalDate, events: List<WorkoutEvent>) {
+private fun DayEventList(date: LocalDate, events: List<WorkoutEvent>, onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> }) {
+    val colors = LocalAppColors.current
     val formatter = DateTimeFormatter.ofPattern("HH:mm")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Schedule · ${date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH))}",
             style = MaterialTheme.typography.labelMedium,
-            color = TextSecondary
+            color = colors.textSecondary
         )
         events.sortedBy { it.startTime }.forEach { event ->
             val color = EVENT_COLORS[event.type] ?: Lime
@@ -504,7 +568,10 @@ private fun DayEventList(date: LocalDate, events: List<WorkoutEvent>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Card)
+                    .background(colors.card)
+                    .then(if (event.type == WorkoutEventType.PLANNED)
+                        Modifier.clickable { event.trainingSetId?.let { onTrainingClick(it, event.planTrainingId) } }
+                    else Modifier)
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -517,11 +584,11 @@ private fun DayEventList(date: LocalDate, events: List<WorkoutEvent>) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = event.title, style = MaterialTheme.typography.titleSmall, color = White)
+                    Text(text = event.title, style = MaterialTheme.typography.titleSmall, color = colors.onBackground)
                     Text(
                         text = "${event.startTime.format(formatter)} · ${event.durationMinutes} min",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = colors.textSecondary
                     )
                 }
                 Box(
@@ -543,19 +610,20 @@ private fun DayEventList(date: LocalDate, events: List<WorkoutEvent>) {
 
 @Composable
 private fun EmptyDayHint(date: LocalDate) {
+    val colors = LocalAppColors.current
     val isToday = date == LocalDate.now()
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Card)
+            .background(colors.card)
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = if (isToday) "No workouts planned today" else "Nothing scheduled",
             style = MaterialTheme.typography.bodySmall,
-            color = TextHint,
+            color = colors.textHint,
             textAlign = TextAlign.Center
         )
     }
