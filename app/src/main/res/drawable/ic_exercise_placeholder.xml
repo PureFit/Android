@@ -1,0 +1,31 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="140dp"
+    android:height="140dp"
+    android:viewportWidth="140"
+    android:viewportHeight="140">
+    <!-- background -->
+    <path
+        android:fillColor="#1E1E1E"
+        android:pathData="M0,0h140v140H0z"/>
+    <!-- barbell bar -->
+    <path
+        android:fillColor="#3A3A3A"
+        android:pathData="M20,67h100v6H20z"/>
+    <!-- left outer plate -->
+    <path
+        android:fillColor="#3A3A3A"
+        android:pathData="M20,52h10v36H20z"
+        android:strokeWidth="0"/>
+    <!-- left inner plate -->
+    <path
+        android:fillColor="#3A3A3A"
+        android:pathData="M32,57h8v26h-8z"/>
+    <!-- right inner plate -->
+    <path
+        android:fillColor="#3A3A3A"
+        android:pathData="M100,57h8v26h-8z"/>
+    <!-- right outer plate -->
+    <path
+        android:fillColor="#3A3A3A"
+        android:pathData="M110,52h10v36h-10z"/>
+</vector>

@@ -1,0 +1,31 @@
+package com.purefit.app.data.api.models
+
+data class StartSessionRequest(
+    val trainingSetId: String,
+    val planTrainingId: String? = null
+)
+
+data class TrainingSessionDto(
+    val id: String,
+    val status: String,             // InProgress | Completed | Abandoned
+    val start: String,
+    val end: String?,
+    val durationMinutes: Int?,
+    val trainingSetId: String,
+    val trainingSetName: String,
+    val planTrainingId: String?
+)
+
+data class SessionHistoryResponse(
+    val items: List<TrainingSessionDto>,
+    val totalCount: Int
+)
+
+data class WorkloadStatDto(
+    val name: String,
+    val category: String,       // "Muscle" | "BodyPart"
+    val percent: Float,         // normalized 0–100 within category
+    val rawVolume: Float = 0f,
+    val sessionCount: Int,
+    val lastUpdatedAt: String
+)

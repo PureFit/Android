@@ -47,6 +47,7 @@ import kotlinx.coroutines.delay
 import com.purefit.app.ui.screens.ai.AiTrainerScreen
 import com.purefit.app.ui.screens.catalog.CatalogScreen
 import com.purefit.app.ui.screens.home.HomeScreen
+import com.purefit.app.ui.screens.paywall.PaywallScreen
 import com.purefit.app.ui.screens.plan.TrainingPlanScreen
 import com.purefit.app.ui.screens.profile.AchievementsScreen
 import com.purefit.app.ui.screens.profile.ProfileScreen
@@ -81,6 +82,8 @@ fun MainScreen(
 
     val hasPlan by viewModel.hasPlan.collectAsState()
     val isGenerating by viewModel.isGenerating.collectAsState()
+    val isPro by viewModel.isPro.collectAsState()
+    val subscriptionConfig by viewModel.subscriptionConfig.collectAsState()
 
     // Build nav items: Plan tab inserted at index 1 when user has a plan
     val navItems = remember(hasPlan) {
@@ -95,6 +98,7 @@ fun MainScreen(
     var showProgress by rememberSaveable { mutableStateOf(false) }
     var showAchievements by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showPaywall by rememberSaveable { mutableStateOf(false) }
 
     // Reload plan when switching to Plan tab
     var planRefreshKey by rememberSaveable { mutableStateOf(0) }
@@ -140,7 +144,14 @@ fun MainScreen(
                     navItems.forEachIndexed { index, item ->
                         NavigationBarItem(
                             selected = selectedTab == index,
-                            onClick = { selectedTab = index },
+                            onClick = {
+                                val isProGated = item.label == "AI" || item.label == "Plan"
+                                if (isProGated && isPro == false) {
+                                    showPaywall = true
+                                } else {
+                                    selectedTab = index
+                                }
+                            },
                             icon = { Icon(item.icon, contentDescription = item.label) },
                             label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
@@ -199,6 +210,23 @@ fun MainScreen(
         if (showHistory) {
             Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
                 SessionHistoryScreen(onBack = { showHistory = false })
+            }
+        }
+
+        if (showPaywall) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                val config = subscriptionConfig
+                if (config != null) {
+                    PaywallScreen(
+                        monthlyPriceId = config.monthlyPriceId,
+                        annualPriceId = config.annualPriceId,
+                        onGetCheckoutUrl = { priceId -> viewModel.getCheckoutUrl(priceId) },
+                        onDismiss = {
+                            showPaywall = false
+                            viewModel.loadSubscriptionStatus()
+                        }
+                    )
+                }
             }
         }
 

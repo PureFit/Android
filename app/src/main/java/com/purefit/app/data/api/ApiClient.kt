@@ -39,6 +39,7 @@ object ApiClient {
     private var _socialApi: SocialApi? = null
     private var _mediaApi: MediaApi? = null
     private var _aiChatApi: AiChatApi? = null
+    private var _subscriptionApi: SubscriptionApi? = null
 
     val profileApi: ProfileApi get() = _profileApi!!
     val exerciseApi: ExerciseApi get() = _exerciseApi!!
@@ -50,6 +51,7 @@ object ApiClient {
     val socialApi: SocialApi get() = _socialApi!!
     val mediaApi: MediaApi get() = _mediaApi!!
     val aiChatApi: AiChatApi get() = _aiChatApi!!
+    val subscriptionApi: SubscriptionApi get() = _subscriptionApi!!
 
     fun init(context: Context) {
         if (_profileApi != null) return
@@ -76,5 +78,6 @@ object ApiClient {
         _socialApi       = authenticatedRetrofit.create(SocialApi::class.java)
         _mediaApi        = authenticatedRetrofit.create(MediaApi::class.java)
         _aiChatApi       = authenticatedRetrofit.create(AiChatApi::class.java)
+        _subscriptionApi = authenticatedRetrofit.create(SubscriptionApi::class.java)
     }
 }
