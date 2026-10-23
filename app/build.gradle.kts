@@ -12,6 +12,9 @@ android {
     }
 
     defaultConfig {
+        val localProps = org.jetbrains.kotlin.konan.properties.loadProperties(
+            rootProject.file("local.properties").absolutePath
+        )
 
         applicationId = "com.purefit.app"
         minSdk = 26
@@ -20,6 +23,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "STRIPE_MONTHLY_PRICE_ID", "\"${localProps["STRIPE_MONTHLY_PRICE_ID"]}\"")
+        buildConfigField("String", "STRIPE_ANNUAL_PRICE_ID", "\"${localProps["STRIPE_ANNUAL_PRICE_ID"]}\"")
+        buildConfigField("String", "STRIPE_SUCCESS_URL", "\"${localProps["STRIPE_SUCCESS_URL"]}\"")
+        buildConfigField("String", "STRIPE_CANCEL_URL", "\"${localProps["STRIPE_CANCEL_URL"]}\"")
     }
 
     buildTypes {
@@ -37,6 +45,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

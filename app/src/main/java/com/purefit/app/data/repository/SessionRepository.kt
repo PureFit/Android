@@ -1,6 +1,7 @@
 package com.purefit.app.data.repository
 
 import com.purefit.app.data.api.ApiClient
+import com.purefit.app.data.api.models.SaveProgressRequest
 import com.purefit.app.data.api.models.StartSessionRequest
 import com.purefit.app.data.api.models.TrainingSessionDto
 import com.purefit.app.data.local.TokenDataStore
@@ -39,6 +40,21 @@ class SessionRepository(private val tokenDataStore: TokenDataStore) {
             val token = bearer() ?: return false
             ApiClient.sessionApi.abandon(token, sessionId).isSuccessful
         } catch (e: Exception) { false }
+    }
+
+    suspend fun saveProgress(sessionId: String, stepIndex: Int): Boolean {
+        return try {
+            val token = bearer() ?: return false
+            ApiClient.sessionApi.saveProgress(token, sessionId, SaveProgressRequest(stepIndex)).isSuccessful
+        } catch (e: Exception) { false }
+    }
+
+    suspend fun getActiveBySet(setId: String): TrainingSessionDto? {
+        return try {
+            val token = bearer() ?: return null
+            val response = ApiClient.sessionApi.getActiveBySet(token, setId)
+            if (response.isSuccessful) response.body()?.data else null
+        } catch (e: Exception) { null }
     }
 
     suspend fun getHistory(page: Int = 1, pageSize: Int = 20): com.purefit.app.data.api.models.SessionHistoryResponse? {

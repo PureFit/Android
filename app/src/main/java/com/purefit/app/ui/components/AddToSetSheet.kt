@@ -44,11 +44,12 @@ import kotlinx.coroutines.launch
 
 private sealed class AddToSetStep {
     object LoadingSets : AddToSetStep()
-    data class PickSet(val planSets: List<TrainingSetDto>, val mineSets: List<TrainingSetDto>) : AddToSetStep()
-    data class PickBlock(val set: TrainingSetDto) : AddToSetStep()
+    data class PickSet(val planSets: List<SetPickerDto>, val mineSets: List<SetPickerDto>) : AddToSetStep()
+    data class PickBlock(val set: SetPickerDto) : AddToSetStep()
     data class ConfigEntry(
-        val set: TrainingSetDto,
-        val targetBlock: SetBlockDto?,   // null = create new block
+        val setId: String,
+        val setName: String,
+        val targetBlockId: String?,   // null = create new block
         val newBlockName: String = ""
     ) : AddToSetStep()
     object Adding : AddToSetStep()
@@ -86,24 +87,27 @@ fun AddToSetSheet(
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<AddToSetStep>(AddToSetStep.LoadingSets) }
-    var loadedPlanSets by remember { mutableStateOf<List<TrainingSetDto>>(emptyList()) }
-    var loadedMineSets by remember { mutableStateOf<List<TrainingSetDto>>(emptyList()) }
+    var loadedPlanSets by remember { mutableStateOf<List<SetPickerDto>>(emptyList()) }
+    var loadedMineSets by remember { mutableStateOf<List<SetPickerDto>>(emptyList()) }
 
     LaunchedEffect(Unit) {
-        val mineResult = repository.getSets(onlyMine = true, pageSize = 50)
-        val mineSets = mineResult?.items ?: emptyList()
-
         val plan = planRepository.getPlan()
         val planSetIds = plan?.weeks
             ?.flatMap { it.planTrainings }
             ?.mapNotNull { it.trainingSet?.id }
             ?.distinct() ?: emptyList()
-        val planSets = planSetIds.mapNotNull { repository.getSetById(it) }
 
-        val filteredMineSets = mineSets.filter { it.id !in planSetIds }
+        val planSets = if (planSetIds.isNotEmpty())
+            repository.getPickerSets(ids = planSetIds) ?: emptyList()
+        else emptyList()
+
+        val planSetIdSet = planSets.map { it.id }.toSet()
+        val mineSets = (repository.getPickerSets() ?: emptyList())
+            .filter { it.id !in planSetIdSet }
+
         loadedPlanSets = planSets
-        loadedMineSets = filteredMineSets
-        step = AddToSetStep.PickSet(planSets = planSets, mineSets = filteredMineSets)
+        loadedMineSets = mineSets
+        step = AddToSetStep.PickSet(planSets = planSets, mineSets = mineSets)
     }
 
     ModalBottomSheet(
@@ -137,20 +141,16 @@ fun AddToSetSheet(
                 is AddToSetStep.PickBlock -> PickBlockContent(
                     set = s.set,
                     colors = colors,
-                    onNewBlock = { step = AddToSetStep.ConfigEntry(s.set, null) },
-                    onPickBlock = { block -> step = AddToSetStep.ConfigEntry(s.set, block) },
+                    onNewBlock = { step = AddToSetStep.ConfigEntry(s.set.id, s.set.name, null) },
+                    onPickBlock = { block -> step = AddToSetStep.ConfigEntry(s.set.id, s.set.name, block.id) },
                     onBack = { step = AddToSetStep.PickSet(planSets = loadedPlanSets, mineSets = loadedMineSets) }
                 )
 
                 is AddToSetStep.ConfigEntry -> {
-                    var reloadedSets by remember { mutableStateOf<List<TrainingSetDto>?>(null) }
-                    LaunchedEffect(Unit) {
-                        val r = repository.getSets(onlyMine = true, pageSize = 50)
-                        reloadedSets = r?.items
-                    }
                     ConfigEntryContent(
-                        set = s.set,
-                        targetBlock = s.targetBlock,
+                        setId = s.setId,
+                        setName = s.setName,
+                        targetBlockId = s.targetBlockId,
                         newBlockName = s.newBlockName,
                         exerciseId = exerciseId,
                         exerciseName = exerciseName,
@@ -158,15 +158,15 @@ fun AddToSetSheet(
                         exerciseTypes = exerciseTypes,
                         allowsWeight = allowsWeight,
                         colors = colors,
-                        onBack = { step = AddToSetStep.PickBlock(s.set) },
+                        onBack = { step = AddToSetStep.PickSet(planSets = loadedPlanSets, mineSets = loadedMineSets) },
                         onConfirm = { newBlockName, typeId, reps, duration, distance, weight, speed, rest, intervals ->
                             step = AddToSetStep.Adding
                             scope.launch {
-                                val blockId: String? = if (s.targetBlock != null) {
-                                    s.targetBlock.id
+                                val blockId: String? = if (s.targetBlockId != null) {
+                                    s.targetBlockId
                                 } else {
                                     val ok = repository.addBlock(
-                                        s.set.id,
+                                        s.setId,
                                         AddBlockRequest(
                                             name = newBlockName.takeIf { it.isNotBlank() },
                                             setsCount = 3,
@@ -175,14 +175,14 @@ fun AddToSetSheet(
                                         )
                                     )
                                     if (!ok) { step = AddToSetStep.Err("Failed to create block"); return@launch }
-                                    val updated = repository.getSetById(s.set.id)
+                                    val updated = repository.getSetById(s.setId)
                                     updated?.setBlocks?.maxByOrNull { it.order }?.id
                                 }
 
                                 if (blockId == null) { step = AddToSetStep.Err("Block not found"); return@launch }
 
                                 val ok = repository.addEntry(
-                                    s.set.id, blockId,
+                                    s.setId, blockId,
                                     AddExerciseEntryRequest(
                                         exerciseId = exerciseId,
                                         exerciseTypeId = typeId,
@@ -195,7 +195,7 @@ fun AddToSetSheet(
                                         intervals = intervals
                                     )
                                 )
-                                step = if (ok) AddToSetStep.Success(s.set.id) else AddToSetStep.Err("Failed to add exercise")
+                                step = if (ok) AddToSetStep.Success(s.setId) else AddToSetStep.Err("Failed to add exercise")
                             }
                         }
                     )
@@ -218,10 +218,10 @@ fun AddToSetSheet(
 
 @Composable
 private fun PickSetContent(
-    planSets: List<TrainingSetDto>,
-    mineSets: List<TrainingSetDto>,
+    planSets: List<SetPickerDto>,
+    mineSets: List<SetPickerDto>,
     colors: AppColors,
-    onPick: (TrainingSetDto) -> Unit
+    onPick: (SetPickerDto) -> Unit
 ) {
     // Default to Plan tab if there are plan sets, otherwise Mine
     var selectedTab by remember { mutableIntStateOf(if (planSets.isNotEmpty()) 0 else 1) }
@@ -299,10 +299,10 @@ private fun SectionHeader(title: String, colors: AppColors) {
 
 @Composable
 private fun SetPickRow(
-    set: TrainingSetDto,
+    set: SetPickerDto,
     accentColor: Color,
     colors: AppColors,
-    onPick: (TrainingSetDto) -> Unit
+    onPick: (SetPickerDto) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -330,10 +330,10 @@ private fun SetPickRow(
 
 @Composable
 private fun PickBlockContent(
-    set: TrainingSetDto,
+    set: SetPickerDto,
     colors: AppColors,
     onNewBlock: () -> Unit,
-    onPickBlock: (SetBlockDto) -> Unit,
+    onPickBlock: (BlockPickerDto) -> Unit,
     onBack: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -389,13 +389,13 @@ private fun PickBlockContent(
                     ) { Text("${block.order}", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Lime) }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            block.name?.takeIf { it.isNotBlank() } ?: "Block ${block.order}",
+                            block.name.takeIf { it.isNotBlank() } ?: "Block ${block.order}",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onBackground
                         )
                         Text(
-                            "${block.setsCount} sets · ${block.exerciseEntries.size} exercise${if (block.exerciseEntries.size != 1) "s" else ""}",
+                            "${block.exercisesCount} exercise${if (block.exercisesCount != 1) "s" else ""}",
                             fontSize = 12.sp,
                             color = colors.textSecondary
                         )
@@ -411,8 +411,9 @@ private fun PickBlockContent(
 
 @Composable
 private fun ConfigEntryContent(
-    set: TrainingSetDto,
-    targetBlock: SetBlockDto?,
+    setId: String,
+    setName: String,
+    targetBlockId: String?,
     newBlockName: String,
     exerciseId: String,
     exerciseName: String,
@@ -493,7 +494,7 @@ private fun ConfigEntryContent(
         Spacer(Modifier.height(16.dp))
 
         // ── New block name (only when creating new block) ─────────────────
-        if (targetBlock == null) {
+        if (targetBlockId == null) {
             OutlinedTextField(
                 value = blockName,
                 onValueChange = { blockName = it },

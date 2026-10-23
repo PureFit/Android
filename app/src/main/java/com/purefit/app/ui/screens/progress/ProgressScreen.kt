@@ -32,6 +32,8 @@ import com.purefit.app.ui.theme.AppColors
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -68,9 +70,9 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
             }
             Spacer(Modifier.height(4.dp))
         }
-        Text("Progress", style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
+        Text(stringResource(R.string.progress_title), style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
         Spacer(Modifier.height(4.dp))
-        Text("Track your weight over time", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+        Text(stringResource(R.string.progress_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
 
         Spacer(Modifier.height(28.dp))
 
@@ -87,7 +89,7 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
                     .padding(20.dp)
             ) {
                 Column {
-                    Text("Current weight", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.progress_current_weight), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
@@ -122,7 +124,7 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
                     .padding(20.dp)
             ) {
                 Column {
-                    Text("Entries", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.progress_entries), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = uiState.weightHistory.size.toString(),
@@ -130,7 +132,7 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
                         fontWeight = FontWeight.Bold,
                         color = colors.onBackground
                     )
-                    Text("total logs", style = MaterialTheme.typography.labelSmall, color = colors.textHint)
+                    Text(stringResource(R.string.progress_total_logs), style = MaterialTheme.typography.labelSmall, color = colors.textHint)
                 }
             }
         }
@@ -138,20 +140,20 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
         Spacer(Modifier.height(20.dp))
 
         PureFitButton(
-            text = "Log Weight",
+            text = stringResource(R.string.progress_log_button),
             onClick = { showDialog = true }
         )
 
         if (uiState.weightHistory.size >= 2) {
             Spacer(Modifier.height(28.dp))
-            Text("History", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+            Text(stringResource(R.string.progress_history), style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
             Spacer(Modifier.height(12.dp))
             WeightChart(entries = uiState.weightHistory, colors = colors)
         }
 
         if (uiState.weightHistory.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
-            Text("Recent entries", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+            Text(stringResource(R.string.progress_recent), style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
             Spacer(Modifier.height(12.dp))
             uiState.weightHistory.reversed().take(10).forEach { entry ->
                 WeightLogRow(entry, colors)
@@ -164,13 +166,13 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
         AlertDialog(
             onDismissRequest = { showDialog = false; weightInput = ""; weightError = null },
             containerColor = colors.surface,
-            title = { Text("Log Weight", color = colors.onBackground) },
+            title = { Text(stringResource(R.string.progress_log_button), color = colors.onBackground) },
             text = {
                 Column {
                     PureFitTextField(
                         value = weightInput,
                         onValueChange = { weightInput = it; weightError = null },
-                        label = "Weight (kg)",
+                        label = stringResource(R.string.progress_weight_label),
                         isError = weightError != null || uiState.updateError != null,
                         errorMessage = weightError ?: uiState.updateError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -179,13 +181,13 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
             },
             confirmButton = {
                 PureFitButton(
-                    text = "Save",
+                    text = stringResource(R.string.common_save),
                     isLoading = uiState.isUpdating,
                     enabled = weightInput.isNotEmpty() && !uiState.isUpdating,
                     onClick = {
                         val w = weightInput.toDoubleOrNull()
                         if (w == null || w < 30 || w > 300) {
-                            weightError = "Enter a valid weight (30–300)"
+                            weightError = context.getString(R.string.progress_invalid_weight)
                         } else {
                             viewModel.updateWeight(w)
                         }
@@ -194,7 +196,7 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
             },
             dismissButton = {
                 TextButton(onClick = { showDialog = false; weightInput = ""; weightError = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )

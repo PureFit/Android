@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.purefit.app.R
 import com.purefit.app.ui.theme.AppColors
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
@@ -38,6 +40,8 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     showCreatePlan: Boolean = false,
     isGenerating: Boolean = false,
+    generationFailed: Boolean = false,
+    onDismissError: () -> Unit = {},
     onCreatePlan: () -> Unit = {},
     onNavigateToProgress: () -> Unit = {},
     onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
@@ -85,10 +89,39 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Ready to train today?",
+                    text = stringResource(R.string.home_ready_to_train),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
+            }
+        }
+
+        if (generationFailed) {
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.surface)
+                    .clickable { onDismissError() }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("⚠️", fontSize = 20.sp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.home_plan_failed),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onBackground
+                    )
+                    Text(
+                        stringResource(R.string.home_plan_failed_hint),
+                        fontSize = 12.sp,
+                        color = colors.textSecondary
+                    )
+                }
             }
         }
 
@@ -114,13 +147,13 @@ fun HomeScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Generating your plan...",
+                            stringResource(R.string.home_plan_generating),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onBackground
                         )
                         Text(
-                            "This may take a moment",
+                            stringResource(R.string.home_plan_generating_hint),
                             fontSize = 12.sp,
                             color = colors.textSecondary
                         )
@@ -148,13 +181,13 @@ fun HomeScreen(
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = Color(0xFF1A1A1A))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Create Training Plan",
+                            stringResource(R.string.home_create_plan),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF1A1A1A)
                         )
                         Text(
-                            "Get an AI-generated plan tailored to you",
+                            stringResource(R.string.home_create_plan_hint),
                             fontSize = 12.sp,
                             color = Color(0xFF3A3A3A)
                         )
@@ -194,13 +227,13 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                StatCard(Modifier.weight(1f), "Workouts", "0", "total", colors)
-                StatCard(Modifier.weight(1f), "Streak", "0", "days", colors)
+                StatCard(Modifier.weight(1f), stringResource(R.string.home_workouts_label), "0", stringResource(R.string.home_workouts_unit), colors)
+                StatCard(Modifier.weight(1f), stringResource(R.string.home_streak_label), "0", stringResource(R.string.home_streak_unit), colors)
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    label = "Weight",
+                    label = stringResource(R.string.home_weight_label),
                     value = weight?.let { "%.1f".format(it).removeSuffix(".0") } ?: "—",
-                    unit = "kg",
+                    unit = stringResource(R.string.home_weight_unit),
                     colors = colors,
                     onClick = onNavigateToProgress
                 )

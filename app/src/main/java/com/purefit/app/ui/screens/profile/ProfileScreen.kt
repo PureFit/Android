@@ -1,5 +1,6 @@
 package com.purefit.app.ui.screens.profile
 
+import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material3.*
@@ -33,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color
@@ -53,12 +56,15 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
+import com.purefit.app.R
 import com.purefit.app.data.api.models.AchievementDto
 import com.purefit.app.data.api.models.ProfileDto
+import com.purefit.app.data.local.LangDataStore
 import com.purefit.app.ui.screens.auth.getCalendarConnectIntent
 import com.purefit.app.ui.theme.*
 import java.time.LocalDate
 import java.time.Period
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen(
@@ -206,7 +212,7 @@ fun ProfileScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(profileState.error!!, color = Error, style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(16.dp))
-                            TextButton(onClick = { viewModel.loadProfile() }) { Text("Retry", color = Lime) }
+                            TextButton(onClick = { viewModel.loadProfile() }) { Text(stringResource(R.string.profile_error_retry), color = Lime) }
                         }
                     }
                 }
@@ -237,7 +243,7 @@ fun ProfileScreen(
                         onViewAll = onViewAchievements
                     )
 
-                    // Settings card: History + Theme toggle
+                    // Settings card: History + Theme toggle + Language
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -251,6 +257,12 @@ fun ProfileScreen(
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                         ThemeToggleRowInCard(colors = colors)
+                        HorizontalDivider(
+                            color = colors.surfaceVariant,
+                            thickness = 1.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        LanguageRowInCard(colors = colors)
                     }
 
                     GoogleCalendarSection(
@@ -269,10 +281,10 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             containerColor = colors.surface,
-            title = { Text("Log out?", color = colors.onBackground) },
+            title = { Text(stringResource(R.string.profile_logout_title), color = colors.onBackground) },
             text = {
                 Text(
-                    "You will need to sign in again.",
+                    stringResource(R.string.profile_logout_message),
                     color = colors.textSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -281,11 +293,11 @@ fun ProfileScreen(
                 Button(
                     onClick = { showLogoutDialog = false; viewModel.logout(onDone = onLogout) },
                     colors = ButtonDefaults.buttonColors(containerColor = Error)
-                ) { Text("Log out", color = Color.White) }
+                ) { Text(stringResource(R.string.profile_logout_button), color = Color.White) }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.profile_logout_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -397,7 +409,7 @@ private fun fitnessLevelColor(level: String): Color {
 @Composable
 private fun SexRowInCard(sex: String, colors: AppColors) {
     val isMale = sex.equals("Man", ignoreCase = true)
-    val label = if (isMale) "Male" else "Female"
+    val label = if (isMale) stringResource(R.string.profile_sex_male) else stringResource(R.string.profile_sex_female)
     val color = if (isMale) Color(0xFF4FC3F7) else Color(0xFFFF80AB)
     val icon = if (isMale) "♂" else "♀"
     Row(
@@ -407,7 +419,7 @@ private fun SexRowInCard(sex: String, colors: AppColors) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Sex", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+        Text(stringResource(R.string.profile_sex_label), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
@@ -434,7 +446,7 @@ private fun FitnessLevelRowInCard(fitnessLevel: String, colors: AppColors) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Fitness level", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+        Text(stringResource(R.string.profile_fitness_level), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 levels.forEachIndexed { index, _ ->
@@ -473,7 +485,7 @@ private fun HistoryRowInCard(colors: AppColors, onClick: () -> Unit) {
             ) {
                 Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
             }
-            Text("История тренировок", color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.profile_history_label), color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
         }
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
     }
@@ -504,7 +516,7 @@ private fun ThemeToggleRowInCard(colors: AppColors) {
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Text("Dark theme", color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.profile_dark_theme), color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
         }
         Switch(
             checked = isDark,
@@ -519,11 +531,76 @@ private fun ThemeToggleRowInCard(colors: AppColors) {
     }
 }
 
+@Composable
+private fun LanguageRowInCard(colors: AppColors) {
+    val context = LocalContext.current
+    val langDataStore = remember { LangDataStore(context) }
+    val currentLang by langDataStore.langFlow.collectAsState(initial = LangDataStore.DEFAULT_LANG)
+    val scope = rememberCoroutineScope()
+
+    val options = listOf(
+        LangDataStore.LANG_SYSTEM to stringResource(R.string.profile_language_system),
+        LangDataStore.LANG_RU to stringResource(R.string.profile_language_ru),
+        LangDataStore.LANG_EN to stringResource(R.string.profile_language_en)
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Lime.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Language,
+                    contentDescription = null,
+                    tint = Lime,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(stringResource(R.string.profile_language), color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (code, label) ->
+                val isSelected = currentLang == code
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isSelected) Lime else colors.surfaceVariant)
+                        .clickable {
+                            scope.launch {
+                                langDataStore.setLang(code)
+                                (context as? Activity)?.recreate()
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isSelected) Color(0xFF0A0A0A) else colors.textSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
 // ─── BMI Card ─────────────────────────────────────────────────────────────────
 
 @Composable
 private fun BmiCard(bmi: Double, colors: AppColors) {
-    val category = when { bmi < 18.5 -> "Underweight"; bmi < 25.0 -> "Normal"; bmi < 30.0 -> "Overweight"; else -> "Obese" }
+    val category = when { bmi < 18.5 -> stringResource(R.string.profile_bmi_underweight); bmi < 25.0 -> stringResource(R.string.profile_bmi_normal); bmi < 30.0 -> stringResource(R.string.profile_bmi_overweight); else -> stringResource(R.string.profile_bmi_obese) }
     val categoryColor = when { bmi < 18.5 -> Color(0xFF4FC3F7); bmi < 25.0 -> Color(0xFF4CAF50); bmi < 30.0 -> Color(0xFFFFB300); else -> Color(0xFFFF4D4D) }
     val position = ((bmi - 10.0) / 30.0).coerceIn(0.0, 1.0).toFloat()
     val gradientColors = listOf(Color(0xFF4FC3F7), Color(0xFF81D4FA), Color(0xFFFFB300), Color(0xFF4CAF50), Color(0xFF4CAF50), Color(0xFFFFB300), Color(0xFFFF7043), Color(0xFFFF4D4D))
@@ -540,7 +617,7 @@ private fun BmiCard(bmi: Double, colors: AppColors) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("BMI", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+            Text(stringResource(R.string.profile_bmi_label), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("%.1f".format(bmi), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onBackground)
                 Box(
@@ -601,7 +678,7 @@ private fun GoogleCalendarSection(
 ) {
     Column {
         Text(
-            "Integrations",
+            stringResource(R.string.profile_integrations),
             style = MaterialTheme.typography.titleSmall,
             color = colors.textSecondary,
             modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
@@ -635,13 +712,13 @@ private fun GoogleCalendarSection(
                         )
                     }
                     Column {
-                        Text("Google Calendar", style = MaterialTheme.typography.titleSmall, color = colors.onBackground)
+                        Text(stringResource(R.string.profile_google_calendar), style = MaterialTheme.typography.titleSmall, color = colors.onBackground)
                         Text(
                             text = when {
-                                state.isLoading -> "Checking..."
-                                state.isConnected && state.isActive -> state.connectedEmail ?: "Connected"
-                                state.isConnected && !state.isActive -> "Paused"
-                                else -> "Not connected"
+                                state.isLoading -> stringResource(R.string.profile_calendar_checking)
+                                state.isConnected && state.isActive -> state.connectedEmail ?: stringResource(R.string.profile_calendar_connected)
+                                state.isConnected && !state.isActive -> stringResource(R.string.profile_calendar_paused)
+                                else -> stringResource(R.string.profile_calendar_not_connected)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (state.isConnected && state.isActive) Lime else colors.textSecondary
@@ -669,13 +746,13 @@ private fun GoogleCalendarSection(
                         colors = ButtonDefaults.buttonColors(containerColor = Lime),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
-                        Text("Connect", color = Color(0xFF0A0A0A), style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.profile_calendar_connect), color = Color(0xFF0A0A0A), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
             if (state.isConnected && !state.isLoading && !state.isConnecting) {
                 TextButton(onClick = onDisconnect, contentPadding = PaddingValues(0.dp)) {
-                    Text("Disconnect account", color = Error, style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.profile_calendar_disconnect), color = Error, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -714,8 +791,8 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("Muscle Workload", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-                Text("$totalSessions sessions tracked", fontSize = 11.sp, color = colors.textHint)
+                Text(stringResource(R.string.profile_muscle_workload), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+                Text("$totalSessions ${stringResource(R.string.profile_sessions_tracked)}", fontSize = 11.sp, color = colors.textHint)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (expanded) {
@@ -863,7 +940,7 @@ private fun AchievementsPreviewSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Lime, modifier = Modifier.size(20.dp))
-                Text("Достижения", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+                Text(stringResource(R.string.profile_achievements_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
@@ -877,7 +954,7 @@ private fun AchievementsPreviewSection(
                 modifier = Modifier.clickable(onClick = onViewAll),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Все", fontSize = 12.sp, color = colors.textSecondary)
+                Text(stringResource(R.string.profile_achievements_view_all), fontSize = 12.sp, color = colors.textSecondary)
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
             }
         }

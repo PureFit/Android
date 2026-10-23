@@ -10,6 +10,7 @@ import com.purefit.app.data.api.models.CreateSetRequest
 import com.purefit.app.data.api.models.VoteSetRequest
 import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.api.models.TrainingSetPagedResult
+import com.purefit.app.data.api.models.SetPickerDto
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -20,6 +21,12 @@ interface TrainingSetApi {
         @Header("Authorization") bearer: String,
         @Path("setId") setId: String
     ): Response<BaseResponse<TrainingSetDto>>
+
+    @GET("api/sets/picker")
+    suspend fun getPickerSets(
+        @Header("Authorization") bearer: String,
+        @Query("ids") ids: List<String>? = null
+    ): Response<BaseResponse<List<SetPickerDto>>>
 
     @GET("api/sets")
     suspend fun getSets(

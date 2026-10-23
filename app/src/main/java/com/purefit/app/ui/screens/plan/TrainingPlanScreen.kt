@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +44,7 @@ import com.purefit.app.data.api.models.PlanDto
 import com.purefit.app.data.api.models.PlanTrainingDto
 import com.purefit.app.data.api.models.TrainingSessionDto
 import com.purefit.app.data.api.models.WeekPlanDto
+import com.purefit.app.R
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.SessionRepository
@@ -118,14 +120,14 @@ private fun PlanGeneratingContent() {
             CircularProgressIndicator(color = Lime, modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(24.dp))
             Text(
-                "Generating your plan",
+                stringResource(R.string.plan_screen_generating),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onBackground,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "AI is building a personalised\ntraining schedule for you",
+                stringResource(R.string.plan_screen_generating_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
@@ -147,14 +149,14 @@ private fun PlanFailedContent(onRetry: () -> Unit) {
             Text("⚠️", fontSize = 48.sp)
             Spacer(Modifier.height(16.dp))
             Text(
-                "Plan generation failed",
+                stringResource(R.string.plan_screen_failed),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onBackground,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Something went wrong. Please try again.",
+                stringResource(R.string.plan_screen_failed_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
@@ -167,7 +169,7 @@ private fun PlanFailedContent(onRetry: () -> Unit) {
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, tint = colors.background)
                 Spacer(Modifier.width(8.dp))
-                Text("Retry", color = colors.background)
+                Text(stringResource(R.string.plan_screen_retry), color = colors.background)
             }
         }
     }
@@ -189,13 +191,13 @@ private fun PlanNoPlanContent(onCreatePlan: () -> Unit) {
         ) {
             Text("📋", fontSize = 56.sp)
             Text(
-                "No active plan",
+                stringResource(R.string.plan_screen_no_plan),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.onBackground,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Let AI build a personalised training schedule based on your goals and fitness level.",
+                stringResource(R.string.plan_screen_no_plan_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -207,7 +209,7 @@ private fun PlanNoPlanContent(onCreatePlan: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = Lime),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
-                Text("Create Plan", color = colors.background, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(stringResource(R.string.plan_screen_create_plan), color = colors.background, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }
@@ -249,16 +251,16 @@ private fun PlanActiveContent(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             containerColor = colors.surface,
-            title = { Text("Delete plan?", color = colors.onBackground) },
-            text = { Text("This will permanently delete your training plan.", color = colors.textSecondary) },
+            title = { Text(stringResource(R.string.plan_delete_confirm), color = colors.onBackground) },
+            text = { Text(stringResource(R.string.plan_delete_confirm_message), color = colors.textSecondary) },
             confirmButton = {
                 TextButton(onClick = { showDeleteDialog = false; onDelete() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.plan_header_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.plan_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -325,7 +327,7 @@ private fun PlanActiveContent(
                         modifier = Modifier.fillMaxWidth().padding(48.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Rest week", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.plan_rest_week), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -348,14 +350,14 @@ private fun PlanHeader(plan: PlanDto, onDeleteClick: () -> Unit) {
             verticalAlignment = Alignment.Top
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Plan", style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
+                Text(stringResource(R.string.plan_header_title), style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
                 if (!plan.name.isNullOrBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(plan.name, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                 }
             }
             TextButton(onClick = onDeleteClick) {
-                Text("Delete", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.plan_header_delete), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             }
         }
 
@@ -372,7 +374,7 @@ private fun PlanHeader(plan: PlanDto, onDeleteClick: () -> Unit) {
 
         // Stats row
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PlanStatChip(label = "${plan.weeksDuration} weeks")
+            PlanStatChip(label = "${plan.weeksDuration} ${stringResource(R.string.plan_duration_weeks)}")
             PlanStatChip(label = plan.planSubType.replace(Regex("([A-Z])"), " $1").trim())
         }
         Spacer(Modifier.height(8.dp))
@@ -416,7 +418,7 @@ private fun WeekTabRow(weeks: List<WeekPlanDto>, selectedIndex: Int, onSelect: (
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
-                    "Week ${week.weekNumber}",
+                    "${stringResource(R.string.plan_week_label)} ${week.weekNumber}",
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isSelected) LocalAppColors.current.background else LocalAppColors.current.onBackground,
                     fontWeight = if (isSelected || isActive) FontWeight.SemiBold else FontWeight.Normal
@@ -451,7 +453,7 @@ private fun WeekInfoRow(week: WeekPlanDto) {
                     .background(Lime.copy(alpha = 0.15f))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text("Current", style = MaterialTheme.typography.labelSmall, color = Lime, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.plan_week_current), style = MaterialTheme.typography.labelSmall, color = Lime, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -544,7 +546,7 @@ private fun TrainingCard(training: PlanTrainingDto, onClick: () -> Unit = {}) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val setName = training.trainingSet?.name
             Text(
-                text = if (!setName.isNullOrBlank()) setName else "Training ${training.trainingNumber}",
+                text = if (!setName.isNullOrBlank()) setName else "${stringResource(R.string.plan_training_number)} ${training.trainingNumber}",
                 style = MaterialTheme.typography.titleSmall,
                 color = if (isDone) colors.textSecondary else colors.onBackground,
                 fontWeight = FontWeight.SemiBold

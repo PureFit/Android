@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.SharedFlow
 
 object SignalRManager {
 
-    private const val HUB_URL = "http://192.168.2.94:5205/hubs/achievements"
+    private const val HUB_URL = "https://backend-production-fd77.up.railway.app/hubs/achievements"
 
     private var connection: HubConnection? = null
 

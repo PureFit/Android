@@ -19,7 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import com.purefit.app.R
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -130,7 +132,7 @@ fun ExerciseDetailSheet(
                 // Overview
                 if (ex.overview.isNotBlank()) {
                     item {
-                        SectionBlock(title = "Overview") {
+                        SectionBlock(title = stringResource(R.string.exercise_overview)) {
                             Text(
                                 text = ex.overview,
                                 color = TextSecondary,
@@ -145,15 +147,15 @@ fun ExerciseDetailSheet(
                 item {
                     SectionBlock(title = "Muscles & Equipment") {
                         if (ex.primaryMuscles.isNotEmpty()) {
-                            LabelRow("Primary", ex.primaryMuscles)
+                            LabelRow(stringResource(R.string.exercise_primary), ex.primaryMuscles)
                         }
                         if (ex.secondaryMuscles.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
-                            LabelRow("Secondary", ex.secondaryMuscles)
+                            LabelRow(stringResource(R.string.exercise_secondary), ex.secondaryMuscles)
                         }
                         if (ex.equipments.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
-                            LabelRow("Equipment", ex.equipments)
+                            LabelRow(stringResource(R.string.exercise_equipment), ex.equipments)
                         }
                     }
                 }
@@ -179,7 +181,7 @@ fun ExerciseDetailSheet(
                 // Instructions
                 if (ex.instructions.isNotEmpty()) {
                     item {
-                        SectionBlock(title = "Instructions") {
+                        SectionBlock(title = stringResource(R.string.exercise_instructions)) {
                             ex.instructions.forEachIndexed { i, step ->
                                 Row(
                                     modifier = Modifier.padding(vertical = 4.dp),

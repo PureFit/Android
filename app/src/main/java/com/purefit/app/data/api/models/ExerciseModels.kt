@@ -12,25 +12,31 @@ data class ExerciseTypeDto(
 data class MuscleDto(
     val id: String,
     val name: String,
+    val nameRu: String? = null,
     val imageUrl: String
 )
 
 data class ExerciseDto(
     val id: String,
     val name: String,
+    val nameRu: String? = null,
     val gifUrl: String?,
     val imageUrl: String? = null,
     val category: String,
     val allowsWeight: Boolean,
     val bodyParts: List<String>,
+    val bodyPartsRu: List<String> = emptyList(),
     val primaryMuscles: List<String>,
+    val primaryMusclesRu: List<String> = emptyList(),
     val equipments: List<String>,
+    val equipmentsRu: List<String> = emptyList(),
     val exerciseTypes: List<ExerciseTypeDto>
 )
 
 data class ExerciseDetailsDto(
     val id: String,
     val name: String,
+    val nameRu: String? = null,
     val gifUrl: String?,
     val imageUrl: String? = null,
     val overview: String,
@@ -38,9 +44,13 @@ data class ExerciseDetailsDto(
     val allowsWeight: Boolean,
     val baseWeightBodyRatio: Float?,
     val bodyParts: List<String>,
+    val bodyPartsRu: List<String> = emptyList(),
     val primaryMuscles: List<String>,
+    val primaryMusclesRu: List<String> = emptyList(),
     val secondaryMuscles: List<String>,
+    val secondaryMusclesRu: List<String> = emptyList(),
     val equipments: List<String>,
+    val equipmentsRu: List<String> = emptyList(),
     val exerciseTypes: List<ExerciseTypeDto>,
     val instructions: List<String>,
     val tips: List<String>,
@@ -59,6 +69,7 @@ data class ExercisePagedResult(
 data class BodyPartItemDto(
     val id: String,
     val name: String,
+    val nameRu: String? = null,
     val imageUrl: String,
     val muscles: List<MuscleDto>
 )
@@ -66,6 +77,7 @@ data class BodyPartItemDto(
 data class EquipmentItemDto(
     val id: String,
     val name: String,
+    val nameRu: String? = null,
     val imageUrl: String
 )
 

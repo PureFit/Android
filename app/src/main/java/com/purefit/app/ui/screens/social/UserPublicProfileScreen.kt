@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +42,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.purefit.app.R
 import com.purefit.app.data.api.models.UserPublicProfileDto
 import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.api.models.TrainingSetDto
@@ -182,8 +184,8 @@ fun UserPublicProfileScreen(
             }
             profile == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("User not found", color = colors.textSecondary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("This profile may not exist", color = colors.textHint, fontSize = 13.sp)
+                    Text(stringResource(R.string.profile_user_not_found), color = colors.textSecondary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.profile_user_not_exist), color = colors.textHint, fontSize = 13.sp)
                 }
             }
             else -> {
@@ -258,7 +260,7 @@ fun UserPublicProfileScreen(
                                     ) {
                                         Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(16.dp), tint = Color(0xFF0A0A0A))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Add Friend", color = Color(0xFF0A0A0A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text(stringResource(R.string.profile_add_friend), color = Color(0xFF0A0A0A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                     }
                                     "Pending" -> if (p.isRequester) {
                                         Box(
@@ -267,7 +269,7 @@ fun UserPublicProfileScreen(
                                                 .background(colors.surfaceVariant)
                                                 .padding(horizontal = 20.dp, vertical = 10.dp)
                                         ) {
-                                            Text("Request Sent", color = colors.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                            Text(stringResource(R.string.profile_request_sent), color = colors.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                         }
                                     }
                                     "Accepted" -> OutlinedButton(
@@ -278,7 +280,7 @@ fun UserPublicProfileScreen(
                                     ) {
                                         Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp), tint = accent)
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Friends", color = accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text(stringResource(R.string.profile_friends), color = accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                     }
                                 }
 
@@ -316,7 +318,7 @@ fun UserPublicProfileScreen(
                     if (unlocked.isNotEmpty()) {
                         item {
                             Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-                                PubSectionHeader("Achievements", "${unlocked.size}/${p.achievements.size}", accent, colors)
+                                PubSectionHeader(stringResource(R.string.profile_achievements), "${unlocked.size}/${p.achievements.size}", accent, colors)
                                 Spacer(Modifier.height(12.dp))
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(unlocked) { ach ->
@@ -357,7 +359,7 @@ fun UserPublicProfileScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    PubSectionHeader("Muscle Load", null, accent, colors)
+                                    PubSectionHeader(stringResource(R.string.profile_muscle_load), null, accent, colors)
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
@@ -426,7 +428,7 @@ fun UserPublicProfileScreen(
                     if (p.publicSets.isNotEmpty()) {
                         item {
                             Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 20.dp, bottom = 4.dp)) {
-                                PubSectionHeader("Public Workouts", p.publicSets.size.toString(), accent, colors)
+                                PubSectionHeader(stringResource(R.string.profile_public_workouts), p.publicSets.size.toString(), accent, colors)
                             }
                         }
                         items(p.publicSets, key = { it.id }) { set ->

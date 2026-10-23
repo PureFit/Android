@@ -32,6 +32,8 @@ import com.purefit.app.data.api.models.ChatMessage
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
 
 @Composable
 fun AiTrainerScreen() {
@@ -88,13 +90,13 @@ fun AiTrainerScreen() {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "AI Trainer",
+                    stringResource(R.string.ai_title),
                     color = colors.onBackground,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
                 )
                 Text(
-                    "Always ready to help",
+                    stringResource(R.string.ai_subtitle),
                     color = colors.textSecondary,
                     fontSize = 12.sp
                 )
@@ -104,7 +106,7 @@ fun AiTrainerScreen() {
                 IconButton(onClick = { vm.clearHistory() }) {
                     Icon(
                         Icons.Default.DeleteOutline,
-                        contentDescription = "Clear chat",
+                        contentDescription = stringResource(R.string.ai_clear_chat),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(22.dp)
                     )
@@ -348,7 +350,7 @@ private fun ChatInputBar(
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text(
-                        "Ask anything about your training...",
+                        stringResource(R.string.ai_input_placeholder),
                         color = colors.textHint,
                         fontSize = 14.sp
                     )
@@ -386,7 +388,7 @@ private fun ChatInputBar(
             ) {
                 Icon(
                     Icons.Default.ArrowUpward,
-                    contentDescription = "Send",
+                    contentDescription = stringResource(R.string.ai_send),
                     tint = if (canSend) Color.Black else colors.textHint,
                     modifier = Modifier.size(20.dp)
                 )
@@ -400,10 +402,10 @@ private fun ChatInputBar(
 @Composable
 private fun WelcomePlaceholder(textSecondary: Color, surfaceVariant: Color, onSuggestionClick: (String) -> Unit = {}) {
     val suggestions = listOf(
-        "How many sets for chest day?",
-        "What should I eat before a workout?",
-        "How to improve my squat form?",
-        "How many rest days per week?"
+        stringResource(R.string.ai_suggestion_1),
+        stringResource(R.string.ai_suggestion_2),
+        stringResource(R.string.ai_suggestion_3),
+        stringResource(R.string.ai_suggestion_4)
     )
 
     Column(
@@ -415,14 +417,14 @@ private fun WelcomePlaceholder(textSecondary: Color, surfaceVariant: Color, onSu
         Text("⚡", fontSize = 48.sp)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Your AI Trainer",
+            stringResource(R.string.ai_welcome_title),
             color = textSecondary,
             fontWeight = FontWeight.SemiBold,
             fontSize = 18.sp
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Ask about workouts, nutrition, recovery\nor your current training plan",
+            stringResource(R.string.ai_welcome_subtitle),
             color = textSecondary.copy(alpha = 0.6f),
             fontSize = 13.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

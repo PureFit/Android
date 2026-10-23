@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ fun TrainingSetDetailScreen(
     onBack: () -> Unit,
     readOnly: Boolean = false,
     planTrainingId: String? = null,
+    sessionRefreshTrigger: Long = 0L,
     onStartWorkout: ((setId: String, planTrainingId: String?) -> Unit)? = null,
     onViewProfile: ((userId: String) -> Unit)? = null
 ) {
@@ -79,6 +81,9 @@ fun TrainingSetDetailScreen(
     val hasActiveSession by viewModel.hasActiveSession.collectAsState()
 
     LaunchedEffect(setId) { viewModel.loadSet(setId) }
+    LaunchedEffect(sessionRefreshTrigger) {
+        if (sessionRefreshTrigger > 0L) viewModel.checkActiveSession(setId)
+    }
 
     var showAddBlockSheet by remember { mutableStateOf(false) }
     var showEditSetSheet by remember { mutableStateOf(false) }
@@ -114,7 +119,7 @@ fun TrainingSetDetailScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Error, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(40.dp))
-                        Text("Failed to load workout", color = colors.textSecondary, fontSize = 14.sp)
+                        Text(stringResource(R.string.detail_failed_load), color = colors.textSecondary, fontSize = 14.sp)
                     }
                 }
             }
@@ -187,7 +192,7 @@ fun TrainingSetDetailScreen(
                                 s.trainingType?.let { HeroBadge(it, Lime.copy(0.20f), if (colors.isDark) Lime else LimeDark) }
                                 s.bodyPartFocus?.let { HeroBadge(it, colors.onBackground.copy(0.12f), colors.onBackground.copy(0.7f)) }
                                 HeroBadge(
-                                    label = if (s.setAccessType == "Public") "Public" else "Private",
+                                    label = if (s.setAccessType == "Public") stringResource(R.string.detail_public) else stringResource(R.string.detail_private),
                                     bg = colors.onBackground.copy(0.08f),
                                     textColor = colors.onBackground.copy(0.5f)
                                 )
@@ -222,10 +227,10 @@ fun TrainingSetDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val totalExercises = s.setBlocks.sumOf { it.exerciseEntries.size }
-                        StatCard("${s.setBlocks.size}", "Blocks", modifier = Modifier.weight(1f))
-                        StatCard("$totalExercises", "Exercises", modifier = Modifier.weight(1f))
-                        StatCard("${s.totalSessionsCount}", "Sessions", modifier = Modifier.weight(1f))
-                        StatCard("${s.uniqueUsersCount}", "Users", modifier = Modifier.weight(1f))
+                        StatCard("${s.setBlocks.size}", stringResource(R.string.detail_blocks_stat), modifier = Modifier.weight(1f))
+                        StatCard("$totalExercises", stringResource(R.string.detail_exercises_stat), modifier = Modifier.weight(1f))
+                        StatCard("${s.totalSessionsCount}", stringResource(R.string.detail_sessions_stat), modifier = Modifier.weight(1f))
+                        StatCard("${s.uniqueUsersCount}", stringResource(R.string.detail_users_stat), modifier = Modifier.weight(1f))
                     }
 
                     // ── Creator ───────────────────────────────────────────────
@@ -263,7 +268,7 @@ fun TrainingSetDetailScreen(
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Created by", fontSize = 10.sp, color = colors.textSecondary)
+                                Text(stringResource(R.string.detail_created_by), fontSize = 10.sp, color = colors.textSecondary)
                                 Text(s.createdByUsername, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
                             }
                             Icon(Icons.Default.ChevronRight, null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
@@ -291,7 +296,7 @@ fun TrainingSetDetailScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (hasActiveSession) "Continue Workout" else "Start Workout",
+                            if (hasActiveSession) stringResource(R.string.detail_continue_workout) else stringResource(R.string.detail_start_workout),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -307,14 +312,14 @@ fun TrainingSetDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (!s.musclePercentages.isNullOrEmpty()) {
-                                CollapsibleSection("Muscle Load", Icons.Default.BarChart, statsExpanded, { statsExpanded = !statsExpanded }) {
+                                CollapsibleSection(stringResource(R.string.detail_muscle_load), Icons.Default.BarChart, statsExpanded, { statsExpanded = !statsExpanded }) {
                                     MusclePercentagesSection(s.musclePercentages, highlightedSvgId) { svgId ->
                                         highlightedSvgId = if (highlightedSvgId == svgId) null else svgId
                                         if (!vizExpanded) vizExpanded = true
                                     }
                                 }
                             }
-                            CollapsibleSection("Body Map", Icons.Default.Accessibility, vizExpanded, { vizExpanded = !vizExpanded }) {
+                            CollapsibleSection(stringResource(R.string.detail_body_map), Icons.Default.Accessibility, vizExpanded, { vizExpanded = !vizExpanded }) {
                                 MuscleSvgSectionInSet(muscleSvg, muscleSvgLoading, highlightedSvgId)
                             }
                         }
@@ -328,8 +333,8 @@ fun TrainingSetDetailScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Default.FitnessCenter, null, tint = colors.textSecondary, modifier = Modifier.size(36.dp))
-                                Text("No blocks yet", color = colors.textSecondary, fontSize = 14.sp)
-                                if (isOwner) Text("Tap + Add Block below", color = colors.textHint, fontSize = 12.sp)
+                                Text(stringResource(R.string.detail_no_blocks), color = colors.textSecondary, fontSize = 14.sp)
+                                if (isOwner) Text(stringResource(R.string.detail_add_block_hint), color = colors.textHint, fontSize = 12.sp)
                             }
                         }
                     } else if (isOwner) {
@@ -402,7 +407,7 @@ fun TrainingSetDetailScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Default.Add, null, tint = accentColor, modifier = Modifier.size(18.dp))
-                                Text("Add Block", color = accentColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.detail_add_block), color = accentColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -803,7 +808,7 @@ private fun BlockCard(
         // ── Exercise entries ───────────────────────────────────────────────────
         if (block.exerciseEntries.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-                Text("No exercises yet", fontSize = 13.sp, color = colors.textSecondary)
+                Text(stringResource(R.string.detail_no_exercises), fontSize = 13.sp, color = colors.textSecondary)
             }
         } else {
             val sortedEntries = block.exerciseEntries.sortedBy { it.order }
@@ -867,7 +872,7 @@ private fun BlockCard(
             Box(modifier = Modifier.fillMaxWidth().clickable(onClick = onAddEntry).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.Add, null, tint = addAccent, modifier = Modifier.size(14.dp))
-                    Text("Add Exercise", color = addAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.detail_add_exercise), color = addAccent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
         } else {
@@ -881,11 +886,11 @@ private fun BlockCard(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = dc.surface,
             shape = RoundedCornerShape(18.dp),
-            title = { Text("Delete block?", color = dc.onBackground, fontWeight = FontWeight.SemiBold) },
-            text = { Text("All exercises in this block will be removed.", color = dc.textSecondary, fontSize = 13.sp) },
+            title = { Text(stringResource(R.string.detail_delete_confirm), color = dc.onBackground, fontWeight = FontWeight.SemiBold) },
+            text = { Text(stringResource(R.string.detail_delete_confirm_message), color = dc.textSecondary, fontSize = 13.sp) },
             confirmButton = {
                 TextButton(onClick = { onDeleteBlock(); showDeleteConfirm = false }, colors = ButtonDefaults.textButtonColors(contentColor = Error)) {
-                    Text("Delete", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.detail_delete_button), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
@@ -1022,23 +1027,23 @@ private fun AddBlockSheetContent(
     var restAfterBlock by remember { mutableStateOf("120") }
 
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-        Text("New Block", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.detail_new_block), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(6.dp))
-        Text("Configure sets and rest times", fontSize = 13.sp, color = colors.textSecondary)
+        Text(stringResource(R.string.detail_block_config), fontSize = 13.sp, color = colors.textSecondary)
         Spacer(Modifier.height(20.dp))
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Block name (optional)", color = colors.textSecondary) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.detail_block_name), color = colors.textSecondary) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value = setsCount, onValueChange = { setsCount = it.filter { c -> c.isDigit() } }, label = { Text("Sets", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
-            OutlinedTextField(value = restBetweenSets, onValueChange = { restBetweenSets = it.filter { c -> c.isDigit() } }, label = { Text("Rest/set (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+            OutlinedTextField(value = setsCount, onValueChange = { setsCount = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.detail_sets_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+            OutlinedTextField(value = restBetweenSets, onValueChange = { restBetweenSets = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.detail_rest_set), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(value = restAfterBlock, onValueChange = { restAfterBlock = it.filter { c -> c.isDigit() } }, label = { Text("Rest after block (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+        OutlinedTextField(value = restAfterBlock, onValueChange = { restAfterBlock = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.detail_rest_block), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary), border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)) { Text("Cancel") }
             Button(onClick = { onConfirm(name.takeIf { it.isNotBlank() }, setsCount.toIntOrNull() ?: 3, restBetweenSets.toIntOrNull() ?: 90, restAfterBlock.toIntOrNull() ?: 120) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF1A1A1A))) {
-                Text("Add", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.detail_add_button), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -1059,23 +1064,23 @@ private fun EditBlockSheetContent(
     var restAfterBlock by remember { mutableStateOf(block.restAfterBlockSeconds.toString()) }
 
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-        Text("Edit Block ${block.order}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.detail_edit_block), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(6.dp))
-        Text("Adjust name, sets and rest times", fontSize = 13.sp, color = colors.textSecondary)
+        Text(stringResource(R.string.detail_adjust_block), fontSize = 13.sp, color = colors.textSecondary)
         Spacer(Modifier.height(20.dp))
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Block name (optional)", color = colors.textSecondary) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.detail_block_name), color = colors.textSecondary) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value = setsCount, onValueChange = { setsCount = it.filter { c -> c.isDigit() } }, label = { Text("Sets", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
-            OutlinedTextField(value = restBetweenSets, onValueChange = { restBetweenSets = it.filter { c -> c.isDigit() } }, label = { Text("Rest/set (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+            OutlinedTextField(value = setsCount, onValueChange = { setsCount = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.detail_sets_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+            OutlinedTextField(value = restBetweenSets, onValueChange = { restBetweenSets = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.detail_rest_set), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(value = restAfterBlock, onValueChange = { restAfterBlock = it.filter { c -> c.isDigit() } }, label = { Text("Rest after block (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+        OutlinedTextField(value = restAfterBlock, onValueChange = { restAfterBlock = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.detail_rest_block), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary), border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)) { Text("Cancel") }
             Button(onClick = { onConfirm(name.takeIf { it.isNotBlank() }, setsCount.toIntOrNull() ?: block.setsCount, restBetweenSets.toIntOrNull() ?: block.restBetweenSetsSeconds, restAfterBlock.toIntOrNull() ?: block.restAfterBlockSeconds) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF1A1A1A))) {
-                Text("Save", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.detail_save_button), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -1095,12 +1100,12 @@ private fun ExercisePickerContent(
     var query by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).heightIn(max = 580.dp)) {
-        Text("Pick Exercise", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.detail_pick_exercise), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it; onSearch(it) },
-            placeholder = { Text("Search exercises...", color = colors.textSecondary, fontSize = 13.sp) },
+            placeholder = { Text(stringResource(R.string.detail_search_exercises), color = colors.textSecondary, fontSize = 13.sp) },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = colors.textSecondary, modifier = Modifier.size(17.dp)) },
             trailingIcon = {
                 if (query.isNotBlank()) {
@@ -1130,7 +1135,7 @@ private fun ExercisePickerContent(
             results.isEmpty() -> Box(modifier = Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Default.SearchOff, null, tint = colors.textSecondary, modifier = Modifier.size(32.dp))
-                    Text("No exercises found", color = colors.textSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.detail_no_exercises_found), color = colors.textSecondary, fontSize = 13.sp)
                 }
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1190,7 +1195,7 @@ private fun EntryConfigContent(
         weight = weight, onWeight = { weight = it },
         speed = speed, onSpeed = { speed = it },
         rest = rest, onRest = { rest = it },
-        confirmLabel = "Add",
+        confirmLabel = stringResource(R.string.detail_add_button),
         onConfirm = {
             if (selectedType == null) return@EntryFields
             onConfirm(
@@ -1232,7 +1237,7 @@ private fun EditEntrySheetContent(
     val selectedType = types.getOrNull(selectedTypeIndex)
 
     EntryFields(
-        title = exerciseName.ifBlank { "Edit Exercise" }, subtitle = bodyParts, imageUrl = exerciseImageUrl,
+        title = exerciseName.ifBlank { stringResource(R.string.detail_edit_entry) }, subtitle = bodyParts, imageUrl = exerciseImageUrl,
         types = types, allowsWeight = allowsWeight, selectedTypeIndex = selectedTypeIndex,
         onTypeSelect = { selectedTypeIndex = it },
         reps = reps, onReps = { reps = it },
@@ -1241,7 +1246,7 @@ private fun EditEntrySheetContent(
         weight = weight, onWeight = { weight = it },
         speed = speed, onSpeed = { speed = it },
         rest = rest, onRest = { rest = it },
-        confirmLabel = "Save",
+        confirmLabel = stringResource(R.string.detail_save_button),
         onConfirm = {
             val category = selectedType?.measureCategory ?: ""
             onConfirm(
@@ -1304,24 +1309,24 @@ private fun EntryFields(
         }
         when (category) {
             "RepsBased" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = reps, onValueChange = { onReps(it.filter { c -> c.isDigit() }) }, label = { Text("Reps", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
-                if (allowsWeight) OutlinedTextField(value = weight, onValueChange = { onWeight(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text("Weight (kg)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                OutlinedTextField(value = reps, onValueChange = { onReps(it.filter { c -> c.isDigit() }) }, label = { Text(stringResource(R.string.detail_reps_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                if (allowsWeight) OutlinedTextField(value = weight, onValueChange = { onWeight(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text(stringResource(R.string.detail_weight_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
             }
             "DurationOnly" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value = duration, onValueChange = { onDuration(it.filter { c -> c.isDigit() }) }, label = { Text("Duration (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
-                if (allowsWeight) OutlinedTextField(value = weight, onValueChange = { onWeight(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text("Weight (kg)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                OutlinedTextField(value = duration, onValueChange = { onDuration(it.filter { c -> c.isDigit() }) }, label = { Text(stringResource(R.string.detail_duration_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                if (allowsWeight) OutlinedTextField(value = weight, onValueChange = { onWeight(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text(stringResource(R.string.detail_weight_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
             }
             "DistanceBased" -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(value = distance, onValueChange = { onDistance(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text("Distance (m)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
-                    OutlinedTextField(value = duration, onValueChange = { onDuration(it.filter { c -> c.isDigit() }) }, label = { Text("Duration (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                    OutlinedTextField(value = distance, onValueChange = { onDistance(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text(stringResource(R.string.detail_distance_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                    OutlinedTextField(value = duration, onValueChange = { onDuration(it.filter { c -> c.isDigit() }) }, label = { Text(stringResource(R.string.detail_duration_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
                 }
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(value = speed, onValueChange = { onSpeed(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text("Speed (km/h, optional)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+                OutlinedTextField(value = speed, onValueChange = { onSpeed(it.filter { c -> c.isDigit() || c == '.' }) }, label = { Text(stringResource(R.string.detail_speed_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(value = rest, onValueChange = { onRest(it.filter { c -> c.isDigit() }) }, label = { Text("Rest (sec)", color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
+        OutlinedTextField(value = rest, onValueChange = { onRest(it.filter { c -> c.isDigit() }) }, label = { Text(stringResource(R.string.detail_rest_label), color = colors.textSecondary) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = sheetFieldColors())
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary), border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)) { Text("Cancel") }
@@ -1360,15 +1365,15 @@ private fun EditSetSheetContent(
     )
 
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-        Text("Edit Workout", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.detail_edit_workout), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(20.dp))
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name *", color = colors.textHint) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.sets_name_label), color = colors.textHint) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description", color = colors.textHint) }, maxLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
+        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(stringResource(R.string.sets_description_label), color = colors.textHint) }, maxLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text("Image URL", color = colors.textHint) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
         Spacer(Modifier.height(14.dp))
-        Text("Training Type", fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.sets_training_type_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(trainingTypeOptions) { type ->
@@ -1380,7 +1385,7 @@ private fun EditSetSheetContent(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("Body Focus", fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.sets_body_focus_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(bodyPartFocusOptions) { focus ->
@@ -1393,7 +1398,7 @@ private fun EditSetSheetContent(
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Make public", fontSize = 14.sp, color = colors.onBackground, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.sets_make_public), fontSize = 14.sp, color = colors.onBackground, modifier = Modifier.weight(1f))
             Switch(checked = isPublic, onCheckedChange = { isPublic = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF1A1A1A), checkedTrackColor = Lime, uncheckedThumbColor = colors.textHint, uncheckedTrackColor = colors.surfaceVariant))
         }
         Spacer(Modifier.height(24.dp))
@@ -1403,7 +1408,7 @@ private fun EditSetSheetContent(
                 onClick = { if (name.isNotBlank()) onConfirm(name, description.takeIf { it.isNotBlank() }, imageUrl.takeIf { it.isNotBlank() }, if (isPublic) "Public" else "Private", selectedType, selectedFocus) },
                 enabled = name.isNotBlank(), modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF1A1A1A))
-            ) { Text("Save", fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.detail_save_button), fontWeight = FontWeight.SemiBold) }
         }
     }
 }

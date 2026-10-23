@@ -1,3 +1,427 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PureFit</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_tagline">Train smarter. Look better.\nFeel stronger.</string>
+    <string name="welcome_get_started">Get Started</string>
+    <string name="welcome_sign_in">Sign In</string>
+
+    <!-- Login Screen -->
+    <string name="login_welcome">Welcome back</string>
+    <string name="login_welcome_plain">Welcome </string>
+    <string name="login_welcome_accent">back</string>
+    <string name="login_tagline">Sign in to continue your journey</string>
+    <string name="login_email_label">Email</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_invalid_email">Invalid email</string>
+    <string name="login_min_password">Min 6 characters</string>
+    <string name="login_button">Sign In</string>
+    <string name="login_divider_or">or</string>
+    <string name="login_google_button">Continue with Google</string>
+    <string name="login_no_account">Don\'t have an account?</string>
+    <string name="login_sign_up">Sign Up</string>
+    <string name="login_google_failed">Google sign-in failed: no token</string>
+
+    <!-- Register Screen -->
+    <string name="register_welcome">Join PureFit</string>
+    <string name="register_tagline">Start your fitness journey today</string>
+    <string name="register_add_photo">Add photo</string>
+    <string name="register_username_label">Username</string>
+    <string name="register_email_label">Email</string>
+    <string name="register_password_label">Password</string>
+    <string name="register_confirm_password_label">Confirm Password</string>
+    <string name="register_min_username">Min 3 characters</string>
+    <string name="register_min_password">Min 6 characters</string>
+    <string name="register_invalid_email">Invalid email</string>
+    <string name="register_passwords_not_match">Passwords don\'t match</string>
+    <string name="register_create_button">Create Account</string>
+    <string name="register_have_account">Already have an account?</string>
+    <string name="register_sign_in">Sign In</string>
+
+    <!-- Profile Setup Screen -->
+    <string name="setup_step_sex">What\'s your sex?</string>
+    <string name="setup_step_sex_hint">Used to personalise your training plan</string>
+    <string name="setup_step_dob">When were you born?</string>
+    <string name="setup_step_dob_hint">Tap to select your date of birth</string>
+    <string name="setup_step_weight">What\'s your weight?</string>
+    <string name="setup_step_weight_hint">Scroll the ruler or tap the number</string>
+    <string name="setup_step_height">What\'s your height?</string>
+    <string name="setup_step_height_hint">Scroll to your height</string>
+    <string name="setup_step_level">Your fitness level?</string>
+    <string name="setup_step_level_hint">We\'ll pick the right difficulty for you</string>
+    <string name="setup_sex_man">Man</string>
+    <string name="setup_sex_woman">Woman</string>
+    <string name="setup_select_date">Select date</string>
+    <string name="setup_change_date">Change date</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_get_started">Get Started</string>
+    <string name="setup_level_beginner">Beginner</string>
+    <string name="setup_level_beginner_desc">Just starting out</string>
+    <string name="setup_level_returning">Returning</string>
+    <string name="setup_level_returning_desc">Coming back after a break</string>
+    <string name="setup_level_intermediate">Intermediate</string>
+    <string name="setup_level_intermediate_desc">Training consistently</string>
+    <string name="setup_level_advanced">Advanced</string>
+    <string name="setup_level_advanced_desc">Years of experience</string>
+    <string name="setup_level_elite">Elite</string>
+    <string name="setup_level_elite_desc">Competitive athlete</string>
+
+    <!-- Home Screen -->
+    <string name="home_greeting_start">Hey,</string>
+    <string name="home_ready_to_train">Ready to train today?</string>
+    <string name="home_plan_failed">Plan generation failed</string>
+    <string name="home_plan_failed_hint">Tap to dismiss and try again</string>
+    <string name="home_plan_generating">Generating your plan…</string>
+    <string name="home_plan_generating_hint">This may take a moment</string>
+    <string name="home_create_plan">Create Training Plan</string>
+    <string name="home_create_plan_hint">Get an AI-generated plan tailored to you</string>
+    <string name="home_workouts_label">Workouts</string>
+    <string name="home_workouts_unit">total</string>
+    <string name="home_streak_label">Streak</string>
+    <string name="home_streak_unit">days</string>
+    <string name="home_weight_label">Weight</string>
+    <string name="home_weight_unit">kg</string>
+
+    <!-- Profile Screen -->
+    <string name="profile_logout_title">Log out?</string>
+    <string name="profile_logout_message">You will need to sign in again.</string>
+    <string name="profile_logout_button">Log out</string>
+    <string name="profile_logout_cancel">Cancel</string>
+    <string name="profile_sex_label">Sex</string>
+    <string name="profile_sex_male">Male</string>
+    <string name="profile_sex_female">Female</string>
+    <string name="profile_fitness_level">Fitness level</string>
+    <string name="profile_bmi_label">BMI</string>
+    <string name="profile_bmi_underweight">Underweight</string>
+    <string name="profile_bmi_normal">Normal</string>
+    <string name="profile_bmi_overweight">Overweight</string>
+    <string name="profile_bmi_obese">Obese</string>
+    <string name="profile_muscle_workload">Muscle Workload</string>
+    <string name="profile_sessions_tracked">sessions tracked</string>
+    <string name="profile_achievements_title">Achievements</string>
+    <string name="profile_achievements_view_all">All</string>
+    <string name="profile_history_label">Workout History</string>
+    <string name="profile_dark_theme">Dark theme</string>
+    <string name="profile_language">Language</string>
+    <string name="profile_language_system">System</string>
+    <string name="profile_language_ru">Русский</string>
+    <string name="profile_language_en">English</string>
+    <string name="profile_integrations">Integrations</string>
+    <string name="profile_google_calendar">Google Calendar</string>
+    <string name="profile_calendar_checking">Checking…</string>
+    <string name="profile_calendar_connected">Connected</string>
+    <string name="profile_calendar_paused">Paused</string>
+    <string name="profile_calendar_not_connected">Not connected</string>
+    <string name="profile_calendar_connect">Connect</string>
+    <string name="profile_calendar_disconnect">Disconnect account</string>
+    <string name="profile_error_retry">Retry</string>
+
+    <!-- Achievements Screen -->
+    <string name="achievements_title">Achievements</string>
+    <string name="achievements_no_achievements">No achievements</string>
+    <string name="achievements_unlocked">Unlocked</string>
+    <string name="achievements_locked">Locked</string>
+
+    <!-- Main Screen (tabs) -->
+    <string name="main_tab_home">Home</string>
+    <string name="main_tab_catalog">Catalog</string>
+    <string name="main_tab_ai">AI</string>
+    <string name="main_tab_social">Social</string>
+    <string name="main_tab_profile">Profile</string>
+    <string name="main_tab_plan">Plan</string>
+    <string name="main_achievement_unlocked">Achievement Unlocked!</string>
+
+    <!-- Sets Screen -->
+    <string name="sets_title">Workouts</string>
+    <string name="sets_tab_all">All</string>
+    <string name="sets_tab_mine">Mine</string>
+    <string name="sets_tab_plan">Plan</string>
+    <string name="sets_search_placeholder">Search…</string>
+    <string name="sets_no_workouts">No workouts found</string>
+    <string name="sets_tap_create">Tap + to create one</string>
+    <string name="sets_no_plan">No active plan found</string>
+    <string name="sets_current_section">Current</string>
+    <string name="sets_completed_section">Completed</string>
+    <string name="sets_popular_section">🔥 Popular Workouts</string>
+    <string name="sets_base_section">📚 Base Workouts</string>
+    <string name="sets_blocks_label">blocks</string>
+    <string name="sets_exercises_label">exercises</string>
+    <string name="sets_sessions_label">sessions</string>
+    <string name="sets_users_label">users</string>
+    <string name="sets_new_workout_title">New Workout</string>
+    <string name="sets_name_label">Name *</string>
+    <string name="sets_description_label">Description</string>
+    <string name="sets_training_type_label">Training Type</string>
+    <string name="sets_body_focus_label">Body Focus</string>
+    <string name="sets_add_image">Add cover image</string>
+    <string name="sets_make_public">Make public</string>
+    <string name="sets_create_button">Create</string>
+    <string name="sets_cancel_button">Cancel</string>
+    <string name="sets_completed_label">Completed</string>
+    <string name="sets_session_result_duration">min</string>
+    <string name="sets_session_result_muscle_load">Muscle Load</string>
+    <string name="sets_session_result_close">Close</string>
+
+    <!-- Training Set Detail Screen -->
+    <string name="detail_failed_load">Failed to load workout</string>
+    <string name="detail_public">Public</string>
+    <string name="detail_private">Private</string>
+    <string name="detail_blocks_stat">Blocks</string>
+    <string name="detail_exercises_stat">Exercises</string>
+    <string name="detail_sessions_stat">Sessions</string>
+    <string name="detail_users_stat">Users</string>
+    <string name="detail_created_by">Created by</string>
+    <string name="detail_continue_workout">Continue Workout</string>
+    <string name="detail_start_workout">Start Workout</string>
+    <string name="detail_muscle_load">Muscle Load</string>
+    <string name="detail_body_map">Body Map</string>
+    <string name="detail_no_blocks">No blocks yet</string>
+    <string name="detail_add_block_hint">Tap + Add Block below</string>
+    <string name="detail_add_block">Add Block</string>
+    <string name="detail_edit_workout">Edit Workout</string>
+    <string name="detail_add_exercise">Add Exercise</string>
+    <string name="detail_no_exercises">No exercises yet</string>
+    <string name="detail_pick_exercise">Pick Exercise</string>
+    <string name="detail_search_exercises">Search exercises…</string>
+    <string name="detail_no_exercises_found">No exercises found</string>
+    <string name="detail_new_block">New Block</string>
+    <string name="detail_block_config">Configure sets and rest times</string>
+    <string name="detail_block_name">Block name (optional)</string>
+    <string name="detail_sets_label">Sets</string>
+    <string name="detail_rest_set">Rest/set (sec)</string>
+    <string name="detail_rest_block">Rest after block (sec)</string>
+    <string name="detail_add_button">Add</string>
+    <string name="detail_edit_block">Edit Block</string>
+    <string name="detail_adjust_block">Adjust name, sets and rest times</string>
+    <string name="detail_save_button">Save</string>
+    <string name="detail_delete_confirm">Delete block?</string>
+    <string name="detail_delete_confirm_message">All exercises in this block will be removed.</string>
+    <string name="detail_delete_button">Delete</string>
+    <string name="detail_edit_entry">Edit Exercise</string>
+    <string name="detail_reps_label">Reps</string>
+    <string name="detail_weight_label">Weight (kg)</string>
+    <string name="detail_duration_label">Duration (sec)</string>
+    <string name="detail_distance_label">Distance (m)</string>
+    <string name="detail_speed_label">Speed (km/h, optional)</string>
+    <string name="detail_rest_label">Rest (sec)</string>
+
+    <!-- Workout Session Screen -->
+    <string name="session_preparing">Preparing workout…</string>
+    <string name="session_get_ready">Get ready</string>
+    <string name="session_block_label">Block</string>
+    <string name="session_set_of">Set</string>
+    <string name="session_complete_early">COMPLETE EARLY</string>
+    <string name="session_set_done">SET DONE</string>
+    <string name="session_rest_between_blocks">BLOCK REST</string>
+    <string name="session_rest_between_sets">SET REST</string>
+    <string name="session_rest_label">REST</string>
+    <string name="session_seconds">seconds</string>
+    <string name="session_next">NEXT</string>
+    <string name="session_skip_rest">Skip rest →</string>
+    <string name="session_pause_title">Pause</string>
+    <string name="session_pause_subtitle">Take a break</string>
+    <string name="session_pause_resume">Resume</string>
+    <string name="session_pause_skip">Skip exercise</string>
+    <string name="session_pause_complete">Complete Workout</string>
+    <string name="session_pause_exit">Exit (save progress)</string>
+    <string name="session_overview_title">Workout Overview</string>
+    <string name="session_resume_title">Incomplete Workout</string>
+    <string name="session_resume_message">You reached step</string>
+    <string name="session_resume_continue">Resume</string>
+    <string name="session_resume_fresh">Start Fresh</string>
+    <string name="session_exit_title">Exit Workout?</string>
+    <string name="session_exit_message">Choose what to do with your current session:</string>
+    <string name="session_exit_save">Save and Exit</string>
+    <string name="session_exit_save_hint">Your progress will be saved — you can continue later</string>
+    <string name="session_exit_back">Back</string>
+    <string name="session_exit_abandon">Delete Session</string>
+    <string name="session_complete_title">Workout Complete!</string>
+    <string name="session_complete_message">Keep pushing!</string>
+    <string name="session_complete_duration">Duration</string>
+    <string name="session_complete_blocks">Blocks</string>
+    <string name="session_complete_sets">Sets</string>
+    <string name="session_complete_finish">Finish</string>
+
+    <!-- Session History Screen -->
+    <string name="history_title">Workout History</string>
+    <string name="history_no_sessions">No completed workouts</string>
+    <string name="history_completed">Completed</string>
+    <string name="history_abandoned">Abandoned</string>
+    <string name="history_default_name">Workout</string>
+
+    <!-- Plan Questionnaire Screen -->
+    <string name="plan_goal_question">What\'s your goal?</string>
+    <string name="plan_goal_hint">Choose your main objective</string>
+    <string name="plan_subtype_question">Refine your goal</string>
+    <string name="plan_metadata_title">Tell us more</string>
+    <string name="plan_params_title">Workout Parameters</string>
+    <string name="plan_params_hint">Final step</string>
+    <string name="plan_sessions_per_week">Sessions per week</string>
+    <string name="plan_session_duration">Session duration</string>
+    <string name="plan_duration_unit">min</string>
+    <string name="plan_plan_duration">Plan duration</string>
+    <string name="plan_duration_weeks">weeks</string>
+    <string name="plan_equipment">Equipment</string>
+    <string name="plan_equipment_select_all">Select all</string>
+    <string name="plan_equipment_clear_all">Clear all</string>
+    <string name="plan_wishes">Wishes (optional)</string>
+    <string name="plan_wishes_hint">E.g.: want more bench press, no running…</string>
+    <string name="plan_create_button">Create Plan</string>
+    <string name="plan_skip">Skip</string>
+    <string name="plan_sport_prompt">Sport Type</string>
+    <string name="plan_sport_other">Other</string>
+    <string name="plan_sport_custom_hint">Enter your sport type</string>
+    <string name="plan_competition_date">Competition Date</string>
+    <string name="plan_select_date">Select date</string>
+    <string name="plan_target_body_part">Target body part (e.g. chest)</string>
+    <string name="plan_target_exercise">Target exercise (e.g. bench press)</string>
+    <string name="plan_current_max">Current max (kg)</string>
+    <string name="plan_target_max">Goal (kg)</string>
+    <string name="plan_activity">Activity Type</string>
+    <string name="plan_current_result">Current result (e.g. 5km in 30min)</string>
+    <string name="plan_target_result">Goal</string>
+    <string name="plan_target_muscles">Target muscles (optional)</string>
+    <string name="plan_focus_exercises">Exercises you want to include</string>
+    <string name="plan_calories">Estimated daily calories (optional)</string>
+    <string name="plan_target_weight">Target weight (kg)</string>
+    <string name="plan_target_weight_optional">Target weight (kg, optional)</string>
+    <string name="plan_priority_muscles">Priority muscles</string>
+    <string name="plan_body_part">Body part</string>
+    <string name="plan_work_type">Work type</string>
+    <string name="plan_symptoms">Describe symptoms or issues (optional)</string>
+    <string name="plan_description">What do you want to achieve?</string>
+    <string name="plan_next">Next</string>
+    <string name="plan_days_left">d</string>
+    <string name="plan_ok">OK</string>
+    <string name="plan_cancel">Cancel</string>
+
+    <!-- Training Plan Screen -->
+    <string name="plan_screen_generating">Generating your plan</string>
+    <string name="plan_screen_generating_hint">AI is building a personalised\ntraining schedule for you</string>
+    <string name="plan_screen_failed">Plan generation failed</string>
+    <string name="plan_screen_failed_hint">Something went wrong. Please try again.</string>
+    <string name="plan_screen_retry">Retry</string>
+    <string name="plan_screen_no_plan">No active plan</string>
+    <string name="plan_screen_no_plan_hint">Let AI build a personalised training schedule based on your goals and fitness level.</string>
+    <string name="plan_screen_create_plan">Create Plan</string>
+    <string name="plan_header_title">Plan</string>
+    <string name="plan_header_delete">Delete</string>
+    <string name="plan_delete_confirm">Delete plan?</string>
+    <string name="plan_delete_confirm_message">This will permanently delete your training plan.</string>
+    <string name="plan_week_label">Week</string>
+    <string name="plan_week_current">Current</string>
+    <string name="plan_rest_week">Rest week</string>
+    <string name="plan_training_number">Training</string>
+
+    <!-- Catalog Screen -->
+    <string name="catalog_tab_exercises">Exercises</string>
+    <string name="catalog_tab_sets">Workouts</string>
+    <string name="catalog_search">Search exercises…</string>
+    <string name="catalog_no_exercises">No exercises found</string>
+    <string name="catalog_filters">Filters</string>
+    <string name="catalog_clear_all">Clear all</string>
+    <string name="catalog_filter_body">Body Part</string>
+    <string name="catalog_filter_category">Category</string>
+    <string name="catalog_filter_muscle">Muscle</string>
+    <string name="catalog_filter_equipment">Equipment</string>
+    <string name="catalog_show_results">Show results</string>
+
+    <!-- Exercise Detail Screen -->
+    <string name="exercise_overview">Overview</string>
+    <string name="exercise_instructions">Instructions</string>
+    <string name="exercise_tips">Pro Tips</string>
+    <string name="exercise_variations">Variations</string>
+    <string name="exercise_related">Related Exercises</string>
+    <string name="exercise_add_to_workout">Add to Workout</string>
+    <string name="exercise_muscle_map">Muscle Map</string>
+    <string name="exercise_muscles">Muscles</string>
+    <string name="exercise_tap_highlight">tap to highlight</string>
+    <string name="exercise_primary">Primary</string>
+    <string name="exercise_secondary">Secondary</string>
+    <string name="exercise_equipment">Equipment</string>
+
+    <!-- Social Screen -->
+    <string name="social_title">Social</string>
+    <string name="social_subtitle">Friends &amp; leaderboards</string>
+    <string name="social_tab_friends">Friends</string>
+    <string name="social_tab_leaderboard">Leaderboard</string>
+    <string name="social_tab_search">Search</string>
+    <string name="social_incoming_requests">Incoming Requests</string>
+    <string name="social_sent_requests">Sent Requests</string>
+    <string name="social_no_friends">No friends yet</string>
+    <string name="social_no_friends_hint">Use Search to find people</string>
+    <string name="social_friends_count">Friends</string>
+    <string name="social_request_sent">Request sent</string>
+    <string name="social_filter_friends">Friends</string>
+    <string name="social_filter_global">Global</string>
+    <string name="social_search_placeholder">Search by username…</string>
+    <string name="social_wants_to_be_friends">Wants to be friends</string>
+
+    <!-- User Public Profile Screen -->
+    <string name="profile_user_not_found">User not found</string>
+    <string name="profile_user_not_exist">This profile may not exist</string>
+    <string name="profile_add_friend">Add Friend</string>
+    <string name="profile_request_sent">Request Sent</string>
+    <string name="profile_friends">Friends</string>
+    <string name="profile_achievements">Achievements</string>
+    <string name="profile_public_workouts">Public Workouts</string>
+    <string name="profile_muscle_load">Muscle Load</string>
+
+    <!-- Splash Screen -->
+    <string name="splash_tagline">your AI fitness companion</string>
+
+    <!-- AI Trainer Screen -->
+    <string name="ai_title">AI Trainer</string>
+    <string name="ai_subtitle">Always ready to help</string>
+    <string name="ai_clear_chat">Clear chat</string>
+    <string name="ai_welcome_title">Your AI Trainer</string>
+    <string name="ai_welcome_subtitle">Ask about workouts, nutrition, recovery\nor your current training plan</string>
+    <string name="ai_suggestion_1">How many sets for chest day?</string>
+    <string name="ai_suggestion_2">What should I eat before a workout?</string>
+    <string name="ai_suggestion_3">How to improve my squat form?</string>
+    <string name="ai_suggestion_4">How many rest days per week?</string>
+    <string name="ai_input_placeholder">Ask anything about your training...</string>
+    <string name="ai_send">Send</string>
+
+    <!-- Paywall Screen -->
+    <string name="paywall_title">Unlock PureFit Pro</string>
+    <string name="paywall_subtitle">AI-powered plans and coaching\ntailored just for you</string>
+    <string name="paywall_feature_plans_title">AI Training Plans</string>
+    <string name="paywall_feature_plans_desc">Personalized weekly plans generated for your exact goals and schedule</string>
+    <string name="paywall_feature_coach_title">AI Coach</string>
+    <string name="paywall_feature_coach_desc">Chat with your personal AI trainer anytime — technique, nutrition, motivation</string>
+    <string name="paywall_feature_adapt_title">Smart Adaptation</string>
+    <string name="paywall_feature_adapt_desc">Plans auto-adjust based on your progress and completed sessions</string>
+    <string name="paywall_plan_monthly">Monthly</string>
+    <string name="paywall_plan_annual">Annual</string>
+    <string name="paywall_period_month">/ month</string>
+    <string name="paywall_period_year">/ year</string>
+    <string name="paywall_badge_save">Save 33%</string>
+    <string name="paywall_disclaimer">Cancel anytime · Secure payment via Stripe</string>
+
+    <!-- Progress Screen -->
+    <string name="progress_title">Progress</string>
+    <string name="progress_subtitle">Track your weight over time</string>
+    <string name="progress_current_weight">Current weight</string>
+    <string name="progress_entries">Entries</string>
+    <string name="progress_total_logs">total logs</string>
+    <string name="progress_log_button">Log Weight</string>
+    <string name="progress_history">History</string>
+    <string name="progress_recent">Recent entries</string>
+    <string name="progress_weight_label">Weight (kg)</string>
+    <string name="progress_invalid_weight">Enter a valid weight (30–300)</string>
+
+    <!-- Common -->
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_add">Add</string>
+    <string name="common_ok">OK</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_loading">Loading…</string>
+    <string name="common_error">Error</string>
+    <string name="common_next">Next</string>
+    <string name="common_back">Back</string>
 </resources>

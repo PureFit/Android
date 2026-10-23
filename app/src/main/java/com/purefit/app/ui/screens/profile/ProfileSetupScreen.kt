@@ -16,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purefit.app.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
@@ -99,7 +101,7 @@ fun ProfileSetupScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (step > 1) {
-                OutlineSmallButton(text = "Back", onClick = { step-- }, modifier = Modifier.weight(1f))
+                OutlineSmallButton(text = stringResource(R.string.setup_back), onClick = { step-- }, modifier = Modifier.weight(1f))
             }
 
             val isNextEnabled = when (step) {
@@ -112,7 +114,7 @@ fun ProfileSetupScreen(
             }
 
             PureFitButton(
-                text = if (step == TOTAL_STEPS) "Get Started" else "Next",
+                text = if (step == TOTAL_STEPS) stringResource(R.string.setup_get_started) else stringResource(R.string.setup_next),
                 isLoading = uiState is ProfileUiState.Loading,
                 enabled = isNextEnabled && uiState !is ProfileUiState.Loading,
                 modifier = Modifier.weight(if (step > 1) 2f else 1f),
@@ -159,13 +161,13 @@ private fun StepProgressBar(current: Int, total: Int) {
 
 @Composable
 private fun StepSex(selected: String, onSelect: (String) -> Unit) {
-    StepWrapper(title = "What's your sex?", subtitle = "Used to personalise your training plan") {
+    StepWrapper(title = stringResource(R.string.setup_step_sex), subtitle = stringResource(R.string.setup_step_sex_hint)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SexCard("Man", selected == "Man", Modifier.weight(1f)) { onSelect("Man") }
-            SexCard("Woman", selected == "Woman", Modifier.weight(1f)) { onSelect("Woman") }
+            SexCard(stringResource(R.string.setup_sex_man), selected == "Man", Modifier.weight(1f)) { onSelect("Man") }
+            SexCard(stringResource(R.string.setup_sex_woman), selected == "Woman", Modifier.weight(1f)) { onSelect("Woman") }
         }
     }
 }
@@ -210,7 +212,7 @@ private fun StepDateOfBirth(selected: String, onSelect: (String) -> Unit) {
         datePicker.minDate = Calendar.getInstance().apply { add(Calendar.YEAR, -100) }.timeInMillis
     }
 
-    StepWrapper(title = "When were you born?", subtitle = "Tap to select your date of birth") {
+    StepWrapper(title = stringResource(R.string.setup_step_dob), subtitle = stringResource(R.string.setup_step_dob_hint)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -224,7 +226,7 @@ private fun StepDateOfBirth(selected: String, onSelect: (String) -> Unit) {
                 )
             }
             PureFitButton(
-                text = if (selected.isEmpty()) "Select date" else "Change date",
+                text = if (selected.isEmpty()) stringResource(R.string.setup_select_date) else stringResource(R.string.setup_change_date),
                 onClick = { dialog.show() }
             )
         }
@@ -235,7 +237,7 @@ private fun StepDateOfBirth(selected: String, onSelect: (String) -> Unit) {
 
 @Composable
 private fun StepWeight(value: Float, onValueChange: (Float) -> Unit) {
-    StepWrapper(title = "What's your weight?", subtitle = "Scroll the ruler or tap the number") {
+    StepWrapper(title = stringResource(R.string.setup_step_weight), subtitle = stringResource(R.string.setup_step_weight_hint)) {
         WeightRulerPicker(value = value, onValueChange = onValueChange)
     }
 }
@@ -244,7 +246,7 @@ private fun StepWeight(value: Float, onValueChange: (Float) -> Unit) {
 
 @Composable
 private fun StepHeight(selected: Int, onSelect: (Int) -> Unit) {
-    StepWrapper(title = "What's your height?", subtitle = "Scroll to your height") {
+    StepWrapper(title = stringResource(R.string.setup_step_height), subtitle = stringResource(R.string.setup_step_height_hint)) {
         WheelNumberPicker(
             range = 100..250,
             selected = selected,
@@ -267,10 +269,18 @@ private val LEVELS = listOf(
 @Composable
 private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: String?) {
     val colors = LocalAppColors.current
-    StepWrapper(title = "Your fitness level?", subtitle = "We'll pick the right difficulty for you") {
+    val levelLabels = mapOf(
+        "Beginner"     to (stringResource(R.string.setup_level_beginner)     to stringResource(R.string.setup_level_beginner_desc)),
+        "Returning"    to (stringResource(R.string.setup_level_returning)    to stringResource(R.string.setup_level_returning_desc)),
+        "Intermediate" to (stringResource(R.string.setup_level_intermediate) to stringResource(R.string.setup_level_intermediate_desc)),
+        "Advanced"     to (stringResource(R.string.setup_level_advanced)     to stringResource(R.string.setup_level_advanced_desc)),
+        "Elite"        to (stringResource(R.string.setup_level_elite)        to stringResource(R.string.setup_level_elite_desc))
+    )
+    StepWrapper(title = stringResource(R.string.setup_step_level), subtitle = stringResource(R.string.setup_step_level_hint)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LEVELS.forEach { (key, desc) ->
+            LEVELS.forEach { (key, _) ->
                 val isSelected = selected == key
+                val (label, desc) = levelLabels[key] ?: (key to "")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -283,7 +293,7 @@ private fun StepLevel(selected: String, onSelect: (String) -> Unit, error: Strin
                 ) {
                     Column {
                         Text(
-                            text = key,
+                            text = label,
                             style = MaterialTheme.typography.titleSmall,
                             color = if (isSelected) colors.background else colors.onBackground
                         )

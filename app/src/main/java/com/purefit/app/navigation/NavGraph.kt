@@ -2,6 +2,8 @@ package com.purefit.app.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -22,6 +24,7 @@ import com.purefit.app.ui.screens.session.WorkoutSessionScreen
 import com.purefit.app.ui.screens.sets.TrainingSetDetailScreen
 import com.purefit.app.ui.screens.social.UserPublicProfileScreen
 import com.purefit.app.ui.screens.splash.SplashScreen
+import com.purefit.app.MainViewModelHolder
 
 object Routes {
     const val SPLASH = "splash"
@@ -49,6 +52,7 @@ fun NavGraph() {
     val navController = rememberNavController()
     val context = LocalContext.current
     val mainViewModel: MainViewModel = viewModel(factory = MainViewModel.Factory(context))
+    MainViewModelHolder.viewModel = mainViewModel
 
     LaunchedEffect(Unit) {
         AuthEventBus.sessionExpired.collect {
@@ -151,6 +155,7 @@ fun NavGraph() {
         composable(Routes.HOME) {
             LaunchedEffect(Unit) {
                 mainViewModel.loadPlanStatus()
+                mainViewModel.loadSubscriptionStatus()
             }
             MainScreen(
                 viewModel = mainViewModel,
@@ -182,9 +187,13 @@ fun NavGraph() {
         ) { backStackEntry ->
             val setId = backStackEntry.arguments?.getString("setId") ?: return@composable
             val planTrainingId = backStackEntry.arguments?.getString("planTrainingId")
+            val sessionRefresh by backStackEntry.savedStateHandle
+                .getStateFlow<Long>("sessionRefresh", 0L)
+                .collectAsState()
             TrainingSetDetailScreen(
                 setId = setId,
                 planTrainingId = planTrainingId,
+                sessionRefreshTrigger = sessionRefresh,
                 onBack = { navController.popBackStack() },
                 onStartWorkout = { id, ptId ->
                     navController.navigate(Routes.workoutSession(id, ptId))
@@ -225,7 +234,12 @@ fun NavGraph() {
                     mainViewModel.onWorkoutFinished()
                     navController.popBackStack(Routes.HOME, inclusive = false)
                 },
-                onAbandon = { navController.popBackStack() }
+                onAbandon = {
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.set("sessionRefresh", System.currentTimeMillis())
+                    navController.popBackStack()
+                }
             )
         }
     }

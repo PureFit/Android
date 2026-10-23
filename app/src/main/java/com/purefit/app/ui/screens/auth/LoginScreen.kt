@@ -35,6 +35,8 @@ import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
 import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.delay
 
@@ -68,7 +70,7 @@ fun LoginScreen(
             if (idToken != null) {
                 viewModel.googleLogin(idToken)
             } else {
-                serverError = "Google sign-in failed: no token"
+                serverError = context.getString(R.string.login_google_failed)
             }
         } catch (e: ApiException) {
             serverError = "Google sign-in failed (${e.statusCode})"
@@ -102,15 +104,15 @@ fun LoginScreen(
                 Column {
                     Text(
                         text = buildAnnotatedString {
-                            append("Welcome ")
-                            withStyle(SpanStyle(color = Lime)) { append("back") }
+                            append(stringResource(R.string.login_welcome_plain))
+                            withStyle(SpanStyle(color = Lime)) { append(stringResource(R.string.login_welcome_accent)) }
                         },
                         style = MaterialTheme.typography.headlineLarge,
                         color = colors.onBackground
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Sign in to continue your journey",
+                        text = stringResource(R.string.login_tagline),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary
                     )
@@ -127,7 +129,7 @@ fun LoginScreen(
                     PureFitTextField(
                         value = email,
                         onValueChange = { email = it; emailError = null; serverError = null },
-                        label = "Email",
+                        label = stringResource(R.string.login_email_label),
                         isError = emailError != null,
                         errorMessage = emailError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
@@ -135,7 +137,7 @@ fun LoginScreen(
                     PureFitTextField(
                         value = password,
                         onValueChange = { password = it; passwordError = null; serverError = null },
-                        label = "Password",
+                        label = stringResource(R.string.login_password_label),
                         isPassword = true,
                         isError = passwordError != null,
                         errorMessage = passwordError
@@ -154,12 +156,12 @@ fun LoginScreen(
             ) {
                 Column {
                     PureFitButton(
-                        text = "Sign In",
+                        text = stringResource(R.string.login_button),
                         isLoading = uiState is AuthUiState.Loading,
                         enabled = email.isNotEmpty() && password.isNotEmpty() && uiState !is AuthUiState.Loading,
                         onClick = {
-                            emailError = if (!email.contains("@")) "Invalid email" else null
-                            passwordError = if (password.length < 6) "Min 6 characters" else null
+                            emailError = if (!email.contains("@")) context.getString(R.string.login_invalid_email) else null
+                            passwordError = if (password.length < 6) context.getString(R.string.login_min_password) else null
                             if (emailError == null && passwordError == null) viewModel.login(email, password)
                         }
                     )
@@ -182,9 +184,9 @@ fun LoginScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Don't have an account? ", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.login_no_account) + " ", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = onNavigateToRegister) {
-                            Text("Sign Up", color = Lime)
+                            Text(stringResource(R.string.login_sign_up), color = Lime)
                         }
                     }
                 }
@@ -218,7 +220,7 @@ internal fun GoogleSignInButton(isLoading: Boolean = false, onClick: () -> Unit)
                 color = Lime
             )
             Text(
-                text = "Continue with Google",
+                text = stringResource(R.string.login_google_button),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.onBackground,
                 fontWeight = FontWeight.Medium
@@ -236,7 +238,7 @@ internal fun OrDivider() {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.weight(1f).height(1.dp).background(colors.textHint.copy(alpha = 0.3f)))
-        Text("or", style = MaterialTheme.typography.bodySmall, color = colors.textHint)
+        Text(stringResource(R.string.login_divider_or), style = MaterialTheme.typography.bodySmall, color = colors.textHint)
         Box(Modifier.weight(1f).height(1.dp).background(colors.textHint.copy(alpha = 0.3f)))
     }
 }

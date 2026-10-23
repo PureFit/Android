@@ -10,6 +10,7 @@ import com.purefit.app.data.api.models.UpdateTrainingSetRequest
 import com.purefit.app.data.api.models.VoteSetRequest
 import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.api.models.TrainingSetPagedResult
+import com.purefit.app.data.api.models.SetPickerDto
 import com.purefit.app.data.local.TokenDataStore
 
 class TrainingSetRepository(private val tokenDataStore: TokenDataStore) {
@@ -38,6 +39,14 @@ class TrainingSetRepository(private val tokenDataStore: TokenDataStore) {
                 page = page,
                 pageSize = pageSize
             )
+            if (response.isSuccessful) response.body()?.data else null
+        } catch (e: Exception) { null }
+    }
+
+    suspend fun getPickerSets(ids: List<String>? = null): List<SetPickerDto>? {
+        return try {
+            val token = bearer() ?: return null
+            val response = ApiClient.trainingSetApi.getPickerSets(token, ids)
             if (response.isSuccessful) response.body()?.data else null
         } catch (e: Exception) { null }
     }

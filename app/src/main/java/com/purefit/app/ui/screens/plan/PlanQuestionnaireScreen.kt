@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,6 +32,7 @@ import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import coil.compose.AsyncImage
+import com.purefit.app.R
 import com.purefit.app.ui.screens.catalog.EquipmentImageMap
 import java.util.Calendar
 
@@ -90,6 +95,7 @@ fun PlanQuestionnaireScreen(
                         onSessionsChange = vm::setSessionsPerWeek,
                         onDurationChange = vm::setSessionDuration,
                         onEquipmentToggle = vm::toggleEquipment,
+                        onSelectAllEquipment = { vm.toggleSelectAllEquipment(equipmentOptions) },
                         onPlanDurationChange = vm::setPlanDuration,
                         onWishChange = vm::setFreeTextWish,
                         isSubmitting = state.isSubmitting,
@@ -134,7 +140,7 @@ private fun QuestionnaireHeader(
 
         if (onSkip != null) {
             TextButton(onClick = onSkip) {
-                Text("Пропустить", color = colors.textSecondary, fontSize = 13.sp)
+                Text(stringResource(R.string.plan_skip), color = colors.textSecondary, fontSize = 13.sp)
             }
         } else {
             Spacer(Modifier.size(48.dp))
@@ -170,9 +176,9 @@ private fun PlanTypeStep(onSelect: (PlanType) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp)
     ) {
-        Text("Какова твоя цель?", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.plan_goal_question), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(6.dp))
-        Text("Выбери основное направление", fontSize = 14.sp, color = colors.textSecondary)
+        Text(stringResource(R.string.plan_goal_hint), fontSize = 14.sp, color = colors.textSecondary)
         Spacer(Modifier.height(28.dp))
 
         PlanType.entries.forEach { type ->
@@ -196,6 +202,34 @@ private fun PlanTypeStep(onSelect: (PlanType) -> Unit) {
 
 // ─── Шаг 2: Выбор SubType ────────────────────────────────────────────────────
 
+private val subTypeEmoji = mapOf(
+    PlanSubType.Competitions        to "🏆",
+    PlanSubType.StrengthGain        to "💪",
+    PlanSubType.Endurance           to "🏃",
+    PlanSubType.Custom              to "🎯",
+    PlanSubType.FatLoss             to "🔥",
+    PlanSubType.Hypertrophy         to "📈",
+    PlanSubType.BodyPartFocus       to "✦",
+    PlanSubType.FullBodyRelief      to "⚡",
+    PlanSubType.PostureAndBack      to "🧘",
+    PlanSubType.MobilityFlexibility to "🌀",
+    PlanSubType.GFP                 to "🛡️"
+)
+
+private val subTypeDescription = mapOf(
+    PlanSubType.Competitions        to "Целенаправленная подготовка к дате старта",
+    PlanSubType.StrengthGain        to "Рост силовых показателей в ключевых движениях",
+    PlanSubType.Endurance           to "Кардио-выносливость и аэробная база",
+    PlanSubType.Custom              to "Сам определишь мышцы и упражнения",
+    PlanSubType.FatLoss             to "Дефицит + кардио для снижения жира",
+    PlanSubType.Hypertrophy         to "Объём и прогрессия для роста мышц",
+    PlanSubType.BodyPartFocus       to "Акцент нагрузки на конкретную зону",
+    PlanSubType.FullBodyRelief      to "Рельеф и тонус по всему телу",
+    PlanSubType.PostureAndBack      to "Коррекция осанки и укрепление спины",
+    PlanSubType.MobilityFlexibility to "Подвижность суставов и растяжка",
+    PlanSubType.GFP                 to "Комплексная базовая физическая форма"
+)
+
 @Composable
 private fun SubTypeStep(planType: PlanType, onSelect: (PlanSubType) -> Unit) {
     val colors = LocalAppColors.current
@@ -206,23 +240,44 @@ private fun SubTypeStep(planType: PlanType, onSelect: (PlanSubType) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp)
     ) {
-        Text("Уточни цель", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-        Spacer(Modifier.height(6.dp))
-        Text(planType.label, fontSize = 14.sp, color = Lime)
+        Text(stringResource(R.string.plan_subtype_question), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Spacer(Modifier.height(4.dp))
+        Text(planType.label, fontSize = 14.sp, color = Lime, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(28.dp))
 
         planType.subTypes().forEach { subType ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .padding(vertical = 5.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(colors.card)
                     .clickable { onSelect(subType) }
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(subType.label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = colors.onBackground)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Lime.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(subTypeEmoji[subType] ?: "•", fontSize = 20.sp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(subType.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+                    subTypeDescription[subType]?.let {
+                        Text(it, fontSize = 12.sp, color = colors.textSecondary, maxLines = 1)
+                    }
+                }
+                Icon(
+                    Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = colors.textSecondary.copy(alpha = 0.4f),
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -247,7 +302,7 @@ private fun GoalMetadataStep(
     ) {
         Text(subType.label, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(6.dp))
-        Text("Расскажи подробнее", fontSize = 14.sp, color = colors.textSecondary)
+        Text(stringResource(R.string.plan_metadata_title), fontSize = 14.sp, color = colors.textSecondary)
         Spacer(Modifier.height(28.dp))
 
         when (metadata) {
@@ -264,11 +319,18 @@ private fun GoalMetadataStep(
         }
 
         Spacer(Modifier.height(32.dp))
-        PureFitButton("Далее", onClick = onNext)
+        PureFitButton(stringResource(R.string.plan_next), onClick = onNext)
     }
 }
 
 // ─── Поля для каждого подтипа ────────────────────────────────────────────────
+
+private val sportEmoji = mapOf(
+    "Бег" to "🏃", "Плавание" to "🏊", "Велоспорт" to "🚴", "Триатлон" to "🌊",
+    "Лыжи" to "⛷️", "Футбол" to "⚽", "Баскетбол" to "🏀", "Волейбол" to "🏐",
+    "Теннис" to "🎾", "Борьба" to "🤼", "Бокс" to "🥊", "ММА" to "🥋",
+    "Дзюдо" to "🥋", "Пауэрлифтинг" to "🏋️", "Тяжёлая атлетика" to "🏋️", "Кроссфит" to "💥"
+)
 
 @Composable
 private fun CompetitionsFields(
@@ -280,24 +342,32 @@ private fun CompetitionsFields(
     var showDatePicker by remember { mutableStateOf(false) }
 
     // ── Вид спорта ──────────────────────────────────────────────────────────
-    Text("Вид спорта", fontSize = 14.sp, color = colors.textSecondary)
-    Spacer(Modifier.height(8.dp))
+    Text(stringResource(R.string.plan_sport_prompt), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary)
+    Spacer(Modifier.height(10.dp))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         predefinedSports.forEach { sport ->
             val selected = m.sport == sport && !customMode
-            Box(
+            Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(if (selected) Lime else colors.card)
+                    .border(
+                        width = 1.dp,
+                        color = if (selected) Lime else colors.surfaceVariant,
+                        shape = RoundedCornerShape(20.dp)
+                    )
                     .clickable {
                         customMode = false
                         onUpdate { (it as GoalMetadataState.Competitions).copy(sport = sport) }
                     }
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
+                sportEmoji[sport]?.let { Text(it, fontSize = 13.sp) }
                 Text(
                     sport, fontSize = 13.sp,
                     color = if (selected) Color(0xFF1A1A1A) else colors.textSecondary,
@@ -306,51 +376,99 @@ private fun CompetitionsFields(
             }
         }
         // Другое
-        Box(
+        Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
                 .background(if (customMode) Lime else colors.card)
-                .clickable { customMode = true; if (!customMode) onUpdate { (it as GoalMetadataState.Competitions).copy(sport = "") } }
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .border(
+                    width = 1.dp,
+                    color = if (customMode) Lime else colors.surfaceVariant,
+                    shape = RoundedCornerShape(20.dp)
+                )
+                .clickable {
+                    if (!customMode) {
+                        customMode = true
+                        onUpdate { (it as GoalMetadataState.Competitions).copy(sport = "") }
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            Text("✏️", fontSize = 13.sp)
             Text(
-                "Другое", fontSize = 13.sp,
+                stringResource(R.string.plan_sport_other), fontSize = 13.sp,
                 color = if (customMode) Color(0xFF1A1A1A) else colors.textSecondary,
                 fontWeight = if (customMode) FontWeight.SemiBold else FontWeight.Normal
             )
         }
     }
 
-    if (customMode) {
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = if (m.sport in predefinedSports) "" else m.sport,
-            onValueChange = { v -> onUpdate { (it as GoalMetadataState.Competitions).copy(sport = v) } },
-            label = { Text("Введи свой вид спорта") },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true
-        )
+    AnimatedVisibility(
+        visible = customMode,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut()
+    ) {
+        Column {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = if (m.sport in predefinedSports) "" else m.sport,
+                onValueChange = { v -> onUpdate { (it as GoalMetadataState.Competitions).copy(sport = v) } },
+                label = { Text(stringResource(R.string.plan_sport_custom_hint)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true
+            )
+        }
     }
 
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(24.dp))
 
     // ── Дата соревнований ────────────────────────────────────────────────────
-    Text("Дата соревнований", fontSize = 14.sp, color = colors.textSecondary)
-    Spacer(Modifier.height(8.dp))
-    Box(
+    Text(stringResource(R.string.plan_competition_date), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary)
+    Spacer(Modifier.height(10.dp))
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(colors.card)
+            .border(1.dp, colors.surfaceVariant, RoundedCornerShape(14.dp))
             .clickable { showDatePicker = true }
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = if (m.competitionDate.isBlank()) "Выбрать дату" else m.competitionDate,
-            fontSize = 15.sp,
-            color = if (m.competitionDate.isBlank()) colors.textSecondary else colors.onBackground
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = if (m.competitionDate.isBlank()) colors.textSecondary else Lime, modifier = Modifier.size(20.dp))
+            Text(
+                text = if (m.competitionDate.isBlank()) stringResource(R.string.plan_select_date) else m.competitionDate,
+                fontSize = 15.sp,
+                fontWeight = if (m.competitionDate.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (m.competitionDate.isBlank()) colors.textSecondary else colors.onBackground
+            )
+        }
+        if (m.competitionDate.isNotBlank()) {
+            val daysLeft = run {
+                try {
+                    val parts = m.competitionDate.split(".")
+                    val cal = Calendar.getInstance().apply {
+                        set(parts[2].toInt(), parts[1].toInt() - 1, parts[0].toInt())
+                    }
+                    val diff = (cal.timeInMillis - System.currentTimeMillis()) / 86_400_000L
+                    if (diff >= 0) diff else null
+                } catch (_: Exception) { null }
+            }
+            daysLeft?.let {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Lime.copy(alpha = 0.15f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text("${it}${stringResource(R.string.plan_days_left)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Lime)
+                }
+            }
+        }
     }
 
     if (showDatePicker) {
@@ -369,10 +487,10 @@ private fun CompetitionsFields(
                         val year = cal.get(java.util.Calendar.YEAR)
                         onUpdate { (it as GoalMetadataState.Competitions).copy(competitionDate = "$day.$month.$year") }
                     }
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.plan_ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Отмена") }
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.plan_cancel)) }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -385,13 +503,13 @@ private fun StrengthGainFields(
     m: GoalMetadataState.StrengthGain,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QField("Целевая часть тела (напр. грудь)", m.targetBodyPart) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(targetBodyPart = v) } }
+    QField(stringResource(R.string.plan_target_body_part), m.targetBodyPart) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(targetBodyPart = v) } }
     Spacer(Modifier.height(12.dp))
-    QField("Целевое упражнение (напр. жим лёжа)", m.targetExercise) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(targetExercise = v) } }
+    QField(stringResource(R.string.plan_target_exercise), m.targetExercise) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(targetExercise = v) } }
     Spacer(Modifier.height(12.dp))
-    QField("Текущий максимум (кг)", m.currentMaxKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(currentMaxKg = v) } }
+    QField(stringResource(R.string.plan_current_max), m.currentMaxKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(currentMaxKg = v) } }
     Spacer(Modifier.height(12.dp))
-    QField("Цель (кг)", m.targetMaxKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(targetMaxKg = v) } }
+    QField(stringResource(R.string.plan_target_max), m.targetMaxKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.StrengthGain).copy(targetMaxKg = v) } }
 }
 
 @Composable
@@ -399,11 +517,11 @@ private fun EnduranceFields(
     m: GoalMetadataState.Endurance,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QChips("Вид активности", enduranceActivities, m.activity) { v -> onUpdate { (it as GoalMetadataState.Endurance).copy(activity = v) } }
+    QChips(stringResource(R.string.plan_activity), enduranceActivities, m.activity) { v -> onUpdate { (it as GoalMetadataState.Endurance).copy(activity = v) } }
     Spacer(Modifier.height(16.dp))
-    QField("Текущий результат (напр. 5км за 30мин)", m.currentResult) { v -> onUpdate { (it as GoalMetadataState.Endurance).copy(currentResult = v) } }
+    QField(stringResource(R.string.plan_current_result), m.currentResult) { v -> onUpdate { (it as GoalMetadataState.Endurance).copy(currentResult = v) } }
     Spacer(Modifier.height(12.dp))
-    QField("Цель", m.targetResult) { v -> onUpdate { (it as GoalMetadataState.Endurance).copy(targetResult = v) } }
+    QField(stringResource(R.string.plan_target_result), m.targetResult) { v -> onUpdate { (it as GoalMetadataState.Endurance).copy(targetResult = v) } }
 }
 
 @Composable
@@ -411,7 +529,7 @@ private fun CustomFields(
     m: GoalMetadataState.Custom,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QMultiSelect("Целевые мышцы (необязательно)", muscleOptions, m.focusMuscles) { item ->
+    QMultiSelect(stringResource(R.string.plan_target_muscles), muscleOptions, m.focusMuscles) { item ->
         onUpdate { meta ->
             val current = (meta as GoalMetadataState.Custom).focusMuscles.toMutableList()
             if (item in current) current.remove(item) else current.add(item)
@@ -419,7 +537,7 @@ private fun CustomFields(
         }
     }
     Spacer(Modifier.height(16.dp))
-    QField("Упражнения которые хочешь включить", m.focusExercises) { v -> onUpdate { (it as GoalMetadataState.Custom).copy(focusExercises = v) } }
+    QField(stringResource(R.string.plan_focus_exercises), m.focusExercises) { v -> onUpdate { (it as GoalMetadataState.Custom).copy(focusExercises = v) } }
 }
 
 @Composable
@@ -427,9 +545,9 @@ private fun FatLossFields(
     m: GoalMetadataState.FatLoss,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QField("Примерно калорий в день (необязательно)", m.estimatedCalories, KeyboardType.Number) { v -> onUpdate { (it as GoalMetadataState.FatLoss).copy(estimatedCalories = v) } }
+    QField(stringResource(R.string.plan_calories), m.estimatedCalories, KeyboardType.Number) { v -> onUpdate { (it as GoalMetadataState.FatLoss).copy(estimatedCalories = v) } }
     Spacer(Modifier.height(12.dp))
-    QField("Целевой вес (кг)", m.targetWeightKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.FatLoss).copy(targetWeightKg = v) } }
+    QField(stringResource(R.string.plan_target_weight), m.targetWeightKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.FatLoss).copy(targetWeightKg = v) } }
 }
 
 @Composable
@@ -437,11 +555,11 @@ private fun HypertrophyFields(
     m: GoalMetadataState.Hypertrophy,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QField("Примерно калорий в день (необязательно)", m.estimatedCalories, KeyboardType.Number) { v -> onUpdate { (it as GoalMetadataState.Hypertrophy).copy(estimatedCalories = v) } }
+    QField(stringResource(R.string.plan_calories), m.estimatedCalories, KeyboardType.Number) { v -> onUpdate { (it as GoalMetadataState.Hypertrophy).copy(estimatedCalories = v) } }
     Spacer(Modifier.height(12.dp))
-    QField("Целевой вес (кг, необязательно)", m.targetWeightKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.Hypertrophy).copy(targetWeightKg = v) } }
+    QField(stringResource(R.string.plan_target_weight_optional), m.targetWeightKg, KeyboardType.Decimal) { v -> onUpdate { (it as GoalMetadataState.Hypertrophy).copy(targetWeightKg = v) } }
     Spacer(Modifier.height(16.dp))
-    QMultiSelect("Приоритетные мышцы", muscleOptions, m.targetMuscles) { item ->
+    QMultiSelect(stringResource(R.string.plan_priority_muscles), muscleOptions, m.targetMuscles) { item ->
         onUpdate { meta ->
             val current = (meta as GoalMetadataState.Hypertrophy).targetMuscles.toMutableList()
             if (item in current) current.remove(item) else current.add(item)
@@ -455,9 +573,9 @@ private fun BodyPartFocusFields(
     m: GoalMetadataState.BodyPartFocus,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QChips("Часть тела", bodyPartOptions, m.bodyPart) { v -> onUpdate { (it as GoalMetadataState.BodyPartFocus).copy(bodyPart = v) } }
+    QChips(stringResource(R.string.plan_body_part), bodyPartOptions, m.bodyPart) { v -> onUpdate { (it as GoalMetadataState.BodyPartFocus).copy(bodyPart = v) } }
     Spacer(Modifier.height(16.dp))
-    QChips("Характер работы", listOf("Рельеф", "Масса"), m.characteristic) { v -> onUpdate { (it as GoalMetadataState.BodyPartFocus).copy(characteristic = v) } }
+    QChips(stringResource(R.string.plan_work_type), listOf("Рельеф", "Масса"), m.characteristic) { v -> onUpdate { (it as GoalMetadataState.BodyPartFocus).copy(characteristic = v) } }
 }
 
 @Composable
@@ -465,7 +583,7 @@ private fun PostureFields(
     m: GoalMetadataState.PostureAndBack,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QField("Опиши симптомы или проблемы (необязательно)", m.symptoms, singleLine = false) { v -> onUpdate { (it as GoalMetadataState.PostureAndBack).copy(symptoms = v) } }
+    QField(stringResource(R.string.plan_symptoms), m.symptoms, singleLine = false) { v -> onUpdate { (it as GoalMetadataState.PostureAndBack).copy(symptoms = v) } }
 }
 
 @Composable
@@ -473,7 +591,7 @@ private fun GFPFields(
     m: GoalMetadataState.GFP,
     onUpdate: ((GoalMetadataState) -> GoalMetadataState) -> Unit
 ) {
-    QField("Что хочешь получить в итоге?", m.description, singleLine = false) { v -> onUpdate { (it as GoalMetadataState.GFP).copy(description = v) } }
+    QField(stringResource(R.string.plan_description), m.description, singleLine = false) { v -> onUpdate { (it as GoalMetadataState.GFP).copy(description = v) } }
 }
 
 // ─── Шаг 4: Общие параметры ──────────────────────────────────────────────────
@@ -485,6 +603,7 @@ private fun CommonParamsStep(
     onSessionsChange: (Int) -> Unit,
     onDurationChange: (Int) -> Unit,
     onEquipmentToggle: (String) -> Unit,
+    onSelectAllEquipment: () -> Unit,
     onPlanDurationChange: (Int) -> Unit,
     onWishChange: (String) -> Unit,
     isSubmitting: Boolean,
@@ -497,63 +616,104 @@ private fun CommonParamsStep(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 24.dp)
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Параметры тренировок", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-        Spacer(Modifier.height(6.dp))
-        Text("Последний шаг", fontSize = 14.sp, color = colors.textSecondary)
-        Spacer(Modifier.height(28.dp))
-
-        QNumberRow("Тренировок в неделю", params.sessionsPerWeek, 1..7, onSessionsChange)
-        Spacer(Modifier.height(20.dp))
-
-        QStepper("Длительность сессии", params.sessionDurationMinutes, listOf(30, 45, 60, 75, 90), "мин", onDurationChange)
-        Spacer(Modifier.height(20.dp))
-
-        if (subType != PlanSubType.Competitions) {
-            QStepper("Продолжительность плана", params.planDurationWeeks, listOf(4, 6, 8, 10, 12), "нед", onPlanDurationChange)
-            Spacer(Modifier.height(20.dp))
+        Column {
+            Text(stringResource(R.string.plan_params_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.plan_params_hint), fontSize = 14.sp, color = colors.textSecondary)
         }
 
-        Text("Доступное оборудование", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary)
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            equipmentOptions.forEach { eq ->
-                val sel = eq in params.availableEquipment
-                val imgUrl = EquipmentImageMap.getImageUrl(eq)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (sel) Lime else colors.card)
-                        .border(1.dp, if (sel) Lime else colors.surfaceVariant, RoundedCornerShape(20.dp))
-                        .clickable { onEquipmentToggle(eq) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (imgUrl != null) {
-                        AsyncImage(
-                            model = imgUrl,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+        // ── Тренировки + длительности ────────────────────────────────────────
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.card)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            QNumberRow(stringResource(R.string.plan_sessions_per_week), params.sessionsPerWeek, 1..7, onSessionsChange)
+            HorizontalDivider(color = colors.surfaceVariant, thickness = 0.5.dp)
+            QStepper(stringResource(R.string.plan_session_duration), params.sessionDurationMinutes, listOf(30, 45, 60, 75, 90), stringResource(R.string.plan_duration_unit), onDurationChange)
+            if (subType != PlanSubType.Competitions) {
+                HorizontalDivider(color = colors.surfaceVariant, thickness = 0.5.dp)
+                QStepper(stringResource(R.string.plan_plan_duration), params.planDurationWeeks, listOf(4, 6, 8, 10, 12), stringResource(R.string.plan_duration_weeks), onPlanDurationChange)
+            }
+        }
+
+        // ── Оборудование ────────────────────────────────────────────────────
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.card)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(stringResource(R.string.plan_equipment), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary)
+                val allSelected = params.availableEquipment.containsAll(equipmentOptions)
+                Text(
+                    if (allSelected) stringResource(R.string.plan_equipment_clear_all) else stringResource(R.string.plan_equipment_select_all),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Lime,
+                    modifier = Modifier.clickable { onSelectAllEquipment() }
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                equipmentOptions.forEach { eq ->
+                    val sel = eq in params.availableEquipment
+                    val imgUrl = EquipmentImageMap.getImageUrl(eq)
+                    Column(
+                        modifier = Modifier
+                            .width(80.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (sel) Lime else colors.surfaceVariant.copy(alpha = 0.5f))
+                            .border(1.dp, if (sel) Lime else Color.Transparent, RoundedCornerShape(12.dp))
+                            .clickable { onEquipmentToggle(eq) }
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (imgUrl != null) {
+                            AsyncImage(
+                                model = imgUrl,
+                                contentDescription = null,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        } else {
+                            Spacer(Modifier.height(30.dp))
+                        }
+                        Text(
+                            eq.replaceFirstChar { it.uppercase() },
+                            fontSize = 11.sp,
+                            color = if (sel) Color(0xFF1A1A1A) else colors.onBackground,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 14.sp
                         )
                     }
-                    Text(
-                        eq.replaceFirstChar { it.uppercase() },
-                        fontSize = 12.sp,
-                        color = if (sel) Color(0xFF1A1A1A) else colors.textSecondary,
-                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal
-                    )
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
 
+        // ── Пожелания ────────────────────────────────────────────────────────
         OutlinedTextField(
             value = params.freeTextWish,
             onValueChange = onWishChange,
-            label = { Text("Пожелания (необязательно)") },
-            placeholder = { Text("Например: хочу больше жима, не хочу бег...") },
+            label = { Text(stringResource(R.string.plan_wishes)) },
+            placeholder = { Text(stringResource(R.string.plan_wishes_hint)) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             minLines = 3,
@@ -561,13 +721,11 @@ private fun CommonParamsStep(
         )
 
         error?.let {
-            Spacer(Modifier.height(12.dp))
             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
 
-        Spacer(Modifier.height(32.dp))
-        PureFitButton("Создать план", isLoading = isSubmitting, onClick = onSubmit)
-        Spacer(Modifier.height(32.dp))
+        PureFitButton(stringResource(R.string.plan_create_button), isLoading = isSubmitting, onClick = onSubmit)
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -613,22 +771,28 @@ private fun QNumberRow(label: String, value: Int, range: IntRange, onChange: (In
 private fun QStepper(label: String, value: Int, options: List<Int>, unit: String, onChange: (Int) -> Unit) {
     val colors = LocalAppColors.current
     Column {
-        Text(label, fontSize = 14.sp, color = colors.textSecondary)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.textSecondary)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             options.forEach { opt ->
                 val selected = opt == value
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) Lime else colors.card)
+                        .background(if (selected) Lime else colors.surfaceVariant.copy(alpha = 0.5f))
                         .clickable { onChange(opt) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("$opt $unit", fontSize = 13.sp,
-                        color = if (selected) Color(0xFF1A1A1A) else colors.textSecondary,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(
+                        "$opt $unit",
+                        fontSize = 14.sp,
+                        color = if (selected) Color(0xFF1A1A1A) else colors.onBackground,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
                 }
             }
         }

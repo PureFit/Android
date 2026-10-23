@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.purefit.app.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -89,10 +91,10 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.onBackground)
+                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.history_title), tint = colors.onBackground)
             }
             Text(
-                "История тренировок",
+                stringResource(R.string.history_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground
@@ -106,7 +108,7 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
             sessions.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(48.dp))
-                    Text("Нет завершённых тренировок", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.history_no_sessions), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             else -> LazyColumn(
@@ -133,8 +135,8 @@ private fun SessionHistoryCard(
         else -> colors.textSecondary
     }
     val statusLabel = when (session.status) {
-        "Completed" -> "Завершена"
-        "Abandoned" -> "Прервана"
+        "Completed" -> stringResource(R.string.history_completed)
+        "Abandoned" -> stringResource(R.string.history_abandoned)
         else -> session.status
     }
 
@@ -159,7 +161,7 @@ private fun SessionHistoryCard(
 
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                session.trainingSetName.ifBlank { "Тренировка" },
+                session.trainingSetName.ifBlank { stringResource(R.string.history_default_name) },
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onBackground

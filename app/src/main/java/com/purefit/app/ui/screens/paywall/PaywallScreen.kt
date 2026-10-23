@@ -32,14 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
 
 private data class ProFeature(val icon: ImageVector, val title: String, val subtitle: String)
-
-private val proFeatures = listOf(
-    ProFeature(Icons.Default.CalendarMonth, "AI Training Plans", "Personalized weekly plans generated for your exact goals and schedule"),
-    ProFeature(Icons.Default.Psychology,    "AI Coach",           "Chat with your personal AI trainer anytime — technique, nutrition, motivation"),
-    ProFeature(Icons.Default.AutoAwesome,   "Smart Adaptation",  "Plans auto-adjust based on your progress and completed sessions")
-)
 
 @Composable
 fun PaywallScreen(
@@ -51,6 +47,12 @@ fun PaywallScreen(
     val colors = LocalAppColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val proFeatures = listOf(
+        ProFeature(Icons.Default.CalendarMonth, stringResource(R.string.paywall_feature_plans_title), stringResource(R.string.paywall_feature_plans_desc)),
+        ProFeature(Icons.Default.Psychology,    stringResource(R.string.paywall_feature_coach_title), stringResource(R.string.paywall_feature_coach_desc)),
+        ProFeature(Icons.Default.AutoAwesome,   stringResource(R.string.paywall_feature_adapt_title), stringResource(R.string.paywall_feature_adapt_desc))
+    )
 
     var selectedPlan by remember { mutableStateOf("annual") }
     var isLoading by remember { mutableStateOf(false) }
@@ -100,7 +102,7 @@ fun PaywallScreen(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                "Unlock PureFit Pro",
+                stringResource(R.string.paywall_title),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground
@@ -109,7 +111,7 @@ fun PaywallScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                "AI-powered plans and coaching\ntailored just for you",
+                stringResource(R.string.paywall_subtitle),
                 fontSize = 15.sp,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
@@ -133,9 +135,9 @@ fun PaywallScreen(
             ) {
                 PlanCard(
                     modifier = Modifier.weight(1f),
-                    label = "Monthly",
-                    price = "$9.99",
-                    period = "/ month",
+                    label = stringResource(R.string.paywall_plan_monthly),
+                    price = "€5",
+                    period = stringResource(R.string.paywall_period_month),
                     badge = null,
                     selected = selectedPlan == "monthly",
                     onClick = { selectedPlan = "monthly" },
@@ -143,10 +145,10 @@ fun PaywallScreen(
                 )
                 PlanCard(
                     modifier = Modifier.weight(1f),
-                    label = "Annual",
-                    price = "$59.99",
-                    period = "/ year",
-                    badge = "Save 50%",
+                    label = stringResource(R.string.paywall_plan_annual),
+                    price = "€40",
+                    period = stringResource(R.string.paywall_period_year),
+                    badge = stringResource(R.string.paywall_badge_save),
                     selected = selectedPlan == "annual",
                     onClick = { selectedPlan = "annual" },
                     colors = colors
@@ -186,7 +188,7 @@ fun PaywallScreen(
                     )
                 } else {
                     Text(
-                        "Start Pro — ${if (selectedPlan == "annual") "$59.99/yr" else "$9.99/mo"}",
+                        "Start Pro — ${if (selectedPlan == "annual") "€40/yr" else "€5/mo"}",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.Black
@@ -197,7 +199,7 @@ fun PaywallScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                "Cancel anytime · Secure payment via Stripe",
+                stringResource(R.string.paywall_disclaimer),
                 fontSize = 12.sp,
                 color = colors.textHint,
                 textAlign = TextAlign.Center

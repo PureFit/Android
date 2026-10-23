@@ -17,9 +17,3 @@ data class CreateCheckoutSessionRequest(
 data class CheckoutSessionResponse(
     val url: String
 )
-
-data class SubscriptionConfigDto(
-    val monthlyPriceId: String,
-    val annualPriceId: String,
-    val publishableKey: String
-)

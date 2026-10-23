@@ -20,6 +20,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.theme.Lime
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
 import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.delay
 
@@ -60,7 +62,7 @@ fun WelcomeScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Train smarter. Look better.\nFeel stronger.",
+                        text = stringResource(R.string.welcome_tagline),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.textSecondary,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -81,7 +83,7 @@ fun WelcomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 PureFitButton(
-                    text = "Get Started",
+                    text = stringResource(R.string.welcome_get_started),
                     onClick = onNavigateToRegister
                 )
 
@@ -97,7 +99,7 @@ fun WelcomeScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, colors.textHint)
                 ) {
                     Text(
-                        text = "Sign In",
+                        text = stringResource(R.string.welcome_sign_in),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }

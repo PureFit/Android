@@ -1,0 +1,425 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Welcome Screen -->
+    <string name="welcome_tagline">Тренируйся умнее. Выгляди лучше.\nЧувствуй себя сильнее.</string>
+    <string name="welcome_get_started">Начать</string>
+    <string name="welcome_sign_in">Войти</string>
+
+    <!-- Login Screen -->
+    <string name="login_welcome">С возвращением</string>
+    <string name="login_welcome_plain"></string>
+    <string name="login_welcome_accent">С возвращением</string>
+    <string name="login_tagline">Войди, чтобы продолжить</string>
+    <string name="login_email_label">Эл. почта</string>
+    <string name="login_password_label">Пароль</string>
+    <string name="login_invalid_email">Неверный email</string>
+    <string name="login_min_password">Минимум 6 символов</string>
+    <string name="login_button">Войти</string>
+    <string name="login_divider_or">или</string>
+    <string name="login_google_button">Продолжить с Google</string>
+    <string name="login_no_account">Нет аккаунта?</string>
+    <string name="login_sign_up">Зарегистрироваться</string>
+    <string name="login_google_failed">Ошибка входа через Google</string>
+
+    <!-- Register Screen -->
+    <string name="register_welcome">Присоединиться к PureFit</string>
+    <string name="register_tagline">Начни свой фитнес путь сегодня</string>
+    <string name="register_add_photo">Добавить фото</string>
+    <string name="register_username_label">Имя пользователя</string>
+    <string name="register_email_label">Эл. почта</string>
+    <string name="register_password_label">Пароль</string>
+    <string name="register_confirm_password_label">Подтвердить пароль</string>
+    <string name="register_min_username">Минимум 3 символа</string>
+    <string name="register_min_password">Минимум 6 символов</string>
+    <string name="register_invalid_email">Неверный email</string>
+    <string name="register_passwords_not_match">Пароли не совпадают</string>
+    <string name="register_create_button">Создать аккаунт</string>
+    <string name="register_have_account">Уже есть аккаунт?</string>
+    <string name="register_sign_in">Войти</string>
+
+    <!-- Profile Setup Screen -->
+    <string name="setup_step_sex">Твой пол?</string>
+    <string name="setup_step_sex_hint">Используется для персонализации плана</string>
+    <string name="setup_step_dob">Когда ты родился?</string>
+    <string name="setup_step_dob_hint">Нажми для выбора даты рождения</string>
+    <string name="setup_step_weight">Твой вес?</string>
+    <string name="setup_step_weight_hint">Прокрути линейку или нажми на число</string>
+    <string name="setup_step_height">Твой рост?</string>
+    <string name="setup_step_height_hint">Прокрути до своего роста</string>
+    <string name="setup_step_level">Твой уровень фитнеса?</string>
+    <string name="setup_step_level_hint">Подберём подходящую сложность</string>
+    <string name="setup_sex_man">Мужчина</string>
+    <string name="setup_sex_woman">Женщина</string>
+    <string name="setup_select_date">Выбрать дату</string>
+    <string name="setup_change_date">Изменить дату</string>
+    <string name="setup_back">Назад</string>
+    <string name="setup_next">Далее</string>
+    <string name="setup_get_started">Начать</string>
+    <string name="setup_level_beginner">Новичок</string>
+    <string name="setup_level_beginner_desc">Только начинаю</string>
+    <string name="setup_level_returning">Возвращение</string>
+    <string name="setup_level_returning_desc">Возвращаюсь после перерыва</string>
+    <string name="setup_level_intermediate">Средний</string>
+    <string name="setup_level_intermediate_desc">Тренируюсь регулярно</string>
+    <string name="setup_level_advanced">Продвинутый</string>
+    <string name="setup_level_advanced_desc">Несколько лет опыта</string>
+    <string name="setup_level_elite">Элита</string>
+    <string name="setup_level_elite_desc">Соревновательный атлет</string>
+
+    <!-- Home Screen -->
+    <string name="home_greeting_start">Привет,</string>
+    <string name="home_ready_to_train">Готов тренироваться сегодня?</string>
+    <string name="home_plan_failed">Ошибка генерации плана</string>
+    <string name="home_plan_failed_hint">Нажми, чтобы закрыть и попробовать снова</string>
+    <string name="home_plan_generating">Генерируем твой план…</string>
+    <string name="home_plan_generating_hint">Это может занять немного времени</string>
+    <string name="home_create_plan">Создать план тренировок</string>
+    <string name="home_create_plan_hint">Получи AI-план под твои цели</string>
+    <string name="home_workouts_label">Тренировки</string>
+    <string name="home_workouts_unit">всего</string>
+    <string name="home_streak_label">Серия</string>
+    <string name="home_streak_unit">дней</string>
+    <string name="home_weight_label">Вес</string>
+    <string name="home_weight_unit">кг</string>
+
+    <!-- Profile Screen -->
+    <string name="profile_logout_title">Выйти?</string>
+    <string name="profile_logout_message">Придётся войти снова.</string>
+    <string name="profile_logout_button">Выйти</string>
+    <string name="profile_logout_cancel">Отмена</string>
+    <string name="profile_sex_label">Пол</string>
+    <string name="profile_sex_male">Мужской</string>
+    <string name="profile_sex_female">Женский</string>
+    <string name="profile_fitness_level">Уровень фитнеса</string>
+    <string name="profile_bmi_label">ИМТ</string>
+    <string name="profile_bmi_underweight">Недовес</string>
+    <string name="profile_bmi_normal">Норма</string>
+    <string name="profile_bmi_overweight">Лишний вес</string>
+    <string name="profile_bmi_obese">Ожирение</string>
+    <string name="profile_muscle_workload">Мышечная нагрузка</string>
+    <string name="profile_sessions_tracked">сессий отслежено</string>
+    <string name="profile_achievements_title">Достижения</string>
+    <string name="profile_achievements_view_all">Все</string>
+    <string name="profile_history_label">История тренировок</string>
+    <string name="profile_dark_theme">Тёмная тема</string>
+    <string name="profile_language">Язык</string>
+    <string name="profile_language_system">Системный</string>
+    <string name="profile_language_ru">Русский</string>
+    <string name="profile_language_en">English</string>
+    <string name="profile_integrations">Интеграции</string>
+    <string name="profile_google_calendar">Google Календарь</string>
+    <string name="profile_calendar_checking">Проверяем…</string>
+    <string name="profile_calendar_connected">Подключено</string>
+    <string name="profile_calendar_paused">Приостановлено</string>
+    <string name="profile_calendar_not_connected">Не подключено</string>
+    <string name="profile_calendar_connect">Подключить</string>
+    <string name="profile_calendar_disconnect">Отключить аккаунт</string>
+    <string name="profile_error_retry">Повторить</string>
+
+    <!-- Achievements Screen -->
+    <string name="achievements_title">Достижения</string>
+    <string name="achievements_no_achievements">Нет достижений</string>
+    <string name="achievements_unlocked">Разблокированы</string>
+    <string name="achievements_locked">Заблокированы</string>
+
+    <!-- Main Screen (tabs) -->
+    <string name="main_tab_home">Главная</string>
+    <string name="main_tab_catalog">Каталог</string>
+    <string name="main_tab_ai">AI</string>
+    <string name="main_tab_social">Социальное</string>
+    <string name="main_tab_profile">Профиль</string>
+    <string name="main_tab_plan">План</string>
+    <string name="main_achievement_unlocked">Достижение разблокировано!</string>
+
+    <!-- Sets Screen -->
+    <string name="sets_title">Тренировки</string>
+    <string name="sets_tab_all">Все</string>
+    <string name="sets_tab_mine">Мои</string>
+    <string name="sets_tab_plan">По плану</string>
+    <string name="sets_search_placeholder">Поиск…</string>
+    <string name="sets_no_workouts">Тренировки не найдены</string>
+    <string name="sets_tap_create">Нажми + чтобы создать</string>
+    <string name="sets_no_plan">Нет активного плана</string>
+    <string name="sets_current_section">Текущие</string>
+    <string name="sets_completed_section">Завершённые</string>
+    <string name="sets_popular_section">🔥 Популярные тренировки</string>
+    <string name="sets_base_section">📚 Базовые тренировки</string>
+    <string name="sets_blocks_label">блоков</string>
+    <string name="sets_exercises_label">упражнений</string>
+    <string name="sets_sessions_label">сессий</string>
+    <string name="sets_users_label">пользователей</string>
+    <string name="sets_new_workout_title">Новая тренировка</string>
+    <string name="sets_name_label">Название *</string>
+    <string name="sets_description_label">Описание</string>
+    <string name="sets_training_type_label">Тип тренировки</string>
+    <string name="sets_body_focus_label">Фокус на часть тела</string>
+    <string name="sets_add_image">Добавить обложку</string>
+    <string name="sets_make_public">Сделать публичным</string>
+    <string name="sets_create_button">Создать</string>
+    <string name="sets_cancel_button">Отмена</string>
+    <string name="sets_completed_label">Выполнено</string>
+    <string name="sets_session_result_duration">мин</string>
+    <string name="sets_session_result_muscle_load">Мышечная нагрузка</string>
+    <string name="sets_session_result_close">Закрыть</string>
+
+    <!-- Training Set Detail Screen -->
+    <string name="detail_failed_load">Не удалось загрузить тренировку</string>
+    <string name="detail_public">Публичная</string>
+    <string name="detail_private">Приватная</string>
+    <string name="detail_blocks_stat">Блоки</string>
+    <string name="detail_exercises_stat">Упражнения</string>
+    <string name="detail_sessions_stat">Сессии</string>
+    <string name="detail_users_stat">Пользователи</string>
+    <string name="detail_created_by">Создано</string>
+    <string name="detail_continue_workout">Продолжить тренировку</string>
+    <string name="detail_start_workout">Начать тренировку</string>
+    <string name="detail_muscle_load">Мышечная нагрузка</string>
+    <string name="detail_body_map">Карта мышц</string>
+    <string name="detail_no_blocks">Нет блоков</string>
+    <string name="detail_add_block_hint">Нажми + Добавить блок ниже</string>
+    <string name="detail_add_block">Добавить блок</string>
+    <string name="detail_edit_workout">Редактировать</string>
+    <string name="detail_add_exercise">Добавить упражнение</string>
+    <string name="detail_no_exercises">Нет упражнений</string>
+    <string name="detail_pick_exercise">Выбрать упражнение</string>
+    <string name="detail_search_exercises">Поиск упражнений…</string>
+    <string name="detail_no_exercises_found">Упражнения не найдены</string>
+    <string name="detail_new_block">Новый блок</string>
+    <string name="detail_block_config">Настрой подходы и время отдыха</string>
+    <string name="detail_block_name">Название блока (необязательно)</string>
+    <string name="detail_sets_label">Подходы</string>
+    <string name="detail_rest_set">Отдых/подход (сек)</string>
+    <string name="detail_rest_block">Отдых после блока (сек)</string>
+    <string name="detail_add_button">Добавить</string>
+    <string name="detail_edit_block">Редактировать блок</string>
+    <string name="detail_adjust_block">Измени название, подходы и время отдыха</string>
+    <string name="detail_save_button">Сохранить</string>
+    <string name="detail_delete_confirm">Удалить блок?</string>
+    <string name="detail_delete_confirm_message">Все упражнения в блоке будут удалены.</string>
+    <string name="detail_delete_button">Удалить</string>
+    <string name="detail_edit_entry">Редактировать упражнение</string>
+    <string name="detail_reps_label">Повторения</string>
+    <string name="detail_weight_label">Вес (кг)</string>
+    <string name="detail_duration_label">Длительность (сек)</string>
+    <string name="detail_distance_label">Дистанция (м)</string>
+    <string name="detail_speed_label">Скорость (км/ч, необязательно)</string>
+    <string name="detail_rest_label">Отдых (сек)</string>
+
+    <!-- Workout Session Screen -->
+    <string name="session_preparing">Подготовка тренировки…</string>
+    <string name="session_get_ready">Приготовься</string>
+    <string name="session_block_label">Блок</string>
+    <string name="session_set_of">Подход</string>
+    <string name="session_complete_early">ЗАВЕРШИТЬ ДОСРОЧНО</string>
+    <string name="session_set_done">ПОДХОД ВЫПОЛНЕН</string>
+    <string name="session_rest_between_blocks">ОТДЫХ МЕЖДУ БЛОКАМИ</string>
+    <string name="session_rest_between_sets">ОТДЫХ МЕЖДУ ПОДХОДАМИ</string>
+    <string name="session_rest_label">ОТДЫХ</string>
+    <string name="session_seconds">секунд</string>
+    <string name="session_next">ДАЛЕЕ</string>
+    <string name="session_skip_rest">Пропустить отдых →</string>
+    <string name="session_pause_title">Пауза</string>
+    <string name="session_pause_subtitle">Отдыхай</string>
+    <string name="session_pause_resume">Продолжить</string>
+    <string name="session_pause_skip">Пропустить упражнение</string>
+    <string name="session_pause_complete">Завершить тренировку</string>
+    <string name="session_pause_exit">Выйти (сохранить прогресс)</string>
+    <string name="session_overview_title">Обзор тренировки</string>
+    <string name="session_resume_title">Незавершённая тренировка</string>
+    <string name="session_resume_message">Ты дошёл до шага</string>
+    <string name="session_resume_continue">Продолжить</string>
+    <string name="session_resume_fresh">Начать заново</string>
+    <string name="session_exit_title">Выйти из тренировки?</string>
+    <string name="session_exit_message">Выбери что сделать с текущей сессией:</string>
+    <string name="session_exit_save">Сохранить и выйти</string>
+    <string name="session_exit_save_hint">Прогресс сохранится — сможешь продолжить позже</string>
+    <string name="session_exit_back">Назад</string>
+    <string name="session_exit_abandon">Удалить сессию</string>
+    <string name="session_complete_title">Тренировка завершена!</string>
+    <string name="session_complete_message">Так держать!</string>
+    <string name="session_complete_duration">Длительность</string>
+    <string name="session_complete_blocks">Блоков</string>
+    <string name="session_complete_sets">Подходов</string>
+    <string name="session_complete_finish">Завершить</string>
+
+    <!-- Session History Screen -->
+    <string name="history_title">История тренировок</string>
+    <string name="history_no_sessions">Нет завершённых тренировок</string>
+    <string name="history_completed">Завершена</string>
+    <string name="history_abandoned">Прервана</string>
+    <string name="history_default_name">Тренировка</string>
+
+    <!-- Plan Questionnaire Screen -->
+    <string name="plan_goal_question">Какова твоя цель?</string>
+    <string name="plan_goal_hint">Выбери основное направление</string>
+    <string name="plan_subtype_question">Уточни цель</string>
+    <string name="plan_metadata_title">Расскажи подробнее</string>
+    <string name="plan_params_title">Параметры тренировок</string>
+    <string name="plan_params_hint">Последний шаг</string>
+    <string name="plan_sessions_per_week">Тренировок в неделю</string>
+    <string name="plan_session_duration">Длительность сессии</string>
+    <string name="plan_duration_unit">мин</string>
+    <string name="plan_plan_duration">Продолжительность плана</string>
+    <string name="plan_duration_weeks">нед</string>
+    <string name="plan_equipment">Оборудование</string>
+    <string name="plan_equipment_select_all">Выбрать всё</string>
+    <string name="plan_equipment_clear_all">Снять всё</string>
+    <string name="plan_wishes">Пожелания (необязательно)</string>
+    <string name="plan_wishes_hint">Например: хочу больше жима, не хочу бег…</string>
+    <string name="plan_create_button">Создать план</string>
+    <string name="plan_skip">Пропустить</string>
+    <string name="plan_sport_prompt">Вид спорта</string>
+    <string name="plan_sport_other">Другое</string>
+    <string name="plan_sport_custom_hint">Введи свой вид спорта</string>
+    <string name="plan_competition_date">Дата соревнований</string>
+    <string name="plan_select_date">Выбрать дату</string>
+    <string name="plan_target_body_part">Целевая часть тела (напр. грудь)</string>
+    <string name="plan_target_exercise">Целевое упражнение (напр. жим лёжа)</string>
+    <string name="plan_current_max">Текущий максимум (кг)</string>
+    <string name="plan_target_max">Цель (кг)</string>
+    <string name="plan_activity">Вид активности</string>
+    <string name="plan_current_result">Текущий результат (напр. 5км за 30мин)</string>
+    <string name="plan_target_result">Цель</string>
+    <string name="plan_target_muscles">Целевые мышцы (необязательно)</string>
+    <string name="plan_focus_exercises">Упражнения которые хочешь включить</string>
+    <string name="plan_calories">Примерно калорий в день (необязательно)</string>
+    <string name="plan_target_weight">Целевой вес (кг)</string>
+    <string name="plan_target_weight_optional">Целевой вес (кг, необязательно)</string>
+    <string name="plan_priority_muscles">Приоритетные мышцы</string>
+    <string name="plan_body_part">Часть тела</string>
+    <string name="plan_work_type">Характер работы</string>
+    <string name="plan_symptoms">Опиши симптомы или проблемы (необязательно)</string>
+    <string name="plan_description">Что хочешь получить в итоге?</string>
+    <string name="plan_next">Далее</string>
+    <string name="plan_days_left">д</string>
+    <string name="plan_ok">OK</string>
+    <string name="plan_cancel">Отмена</string>
+
+    <!-- Training Plan Screen -->
+    <string name="plan_screen_generating">Генерируем твой план</string>
+    <string name="plan_screen_generating_hint">AI строит персонализированное\nрасписание тренировок для тебя</string>
+    <string name="plan_screen_failed">Ошибка генерации плана</string>
+    <string name="plan_screen_failed_hint">Что-то пошло не так. Попробуй снова.</string>
+    <string name="plan_screen_retry">Повторить</string>
+    <string name="plan_screen_no_plan">Нет активного плана</string>
+    <string name="plan_screen_no_plan_hint">Пусть AI создаст персональное расписание тренировок на основе твоих целей и уровня.</string>
+    <string name="plan_screen_create_plan">Создать план</string>
+    <string name="plan_header_title">План</string>
+    <string name="plan_header_delete">Удалить</string>
+    <string name="plan_delete_confirm">Удалить план?</string>
+    <string name="plan_delete_confirm_message">Это действие удалит твой план тренировок навсегда.</string>
+    <string name="plan_week_label">Неделя</string>
+    <string name="plan_week_current">Текущая</string>
+    <string name="plan_rest_week">Неделя отдыха</string>
+    <string name="plan_training_number">Тренировка</string>
+
+    <!-- Catalog Screen -->
+    <string name="catalog_tab_exercises">Упражнения</string>
+    <string name="catalog_tab_sets">Тренировки</string>
+    <string name="catalog_search">Поиск упражнений…</string>
+    <string name="catalog_no_exercises">Упражнения не найдены</string>
+    <string name="catalog_filters">Фильтры</string>
+    <string name="catalog_clear_all">Сбросить</string>
+    <string name="catalog_filter_body">Часть тела</string>
+    <string name="catalog_filter_category">Категория</string>
+    <string name="catalog_filter_muscle">Мышца</string>
+    <string name="catalog_filter_equipment">Оборудование</string>
+    <string name="catalog_show_results">Показать результаты</string>
+
+    <!-- Exercise Detail Screen -->
+    <string name="exercise_overview">Обзор</string>
+    <string name="exercise_instructions">Инструкция</string>
+    <string name="exercise_tips">Советы</string>
+    <string name="exercise_variations">Вариации</string>
+    <string name="exercise_related">Похожие упражнения</string>
+    <string name="exercise_add_to_workout">Добавить в тренировку</string>
+    <string name="exercise_muscle_map">Карта мышц</string>
+    <string name="exercise_muscles">Мышцы</string>
+    <string name="exercise_tap_highlight">нажми для выделения</string>
+    <string name="exercise_primary">Основные</string>
+    <string name="exercise_secondary">Вспомогательные</string>
+    <string name="exercise_equipment">Оборудование</string>
+
+    <!-- Social Screen -->
+    <string name="social_title">Социальное</string>
+    <string name="social_subtitle">Друзья и рейтинги</string>
+    <string name="social_tab_friends">Друзья</string>
+    <string name="social_tab_leaderboard">Рейтинг</string>
+    <string name="social_tab_search">Поиск</string>
+    <string name="social_incoming_requests">Входящие запросы</string>
+    <string name="social_sent_requests">Отправленные запросы</string>
+    <string name="social_no_friends">Нет друзей</string>
+    <string name="social_no_friends_hint">Используй поиск чтобы найти людей</string>
+    <string name="social_friends_count">Друзей</string>
+    <string name="social_request_sent">Запрос отправлен</string>
+    <string name="social_filter_friends">Друзья</string>
+    <string name="social_filter_global">Глобальный</string>
+    <string name="social_search_placeholder">Поиск по имени пользователя…</string>
+    <string name="social_wants_to_be_friends">Хочет дружить</string>
+
+    <!-- User Public Profile Screen -->
+    <string name="profile_user_not_found">Пользователь не найден</string>
+    <string name="profile_user_not_exist">Этот профиль может не существовать</string>
+    <string name="profile_add_friend">Добавить в друзья</string>
+    <string name="profile_request_sent">Запрос отправлен</string>
+    <string name="profile_friends">Друзья</string>
+    <string name="profile_achievements">Достижения</string>
+    <string name="profile_public_workouts">Публичные тренировки</string>
+    <string name="profile_muscle_load">Мышечная нагрузка</string>
+
+    <!-- Splash Screen -->
+    <string name="splash_tagline">твой AI фитнес-компаньон</string>
+
+    <!-- AI Trainer Screen -->
+    <string name="ai_title">AI Тренер</string>
+    <string name="ai_subtitle">Всегда готов помочь</string>
+    <string name="ai_clear_chat">Очистить чат</string>
+    <string name="ai_welcome_title">Твой AI Тренер</string>
+    <string name="ai_welcome_subtitle">Спроси о тренировках, питании, восстановлении\nили о своём текущем плане</string>
+    <string name="ai_suggestion_1">Сколько подходов на грудь?</string>
+    <string name="ai_suggestion_2">Что съесть перед тренировкой?</string>
+    <string name="ai_suggestion_3">Как улучшить технику приседа?</string>
+    <string name="ai_suggestion_4">Сколько дней отдыха в неделю?</string>
+    <string name="ai_input_placeholder">Спроси что-нибудь о тренировке...</string>
+    <string name="ai_send">Отправить</string>
+
+    <!-- Paywall Screen -->
+    <string name="paywall_title">Разблокировать PureFit Pro</string>
+    <string name="paywall_subtitle">AI-планы и коучинг\nподобранные специально для тебя</string>
+    <string name="paywall_feature_plans_title">AI Планы тренировок</string>
+    <string name="paywall_feature_plans_desc">Персонализированные еженедельные планы под твои цели и расписание</string>
+    <string name="paywall_feature_coach_title">AI Тренер</string>
+    <string name="paywall_feature_coach_desc">Общайся с личным AI тренером в любое время — техника, питание, мотивация</string>
+    <string name="paywall_feature_adapt_title">Умная адаптация</string>
+    <string name="paywall_feature_adapt_desc">Планы автоматически корректируются на основе твоего прогресса и завершённых сессий</string>
+    <string name="paywall_plan_monthly">Ежемесячно</string>
+    <string name="paywall_plan_annual">Ежегодно</string>
+    <string name="paywall_period_month">/ мес</string>
+    <string name="paywall_period_year">/ год</string>
+    <string name="paywall_badge_save">Скидка 33%</string>
+    <string name="paywall_disclaimer">Отмена в любое время · Безопасная оплата через Stripe</string>
+
+    <!-- Progress Screen -->
+    <string name="progress_title">Прогресс</string>
+    <string name="progress_subtitle">Отслеживай свой вес</string>
+    <string name="progress_current_weight">Текущий вес</string>
+    <string name="progress_entries">Записи</string>
+    <string name="progress_total_logs">всего записей</string>
+    <string name="progress_log_button">Записать вес</string>
+    <string name="progress_history">История</string>
+    <string name="progress_recent">Последние записи</string>
+    <string name="progress_weight_label">Вес (кг)</string>
+    <string name="progress_invalid_weight">Введи корректный вес (30–300)</string>
+
+    <!-- Common -->
+    <string name="common_cancel">Отмена</string>
+    <string name="common_save">Сохранить</string>
+    <string name="common_delete">Удалить</string>
+    <string name="common_add">Добавить</string>
+    <string name="common_ok">OK</string>
+    <string name="common_retry">Повторить</string>
+    <string name="common_loading">Загрузка…</string>
+    <string name="common_error">Ошибка</string>
+    <string name="common_next">Далее</string>
+    <string name="common_back">Назад</string>
+</resources>

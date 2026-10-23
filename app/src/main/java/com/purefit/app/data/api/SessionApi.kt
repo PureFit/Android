@@ -1,5 +1,6 @@
 package com.purefit.app.data.api
 
+import com.purefit.app.data.api.models.SaveProgressRequest
 import com.purefit.app.data.api.models.SessionHistoryResponse
 import com.purefit.app.data.api.models.StartSessionRequest
 import com.purefit.app.data.api.models.TrainingSessionDto
@@ -31,6 +32,19 @@ interface SessionApi {
         @Header("Authorization") bearer: String,
         @Path("id") sessionId: String
     ): Response<ApiResponse<TrainingSessionDto>>
+
+    @PATCH("api/sessions/{id}/progress")
+    suspend fun saveProgress(
+        @Header("Authorization") bearer: String,
+        @Path("id") sessionId: String,
+        @Body request: SaveProgressRequest
+    ): Response<ApiResponse<TrainingSessionDto>>
+
+    @GET("api/sessions/active")
+    suspend fun getActiveBySet(
+        @Header("Authorization") bearer: String,
+        @Query("setId") setId: String
+    ): Response<ApiResponse<TrainingSessionDto?>>
 
     @GET("api/sessions")
     suspend fun getHistory(

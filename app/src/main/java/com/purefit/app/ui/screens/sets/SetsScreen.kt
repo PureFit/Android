@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +38,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
+import com.purefit.app.R
 import com.purefit.app.data.api.models.TrainingSessionDto
 import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.local.TokenDataStore
@@ -130,7 +132,7 @@ fun SetsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Workouts", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                    Text(stringResource(R.string.sets_title), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
 
                     Row(
                         modifier = Modifier
@@ -154,7 +156,7 @@ fun SetsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    when (t) { SetsTab.BROWSE -> "All"; SetsTab.MINE -> "Mine"; SetsTab.PLAN -> "Plan" },
+                                    when (t) { SetsTab.BROWSE -> stringResource(R.string.sets_tab_all); SetsTab.MINE -> stringResource(R.string.sets_tab_mine); SetsTab.PLAN -> stringResource(R.string.sets_tab_plan) },
                                     fontSize = 12.sp,
                                     color = if (selected) colors.onBackground else colors.textSecondary,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
@@ -187,7 +189,7 @@ fun SetsScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { viewModel.onSearchQueryChange(it) },
-                        placeholder = { Text("Search...", color = colors.textHint, fontSize = 13.sp) },
+                        placeholder = { Text(stringResource(R.string.sets_search_placeholder), color = colors.textHint, fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(Icons.Default.Search, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(16.dp))
                         },
@@ -292,9 +294,9 @@ fun SetsScreen(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(40.dp))
-                            Text("No workouts found", color = colors.textHint, fontSize = 14.sp)
-                            if (tab == SetsTab.MINE) Text("Tap + to create one", color = colors.textHint, fontSize = 12.sp)
-                            if (tab == SetsTab.PLAN) Text("No active plan found", color = colors.textHint, fontSize = 12.sp)
+                            Text(stringResource(R.string.sets_no_workouts), color = colors.textHint, fontSize = 14.sp)
+                            if (tab == SetsTab.MINE) Text(stringResource(R.string.sets_tap_create), color = colors.textHint, fontSize = 12.sp)
+                            if (tab == SetsTab.PLAN) Text(stringResource(R.string.sets_no_plan), color = colors.textHint, fontSize = 12.sp)
                         }
                     }
                 }
@@ -309,7 +311,7 @@ fun SetsScreen(
                         if (incomplete.isNotEmpty()) {
                             item {
                                 Text(
-                                    "Текущие",
+                                    stringResource(R.string.sets_current_section),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textSecondary,
@@ -333,7 +335,7 @@ fun SetsScreen(
                         if (completed.isNotEmpty()) {
                             item {
                                 Text(
-                                    "Завершённые",
+                                    stringResource(R.string.sets_completed_section),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textSecondary,
@@ -382,7 +384,7 @@ fun SetsScreen(
                         // Popular public sets section
                         if (state.sets.isNotEmpty()) {
                             item {
-                                SectionHeader("🔥 Popular Workouts", colors)
+                                SectionHeader(stringResource(R.string.sets_popular_section), colors)
                             }
                             itemsIndexed(state.sets, key = { _, s -> s.id }) { index, set ->
                                 val effectiveImageUrl = set.imageUrl?.takeIf { it.isNotBlank() } ?: exerciseImages[set.id]
@@ -401,7 +403,7 @@ fun SetsScreen(
                         // Base app sets section
                         if (state.baseSets.isNotEmpty()) {
                             item {
-                                SectionHeader("📚 Base Workouts", colors, topSpacing = state.sets.isNotEmpty())
+                                SectionHeader(stringResource(R.string.sets_base_section), colors, topSpacing = state.sets.isNotEmpty())
                             }
                             itemsIndexed(state.baseSets, key = { _, s -> "base_${s.id}" }) { index, set ->
                                 val effectiveImageUrl = set.imageUrl?.takeIf { it.isNotBlank() } ?: exerciseImages[set.id]
@@ -601,10 +603,10 @@ private fun SetCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("$blockCount blocks · $exerciseCount exercises", fontSize = 10.sp, color = colors.onBackground.copy(0.5f))
+                            Text("$blockCount ${stringResource(R.string.sets_blocks_label)} · $exerciseCount ${stringResource(R.string.sets_exercises_label)}", fontSize = 10.sp, color = colors.onBackground.copy(0.5f))
                             if (set.setAccessType == "Public") {
                                 Text("·", fontSize = 10.sp, color = colors.onBackground.copy(0.4f))
-                                Text("${set.totalSessionsCount} sessions", fontSize = 10.sp, color = Lime.copy(0.8f))
+                                Text("${set.totalSessionsCount} ${stringResource(R.string.sets_sessions_label)}", fontSize = 10.sp, color = Lime.copy(0.8f))
                             }
                         }
                         if (showLikes && set.likesCount + set.dislikesCount > 0) {
@@ -677,11 +679,11 @@ private fun SetCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("$blockCount blocks · $exerciseCount exercises", fontSize = 11.sp, color = colors.textHint)
+                        Text("$blockCount ${stringResource(R.string.sets_blocks_label)} · $exerciseCount ${stringResource(R.string.sets_exercises_label)}", fontSize = 11.sp, color = colors.textHint)
                         if (set.setAccessType == "Public") {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Group, contentDescription = null, tint = Lime, modifier = Modifier.size(12.dp))
-                                Text("${set.uniqueUsersCount} users · ${set.totalSessionsCount} sessions", fontSize = 10.sp, color = Lime.copy(0.8f))
+                                Text("${set.uniqueUsersCount} ${stringResource(R.string.sets_users_label)} · ${set.totalSessionsCount} ${stringResource(R.string.sets_sessions_label)}", fontSize = 10.sp, color = Lime.copy(0.8f))
                             }
                         }
                     }
@@ -809,19 +811,19 @@ private fun CreateSetSheetContent(
     )
 
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-        Text("New Workout", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.sets_new_workout_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(20.dp))
 
         OutlinedTextField(
             value = name, onValueChange = { name = it },
-            label = { Text("Name *", color = colors.textHint) },
+            label = { Text(stringResource(R.string.sets_name_label), color = colors.textHint) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp), colors = fieldColors
         )
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = description, onValueChange = { description = it },
-            label = { Text("Description", color = colors.textHint) },
+            label = { Text(stringResource(R.string.sets_description_label), color = colors.textHint) },
             maxLines = 3, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp), colors = fieldColors
         )
@@ -860,13 +862,13 @@ private fun CreateSetSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
-                    Text("Add cover image", color = colors.textHint, fontSize = 13.sp)
+                    Text(stringResource(R.string.sets_add_image), color = colors.textHint, fontSize = 13.sp)
                 }
             }
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("Training Type", fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.sets_training_type_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(trainingTypes) { type ->
@@ -882,7 +884,7 @@ private fun CreateSetSheetContent(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("Body Focus", fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.sets_body_focus_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(bodyPartFocuses) { focus ->
@@ -898,7 +900,7 @@ private fun CreateSetSheetContent(
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Make public", fontSize = 14.sp, color = colors.onBackground, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.sets_make_public), fontSize = 14.sp, color = colors.onBackground, modifier = Modifier.weight(1f))
             Switch(
                 checked = isPublic, onCheckedChange = { isPublic = it },
                 colors = SwitchDefaults.colors(checkedThumbColor = colors.background, checkedTrackColor = Lime, uncheckedThumbColor = colors.textHint, uncheckedTrackColor = colors.surfaceVariant)
@@ -910,12 +912,12 @@ private fun CreateSetSheetContent(
                 onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)
-            ) { Text("Cancel") }
+            ) { Text(stringResource(R.string.sets_cancel_button)) }
             Button(
                 onClick = { if (name.isNotBlank()) onConfirm(name, description.takeIf { it.isNotBlank() }, uploadedImageUrl, selectedType, selectedFocus, isPublic) },
                 enabled = name.isNotBlank() && !isUploading, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background, disabledContainerColor = colors.surfaceVariant, disabledContentColor = colors.textHint)
-            ) { Text("Create", fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.sets_create_button), fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -949,7 +951,7 @@ private fun PlanSessionResultSheet(data: PlanSessionResult, onDismiss: () -> Uni
             textAlign = TextAlign.Center
         )
         Text(
-            "Выполнено · ${session.start.take(10)}",
+            "${stringResource(R.string.sets_completed_label)} · ${session.start.take(10)}",
             fontSize = 13.sp,
             color = colors.textSecondary
         )
@@ -966,13 +968,13 @@ private fun PlanSessionResultSheet(data: PlanSessionResult, onDismiss: () -> Uni
             ) {
                 Icon(Icons.Default.Timer, contentDescription = null, tint = Lime, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("${session.durationMinutes} мин", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                Text("${session.durationMinutes} ${stringResource(R.string.sets_session_result_duration)}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
             }
         }
 
         if (!data.musclePercentages.isNullOrEmpty()) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Мышечная нагрузка", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+                Text(stringResource(R.string.sets_session_result_muscle_load), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
 
                 if (data.muscleSvg != null) {
                     Box(
@@ -1049,7 +1051,7 @@ private fun PlanSessionResultSheet(data: PlanSessionResult, onDismiss: () -> Uni
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background)
         ) {
-            Text("Закрыть", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sets_session_result_close), fontWeight = FontWeight.Bold)
         }
     }
 }

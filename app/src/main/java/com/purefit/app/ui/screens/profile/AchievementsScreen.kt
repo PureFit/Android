@@ -19,7 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.purefit.app.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +60,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
                 Icon(Icons.Default.ArrowBack, contentDescription = null, tint = colors.onBackground)
             }
             Text(
-                "Достижения",
+                stringResource(R.string.achievements_title),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground,
@@ -81,7 +83,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
                 CircularProgressIndicator(color = Lime)
             }
             state.achievements.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Нет достижений", color = colors.textHint, fontSize = 14.sp)
+                Text(stringResource(R.string.achievements_no_achievements), color = colors.textHint, fontSize = 14.sp)
             }
             else -> {
                 LazyVerticalGrid(
@@ -93,7 +95,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
                 ) {
                     if (unlocked.isNotEmpty()) {
                         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-                            SectionLabel("Разблокированы · ${unlocked.size}")
+                            SectionLabel("${stringResource(R.string.achievements_unlocked)} · ${unlocked.size}")
                         }
                         items(unlocked, key = { it.id }) { achievement ->
                             AchievementCard(achievement = achievement, index = unlocked.indexOf(achievement))
@@ -101,7 +103,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
                     }
                     if (locked.isNotEmpty()) {
                         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-                            SectionLabel("Заблокированы · ${locked.size}")
+                            SectionLabel("${stringResource(R.string.achievements_locked)} · ${locked.size}")
                         }
                         items(locked, key = { it.id }) { achievement ->
                             AchievementCard(achievement = achievement, index = locked.indexOf(achievement))

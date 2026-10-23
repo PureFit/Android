@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.purefit.app.R
@@ -108,8 +109,8 @@ fun CatalogScreen(
                     ) {
                         Text(
                             text = when (tab) {
-                                CatalogTab.EXERCISES -> "Exercises"
-                                CatalogTab.SETS -> "Workouts"
+                                CatalogTab.EXERCISES -> stringResource(R.string.catalog_tab_exercises)
+                                CatalogTab.SETS -> stringResource(R.string.catalog_tab_sets)
                             },
                             color = if (selected) colors.onBackground else colors.textHint,
                             fontSize = 13.sp,
@@ -132,7 +133,7 @@ fun CatalogScreen(
                         OutlinedTextField(
                             value = filters.searchQuery,
                             onValueChange = { viewModel.onSearchQueryChange(it) },
-                            placeholder = { Text("Search exercises...", color = colors.textHint, fontSize = 14.sp) },
+                            placeholder = { Text(stringResource(R.string.catalog_search), color = colors.textHint, fontSize = 14.sp) },
                             leadingIcon = {
                                 Icon(Icons.Default.Search, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
                             },
@@ -168,7 +169,7 @@ fun CatalogScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Tune,
-                                    contentDescription = "Filters",
+                                    contentDescription = stringResource(R.string.catalog_filters),
                                     tint = if (filters.activeCount > 0) Lime else colors.textSecondary,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -211,7 +212,7 @@ fun CatalogScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Default.SearchOff, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(48.dp))
                                     Spacer(Modifier.height(12.dp))
-                                    Text("No exercises found", color = colors.textHint, fontSize = 15.sp)
+                                    Text(stringResource(R.string.catalog_no_exercises), color = colors.textHint, fontSize = 15.sp)
                                 }
                             }
                         }
@@ -399,17 +400,17 @@ private fun FilterSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Filters", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+            Text(stringResource(R.string.catalog_filters), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
             if (filters.activeCount > 0) {
                 TextButton(onClick = { viewModel.clearFilters() }) {
-                    Text("Clear all", color = Error, fontSize = 13.sp)
+                    Text(stringResource(R.string.catalog_clear_all), color = Error, fontSize = 13.sp)
                 }
             }
         }
 
         Spacer(Modifier.height(20.dp))
 
-        FilterSection(title = "Body Part", colors = colors) {
+        FilterSection(title = stringResource(R.string.catalog_filter_body), colors = colors) {
             FilterChipGroup(
                 items = filters.bodyParts.map { it.name },
                 selected = filters.selectedBodyPart,
@@ -418,7 +419,7 @@ private fun FilterSheetContent(
             )
         }
 
-        FilterSection(title = "Category", colors = colors) {
+        FilterSection(title = stringResource(R.string.catalog_filter_category), colors = colors) {
             FilterChipGroup(
                 items = filters.categories,
                 selected = filters.selectedCategory,
@@ -427,7 +428,7 @@ private fun FilterSheetContent(
             )
         }
 
-        FilterSection(title = "Muscle", colors = colors) {
+        FilterSection(title = stringResource(R.string.catalog_filter_muscle), colors = colors) {
             FilterChipGroup(
                 items = filters.muscles.map { it.name },
                 selected = filters.selectedMuscle,
@@ -436,7 +437,7 @@ private fun FilterSheetContent(
             )
         }
 
-        FilterSection(title = "Equipment", colors = colors) {
+        FilterSection(title = stringResource(R.string.catalog_filter_equipment), colors = colors) {
             FilterChipGroup(
                 items = filters.equipments.map { it.name },
                 selected = filters.selectedEquipment,
@@ -454,7 +455,7 @@ private fun FilterSheetContent(
             colors = ButtonDefaults.buttonColors(containerColor = Lime)
         ) {
             Text(
-                text = if (filters.activeCount > 0) "Show results (${filters.activeCount} active)" else "Show results",
+                text = if (filters.activeCount > 0) "${stringResource(R.string.catalog_show_results)} (${filters.activeCount} active)" else stringResource(R.string.catalog_show_results),
                 color = colors.background,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp

@@ -168,6 +168,7 @@ class WorkoutSessionViewModel(
     }
 
     private fun startCountdown() {
+        val targetIndex = currentStepIndex
         countdownJob = viewModelScope.launch {
             for (i in 3 downTo 1) {
                 _phase.value = SessionPhase.Countdown(i)
@@ -175,7 +176,7 @@ class WorkoutSessionViewModel(
             }
             _phase.value = SessionPhase.Countdown(0) // "GO!"
             delay(600)
-            beginStep(0)
+            beginStep(targetIndex)
         }
     }
 

@@ -38,6 +38,8 @@ import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
 import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.delay
 
@@ -75,7 +77,7 @@ fun RegisterScreen(
                 .getResult(ApiException::class.java)
             val idToken = account.idToken
             if (idToken != null) viewModel.googleLogin(idToken)
-            else serverError = "Google sign-in failed: no token"
+            else serverError = context.getString(R.string.login_google_failed)
         } catch (e: ApiException) {
             serverError = "Google sign-in failed (${e.statusCode})"
         }
@@ -126,7 +128,7 @@ fun RegisterScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Start your fitness journey today",
+                        text = stringResource(R.string.register_tagline),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary
                     )
@@ -165,7 +167,7 @@ fun RegisterScreen(
                                 Text("📷", style = MaterialTheme.typography.titleLarge)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Add photo",
+                                    stringResource(R.string.register_add_photo),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
@@ -185,14 +187,14 @@ fun RegisterScreen(
                     PureFitTextField(
                         value = username,
                         onValueChange = { username = it; usernameError = null; serverError = null },
-                        label = "Username",
+                        label = stringResource(R.string.register_username_label),
                         isError = usernameError != null,
                         errorMessage = usernameError
                     )
                     PureFitTextField(
                         value = email,
                         onValueChange = { email = it; emailError = null; serverError = null },
-                        label = "Email",
+                        label = stringResource(R.string.register_email_label),
                         isError = emailError != null,
                         errorMessage = emailError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
@@ -200,7 +202,7 @@ fun RegisterScreen(
                     PureFitTextField(
                         value = password,
                         onValueChange = { password = it; passwordError = null; serverError = null },
-                        label = "Password",
+                        label = stringResource(R.string.register_password_label),
                         isPassword = true,
                         isError = passwordError != null,
                         errorMessage = passwordError
@@ -208,7 +210,7 @@ fun RegisterScreen(
                     PureFitTextField(
                         value = passwordConfirm,
                         onValueChange = { passwordConfirm = it; passwordConfirmError = null; serverError = null },
-                        label = "Confirm Password",
+                        label = stringResource(R.string.register_confirm_password_label),
                         isPassword = true,
                         isError = passwordConfirmError != null,
                         errorMessage = passwordConfirmError
@@ -241,16 +243,16 @@ fun RegisterScreen(
                     Spacer(Modifier.height(12.dp))
 
                     PureFitButton(
-                        text = "Create Account",
+                        text = stringResource(R.string.register_create_button),
                         isLoading = uiState is AuthUiState.Loading,
                         enabled = username.isNotEmpty() && email.isNotEmpty() &&
                                 password.isNotEmpty() && passwordConfirm.isNotEmpty() &&
                                 uiState !is AuthUiState.Loading,
                         onClick = {
-                            usernameError = if (username.length < 3) "Min 3 characters" else null
-                            emailError = if (!email.contains("@")) "Invalid email" else null
-                            passwordError = if (password.length < 6) "Min 6 characters" else null
-                            passwordConfirmError = if (password != passwordConfirm) "Passwords don't match" else null
+                            usernameError = if (username.length < 3) context.getString(R.string.register_min_username) else null
+                            emailError = if (!email.contains("@")) context.getString(R.string.register_invalid_email) else null
+                            passwordError = if (password.length < 6) context.getString(R.string.register_min_password) else null
+                            passwordConfirmError = if (password != passwordConfirm) context.getString(R.string.register_passwords_not_match) else null
 
                             if (usernameError == null && emailError == null &&
                                 passwordError == null && passwordConfirmError == null) {
@@ -267,12 +269,12 @@ fun RegisterScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Already have an account? ",
+                            stringResource(R.string.register_have_account) + " ",
                             color = colors.textSecondary,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         TextButton(onClick = onNavigateToLogin) {
-                            Text("Sign In", color = Lime)
+                            Text(stringResource(R.string.register_sign_in), color = Lime)
                         }
                     }
                 }

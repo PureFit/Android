@@ -33,6 +33,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.purefit.app.R
 import com.purefit.app.data.api.models.ExerciseDetailsDto
 import com.purefit.app.data.api.models.ExerciseDto
@@ -128,7 +129,7 @@ fun ExerciseDetailScreen(
                     if (ex.overview.isNotBlank()) {
                         item {
                             val detailColors = LocalAppColors.current
-                            DetailSection(title = "Overview") {
+                            DetailSection(title = stringResource(R.string.exercise_overview)) {
                                 Text(
                                     text = ex.overview,
                                     color = detailColors.textSecondary,
@@ -172,7 +173,7 @@ fun ExerciseDetailScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        "Add to Workout",
+                        stringResource(R.string.exercise_add_to_workout),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.background
@@ -256,7 +257,7 @@ private fun TitleSection(ex: ExerciseDetailsDto, equipmentImageMap: Map<String, 
         }
         if (ex.equipments.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Text("Equipment", color = colors.textHint, fontSize = 12.sp)
+            Text(stringResource(R.string.exercise_equipment), color = colors.textHint, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ex.equipments.forEach { eq ->
@@ -284,7 +285,7 @@ private fun MuscleSvgSection(
             .padding(horizontal = 20.dp)
             .padding(top = 24.dp)
     ) {
-        SectionTitle("Muscle Map")
+        SectionTitle(stringResource(R.string.exercise_muscle_map))
         Spacer(Modifier.height(12.dp))
 
         val colors = LocalAppColors.current
@@ -361,8 +362,8 @@ private fun MuscleSvgSection(
         if (!isLoading && svgContent != null) {
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LegendDot(color = Color(0xFFFF4444), label = "Primary")
-                LegendDot(color = Color(0xFFFFA726), label = "Secondary")
+                LegendDot(color = Color(0xFFFF4444), label = stringResource(R.string.exercise_primary))
+                LegendDot(color = Color(0xFFFFA726), label = stringResource(R.string.exercise_secondary))
             }
         }
     }
@@ -402,9 +403,9 @@ private fun MuscleListSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SectionTitle("Muscles")
+            SectionTitle(stringResource(R.string.exercise_muscles))
             Text(
-                "tap to highlight",
+                stringResource(R.string.exercise_tap_highlight),
                 color = TextHint,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 2.dp)
@@ -421,7 +422,7 @@ private fun MuscleListSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Primary",
+                    stringResource(R.string.exercise_primary),
                     color = Color(0xFFFF4444),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -447,7 +448,7 @@ private fun MuscleListSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Secondary",
+                    stringResource(R.string.exercise_secondary),
                     color = Color(0xFFFFA726),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -510,7 +511,7 @@ private fun MuscleChip(
 @Composable
 private fun InstructionsSection(steps: List<String>) {
     val colors = LocalAppColors.current
-    DetailSection(title = "Instructions") {
+    DetailSection(title = stringResource(R.string.exercise_instructions)) {
         steps.forEachIndexed { index, step ->
             Row(
                 modifier = Modifier.padding(vertical = 6.dp),
@@ -555,7 +556,7 @@ private fun InstructionsSection(steps: List<String>) {
 @Composable
 private fun TipsSection(tips: List<String>) {
     val colors = LocalAppColors.current
-    DetailSection(title = "Pro Tips") {
+    DetailSection(title = stringResource(R.string.exercise_tips)) {
         tips.forEach { tip ->
             Row(
                 modifier = Modifier.padding(vertical = 5.dp),
@@ -586,7 +587,7 @@ private fun TipsSection(tips: List<String>) {
 @Composable
 private fun VariationsSection(variations: List<String>) {
     val colors = LocalAppColors.current
-    DetailSection(title = "Variations") {
+    DetailSection(title = stringResource(R.string.exercise_variations)) {
         variations.forEachIndexed { index, name ->
             Row(
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -622,7 +623,7 @@ private fun VariationsSection(variations: List<String>) {
 @Composable
 private fun RelatedSection(exercises: List<ExerciseDto>, onSelect: (String) -> Unit) {
     val colors = LocalAppColors.current
-    DetailSection(title = "Related Exercises") {
+    DetailSection(title = stringResource(R.string.exercise_related)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(exercises) { ex ->
                 Column(

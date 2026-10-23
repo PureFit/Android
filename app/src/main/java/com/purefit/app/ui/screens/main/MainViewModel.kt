@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.purefit.app.data.api.models.AchievementDto
-import com.purefit.app.data.api.models.SubscriptionConfigDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.SubscriptionRepository
@@ -39,9 +38,6 @@ class MainViewModel(
     private val _isPro = MutableStateFlow<Boolean?>(null)
     val isPro: StateFlow<Boolean?> = _isPro
 
-    private val _subscriptionConfig = MutableStateFlow<SubscriptionConfigDto?>(null)
-    val subscriptionConfig: StateFlow<SubscriptionConfigDto?> = _subscriptionConfig
-
     fun onWorkoutFinished() {
         _workoutFinishCount.value++
     }
@@ -63,9 +59,6 @@ class MainViewModel(
     fun loadSubscriptionStatus() {
         viewModelScope.launch {
             _isPro.value = subscriptionRepository.isProActive()
-            if (_subscriptionConfig.value == null) {
-                _subscriptionConfig.value = subscriptionRepository.getConfig()
-            }
         }
     }
 
@@ -80,14 +73,21 @@ class MainViewModel(
         _isGenerating.value = true
         _planGenerationFailed.value = false
         viewModelScope.launch {
+            var attempts = 0
+            val maxAttempts = 45 // 45 × 4s = 3 minutes
             while (_isGenerating.value) {
                 delay(4000)
+                attempts++
                 when (planRepository.getPlanStatus()) {
                     "Active" -> {
                         _hasPlan.value = true
                         _isGenerating.value = false
                     }
                     "Failed" -> {
+                        _planGenerationFailed.value = true
+                        _isGenerating.value = false
+                    }
+                    else -> if (attempts >= maxAttempts) {
                         _planGenerationFailed.value = true
                         _isGenerating.value = false
                     }
@@ -98,6 +98,10 @@ class MainViewModel(
 
     fun dismissGenerationError() {
         _planGenerationFailed.value = false
+        _hasPlan.value = false
+        viewModelScope.launch {
+            planRepository.deletePlan()
+        }
     }
 
     suspend fun getCheckoutUrl(priceId: String): String? =

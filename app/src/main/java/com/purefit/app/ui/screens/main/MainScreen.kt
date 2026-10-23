@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,21 +54,22 @@ import com.purefit.app.ui.screens.profile.AchievementsScreen
 import com.purefit.app.ui.screens.profile.ProfileScreen
 import com.purefit.app.ui.screens.session.SessionHistoryScreen
 import com.purefit.app.ui.screens.progress.ProgressScreen
+import com.purefit.app.R
 import com.purefit.app.ui.screens.social.SocialScreen
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 
-private data class BottomNavItem(val label: String, val icon: ImageVector)
+private data class BottomNavItem(val route: String, val labelResId: Int, val icon: ImageVector)
 
 private val baseNavItems = listOf(
-    BottomNavItem("Home",    Icons.Default.Home),
-    BottomNavItem("Catalog", Icons.Default.FitnessCenter),
-    BottomNavItem("AI",      Icons.Default.SmartToy),
-    BottomNavItem("Social",  Icons.Default.Group),
-    BottomNavItem("Profile", Icons.Default.Person)
+    BottomNavItem("Home",    R.string.main_tab_home,    Icons.Default.Home),
+    BottomNavItem("Catalog", R.string.main_tab_catalog, Icons.Default.FitnessCenter),
+    BottomNavItem("AI",      R.string.main_tab_ai,      Icons.Default.SmartToy),
+    BottomNavItem("Social",  R.string.main_tab_social,  Icons.Default.Group),
+    BottomNavItem("Profile", R.string.main_tab_profile, Icons.Default.Person)
 )
 
-private val planNavItem = BottomNavItem("Plan", Icons.Default.CalendarMonth)
+private val planNavItem = BottomNavItem("Plan", R.string.main_tab_plan, Icons.Default.CalendarMonth)
 
 @Composable
 fun MainScreen(
@@ -83,7 +85,7 @@ fun MainScreen(
     val hasPlan by viewModel.hasPlan.collectAsState()
     val isGenerating by viewModel.isGenerating.collectAsState()
     val isPro by viewModel.isPro.collectAsState()
-    val subscriptionConfig by viewModel.subscriptionConfig.collectAsState()
+    val planGenerationFailed by viewModel.planGenerationFailed.collectAsState()
 
     // Build nav items: Plan tab inserted at index 1 when user has a plan
     val navItems = remember(hasPlan) {
@@ -106,7 +108,7 @@ fun MainScreen(
 
     // Reload plan when switching to Plan tab
     LaunchedEffect(selectedTab) {
-        val planIdx = navItems.indexOfFirst { it.label == "Plan" }
+        val planIdx = navItems.indexOfFirst { it.route == "Plan" }
         if (selectedTab == planIdx && planIdx >= 0) planRefreshKey++
     }
     // Reload plan after finishing a workout (even if already on Plan tab)
@@ -145,15 +147,15 @@ fun MainScreen(
                         NavigationBarItem(
                             selected = selectedTab == index,
                             onClick = {
-                                val isProGated = item.label == "AI" || item.label == "Plan"
-                                if (isProGated && isPro == false) {
+                                val isProGated = item.route == "AI"
+                                if (isProGated && isPro != true) {
                                     showPaywall = true
                                 } else {
                                     selectedTab = index
                                 }
                             },
-                            icon = { Icon(item.icon, contentDescription = item.label) },
-                            label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
+                            icon = { Icon(item.icon, contentDescription = stringResource(item.labelResId)) },
+                            label = { Text(stringResource(item.labelResId), style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Lime,
                                 selectedTextColor = Lime,
@@ -167,19 +169,21 @@ fun MainScreen(
             }
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                val currentRoute = navItems.getOrNull(selectedTab)?.label
+                val currentRoute = navItems.getOrNull(selectedTab)?.route
                 when (currentRoute) {
                     "Home"    -> HomeScreen(
-                        showCreatePlan = hasPlan == false && !isGenerating,
+                        showCreatePlan = hasPlan == false && !isGenerating && !planGenerationFailed,
                         isGenerating = isGenerating,
-                        onCreatePlan = onCreatePlan,
+                        generationFailed = planGenerationFailed,
+                        onDismissError = { viewModel.dismissGenerationError() },
+                        onCreatePlan = { if (isPro != true) showPaywall = true else onCreatePlan() },
                         onNavigateToProgress = { showProgress = true },
                         onTrainingClick = onTrainingClick,
                         reloadTrigger = planRefreshKey
                     )
                     "Plan"    -> TrainingPlanScreen(
                         onTrainingClick = onTrainingClick,
-                        onCreatePlan = onCreatePlan,
+                        onCreatePlan = { if (isPro != true) showPaywall = true else onCreatePlan() },
                         onPlanDeleted = { viewModel.loadPlanStatus() },
                         reloadTrigger = planRefreshKey
                     )
@@ -215,18 +219,15 @@ fun MainScreen(
 
         if (showPaywall) {
             Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
-                val config = subscriptionConfig
-                if (config != null) {
-                    PaywallScreen(
-                        monthlyPriceId = config.monthlyPriceId,
-                        annualPriceId = config.annualPriceId,
-                        onGetCheckoutUrl = { priceId -> viewModel.getCheckoutUrl(priceId) },
-                        onDismiss = {
-                            showPaywall = false
-                            viewModel.loadSubscriptionStatus()
-                        }
-                    )
-                }
+                PaywallScreen(
+                    monthlyPriceId = com.purefit.app.BuildConfig.STRIPE_MONTHLY_PRICE_ID,
+                    annualPriceId = com.purefit.app.BuildConfig.STRIPE_ANNUAL_PRICE_ID,
+                    onGetCheckoutUrl = { priceId -> viewModel.getCheckoutUrl(priceId) },
+                    onDismiss = {
+                        showPaywall = false
+                        viewModel.loadSubscriptionStatus()
+                    }
+                )
             }
         }
 
@@ -261,7 +262,7 @@ private fun AchievementToast(achievement: AchievementDto) {
         Spacer(Modifier.width(12.dp))
         Column {
             Text(
-                "Достижение разблокировано!",
+                stringResource(R.string.main_achievement_unlocked),
                 fontSize = 11.sp,
                 color = Lime,
                 fontWeight = FontWeight.SemiBold

@@ -81,6 +81,12 @@ class TrainingSetDetailViewModel(
                     loadMuscleSvg(m)
                 }
             }
+            checkActiveSession(setId)
+        }
+    }
+
+    fun checkActiveSession(setId: String) {
+        viewModelScope.launch {
             val active = sessionRepository.getActiveBySet(setId)
             _hasActiveSession.value = active != null
         }

@@ -1,8 +1,8 @@
 package com.purefit.app.data.repository
 
+import com.purefit.app.BuildConfig
 import com.purefit.app.data.api.ApiClient
 import com.purefit.app.data.api.models.CreateCheckoutSessionRequest
-import com.purefit.app.data.api.models.SubscriptionConfigDto
 import com.purefit.app.data.local.TokenDataStore
 
 class SubscriptionRepository(private val tokenDataStore: TokenDataStore) {
@@ -28,21 +28,13 @@ class SubscriptionRepository(private val tokenDataStore: TokenDataStore) {
         } catch (e: Exception) { false }
     }
 
-    suspend fun getConfig(): SubscriptionConfigDto? {
-        return try {
-            val token = bearer() ?: return null
-            val response = ApiClient.subscriptionApi.getConfig(token)
-            if (response.isSuccessful) response.body()?.data else null
-        } catch (e: Exception) { null }
-    }
-
     suspend fun createCheckoutUrl(priceId: String): String? {
         return try {
             val token = bearer() ?: return null
             val request = CreateCheckoutSessionRequest(
                 priceId = priceId,
-                successUrl = "https://purefit.app/subscription/success",
-                cancelUrl = "https://purefit.app/subscription/cancel"
+                successUrl = BuildConfig.STRIPE_SUCCESS_URL,
+                cancelUrl = BuildConfig.STRIPE_CANCEL_URL
             )
             val response = ApiClient.subscriptionApi.createCheckout(token, request)
             if (response.isSuccessful) response.body()?.data?.url else null

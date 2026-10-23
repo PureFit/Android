@@ -22,6 +22,19 @@ data class TrainingSetDto(
     val setBlocks: List<SetBlockDto>
 )
 
+data class SetPickerDto(
+    val id: String,
+    val name: String,
+    val setBlocks: List<BlockPickerDto>
+)
+
+data class BlockPickerDto(
+    val id: String,
+    val name: String,
+    val order: Int,
+    val exercisesCount: Int = 0
+)
+
 data class SetBlockDto(
     val id: String,
     val name: String?,

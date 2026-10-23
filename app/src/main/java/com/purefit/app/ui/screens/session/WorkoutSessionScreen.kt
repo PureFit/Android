@@ -1,5 +1,6 @@
 package com.purefit.app.ui.screens.session
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -35,6 +36,10 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.res.stringResource
+import com.purefit.app.R
+import com.purefit.app.data.api.models.ExerciseIntervalDto
 import com.purefit.app.data.api.models.SetBlockDto
 import com.purefit.app.ui.theme.Lime
 import kotlin.math.min
@@ -75,17 +80,21 @@ fun WorkoutSessionScreen(
     val exerciseImages by vm.exerciseImages.collectAsState()
     val haptic = LocalHapticFeedback.current
 
-    var showAbandonDialog by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
 
-    // Local val so smart casts work (delegated property can't be smart-cast directly)
+    // Перехватываем системный свайп/кнопку назад во время активной тренировки
+    BackHandler(enabled = phase is SessionPhase.Active || phase is SessionPhase.Countdown) {
+        showExitDialog = true
+    }
+
     val currentPhase = phase
 
-    // Stable animation key — only changes on step transitions, not on every timer tick
     val animKey = when (currentPhase) {
-        is SessionPhase.Loading   -> "loading"
-        is SessionPhase.Countdown -> "countdown_${currentPhase.seconds}"
-        is SessionPhase.Active    -> "active_${currentPhase.stepIndex}"
-        is SessionPhase.Summary   -> "summary"
+        is SessionPhase.Loading      -> "loading"
+        is SessionPhase.ResumePrompt -> "resume"
+        is SessionPhase.Countdown    -> "countdown_${currentPhase.seconds}"
+        is SessionPhase.Active       -> "active_${currentPhase.stepIndex}"
+        is SessionPhase.Summary      -> "summary"
     }
 
     Box(
@@ -106,9 +115,18 @@ fun WorkoutSessionScreen(
             },
             label = "phase"
         ) { key ->
-            val p = phase  // fresh snapshot inside AnimatedContent lambda
+            val p = phase
             when {
                 key == "loading" -> LoadingPhase()
+
+                key == "resume" -> {
+                    if (p is SessionPhase.ResumePrompt) ResumePromptPhase(
+                        lastStepIndex = p.lastStepIndex,
+                        totalSteps = vm.getAllSteps().size,
+                        onResume = { vm.resumeFromStep(p.lastStepIndex) },
+                        onStartFresh = { vm.startFresh() }
+                    )
+                }
 
                 key.startsWith("countdown") -> {
                     if (p is SessionPhase.Countdown) CountdownPhase(seconds = p.seconds)
@@ -127,7 +145,8 @@ fun WorkoutSessionScreen(
                         onPause = { vm.pause() },
                         onResume = { vm.resume() },
                         onSkipExercise = { vm.skipCurrentExercise() },
-                        onAbandonRequest = { showAbandonDialog = true },
+                        onExitRequest = { showExitDialog = true },
+                        onCompleteEarly = { vm.completeEarly() },
                         onToggleOverview = { vm.toggleOverview() },
                         allSteps = vm.getAllSteps()
                     )
@@ -143,14 +162,18 @@ fun WorkoutSessionScreen(
             }
         }
 
-        if (showAbandonDialog) {
-            AbandonDialog(
-                onConfirm = {
-                    showAbandonDialog = false
+        if (showExitDialog) {
+            ExitDialog(
+                onSaveAndExit = {
+                    showExitDialog = false
+                    vm.saveAndExit(onAbandon)
+                },
+                onAbandon = {
+                    showExitDialog = false
                     vm.abandon()
                     onAbandon()
                 },
-                onDismiss = { showAbandonDialog = false }
+                onDismiss = { showExitDialog = false }
             )
         }
     }
@@ -163,7 +186,7 @@ private fun LoadingPhase() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             CircularProgressIndicator(color = WLime, strokeWidth = 3.dp, modifier = Modifier.size(48.dp))
-            Text("Preparing workout...", color = WTextSub, fontSize = 14.sp)
+            Text(stringResource(R.string.session_preparing), color = WTextSub, fontSize = 14.sp)
         }
     }
 }
@@ -227,7 +250,7 @@ private fun CountdownPhase(seconds: Int) {
             }
         }
         Text(
-            "Get ready",
+            stringResource(R.string.session_get_ready),
             color = WTextSub,
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp)
@@ -247,7 +270,8 @@ private fun ActivePhase(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onSkipExercise: () -> Unit,
-    onAbandonRequest: () -> Unit,
+    onExitRequest: () -> Unit,
+    onCompleteEarly: () -> Unit,
     onToggleOverview: () -> Unit,
     allSteps: List<WorkoutStep>
 ) {
@@ -302,7 +326,8 @@ private fun ActivePhase(
             PauseOverlay(
                 onResume = onResume,
                 onSkip = { onResume(); onSkipExercise() },
-                onAbandon = onAbandonRequest
+                onCompleteEarly = onCompleteEarly,
+                onExit = onExitRequest
             )
         }
 
@@ -493,23 +518,39 @@ private fun ExerciseStep(
         Spacer(Modifier.height(12.dp))
 
         // ── Action area ───────────────────────────────────────────────────────
-        if (isDuration) {
-            DurationTimer(
-                totalSeconds = entry.durationSeconds!!,
-                onDone = onDone
-            )
-        } else {
-            Button(
-                onClick = onDone,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = WLime, contentColor = WBg)
-            ) {
-                Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("SET DONE", fontSize = 16.sp, fontWeight = FontWeight.Black)
+        val durationIntervals = entry.intervals.filter { it.durationSeconds != null && it.durationSeconds > 0 }
+        when {
+            isDuration -> {
+                DurationTimer(
+                    totalSeconds = entry.durationSeconds!!,
+                    onDone = onDone
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onDone,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, WTextSub.copy(alpha = 0.4f))
+                ) {
+                    Text(stringResource(R.string.session_complete_early), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = WTextSub)
+                }
+            }
+            durationIntervals.isNotEmpty() -> {
+                IntervalTimer(intervals = durationIntervals, onDone = onDone)
+            }
+            else -> {
+                Button(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = WLime, contentColor = WBg)
+                ) {
+                    Icon(Icons.Default.Check, null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.session_set_done), fontSize = 16.sp, fontWeight = FontWeight.Black)
+                }
             }
         }
 
@@ -535,13 +576,13 @@ private fun BlockHeader(step: WorkoutStep.Exercise, exerciseNames: Map<String, S
     ) {
         Column {
             Text(
-                block.name?.takeIf { it.isNotBlank() } ?: "Block ${step.blockIndex + 1}",
+                block.name?.takeIf { it.isNotBlank() } ?: "${stringResource(R.string.session_block_label)} ${step.blockIndex + 1}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = WText
             )
             Text(
-                "Set ${step.setNumber} / ${step.totalSets}",
+                "${stringResource(R.string.session_set_of)} ${step.setNumber} / ${step.totalSets}",
                 fontSize = 11.sp,
                 color = WTextSub
             )
@@ -615,26 +656,87 @@ private fun DurationTimer(totalSeconds: Int, onDone: () -> Unit) {
     val animProgress by animateFloatAsState(progress, tween(900, easing = LinearEasing), label = "dur")
 
     Box(
-        modifier = Modifier.fillMaxWidth().height(80.dp),
+        modifier = Modifier.fillMaxWidth().height(120.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
-            modifier = Modifier.size(80.dp),
+            modifier = Modifier.size(120.dp),
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator(
                 progress = { animProgress },
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(120.dp),
                 color = WLime,
                 trackColor = WSurface,
-                strokeWidth = 6.dp,
+                strokeWidth = 8.dp,
                 strokeCap = StrokeCap.Round
             )
             Text(
                 formatTime(secondsLeft),
-                fontSize = 16.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = WText
+            )
+        }
+    }
+}
+
+// ── Interval timer ────────────────────────────────────────────────────────────
+
+@Composable
+private fun IntervalTimer(intervals: List<ExerciseIntervalDto>, onDone: () -> Unit) {
+    var currentIndex by remember { mutableIntStateOf(0) }
+    val interval = intervals.getOrNull(currentIndex)
+    val totalSeconds = interval?.durationSeconds ?: 0
+    var secondsLeft by remember(currentIndex) { mutableIntStateOf(totalSeconds) }
+
+    LaunchedEffect(currentIndex) {
+        while (secondsLeft > 0) {
+            delay(1000)
+            secondsLeft--
+        }
+        if (currentIndex < intervals.lastIndex) {
+            currentIndex++
+        } else {
+            onDone()
+        }
+    }
+
+    val progress = if (totalSeconds > 0) secondsLeft.toFloat() / totalSeconds else 0f
+    val animProgress by animateFloatAsState(progress, tween(900, easing = LinearEasing), label = "iv")
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Interval ${currentIndex + 1} / ${intervals.size}",
+            fontSize = 12.sp,
+            color = WTextSub,
+            fontWeight = FontWeight.Medium
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(modifier = Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { animProgress },
+                modifier = Modifier.size(100.dp),
+                color = WLime,
+                trackColor = WSurface,
+                strokeWidth = 8.dp,
+                strokeCap = StrokeCap.Round
+            )
+            Text(formatTime(secondsLeft), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = WText)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = {
+                if (currentIndex < intervals.lastIndex) currentIndex++
+                else onDone()
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, WTextSub.copy(alpha = 0.4f))
+        ) {
+            Text(
+                if (currentIndex < intervals.lastIndex) "NEXT INTERVAL" else stringResource(R.string.session_complete_early),
+                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = WTextSub
             )
         }
     }
@@ -670,9 +772,9 @@ private fun RestStep(
     )
 
     val restLabel = when (step.type) {
-        RestType.BetweenBlocks  -> "BLOCK REST"
-        RestType.BetweenSets    -> "SET REST"
-        RestType.BetweenEntries -> "REST"
+        RestType.BetweenBlocks  -> stringResource(R.string.session_rest_between_blocks)
+        RestType.BetweenSets    -> stringResource(R.string.session_rest_between_sets)
+        RestType.BetweenEntries -> stringResource(R.string.session_rest_label)
     }
 
     // Resolve "next" label
@@ -724,7 +826,7 @@ private fun RestStep(
                     color = WText
                 )
                 Text(
-                    "seconds",
+                    stringResource(R.string.session_seconds),
                     fontSize = 13.sp,
                     color = WTextSub
                 )
@@ -743,7 +845,7 @@ private fun RestStep(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("NEXT", fontSize = 10.sp, color = WTextSub, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.session_next), fontSize = 10.sp, color = WTextSub, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
             Text(
                 nextLabel,
                 fontSize = 17.sp,
@@ -757,7 +859,7 @@ private fun RestStep(
 
         TextButton(onClick = onSkip) {
             Text(
-                "Skip rest →",
+                stringResource(R.string.session_skip_rest),
                 color = WTextSub,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
@@ -774,7 +876,8 @@ private fun RestStep(
 private fun PauseOverlay(
     onResume: () -> Unit,
     onSkip: () -> Unit,
-    onAbandon: () -> Unit
+    onCompleteEarly: () -> Unit,
+    onExit: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -802,10 +905,10 @@ private fun PauseOverlay(
                 Icon(Icons.Default.Pause, null, tint = WLime, modifier = Modifier.size(28.dp))
             }
 
-            Text("Paused", fontSize = 24.sp, fontWeight = FontWeight.Black, color = WText)
-            Text("Take your time", fontSize = 13.sp, color = WTextSub)
+            Text(stringResource(R.string.session_pause_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = WText)
+            Text(stringResource(R.string.session_pause_subtitle), fontSize = 13.sp, color = WTextSub)
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
 
             Button(
                 onClick = onResume,
@@ -815,7 +918,7 @@ private fun PauseOverlay(
             ) {
                 Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Resume", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.session_pause_resume), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
@@ -823,15 +926,25 @@ private fun PauseOverlay(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = WTextSub),
-                border = ButtonDefaults.outlinedButtonBorder().copy(
-                    brush = Brush.linearGradient(listOf(WSurface, WSurface))
-                )
+                border = BorderStroke(1.dp, WSurface)
             ) {
-                Text("Skip exercise", fontSize = 14.sp)
+                Text(stringResource(R.string.session_pause_skip), fontSize = 14.sp)
             }
 
-            TextButton(onClick = onAbandon) {
-                Text("Abandon workout", color = Color(0xFFFF4D4D), fontSize = 13.sp)
+            OutlinedButton(
+                onClick = onCompleteEarly,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = WLime),
+                border = BorderStroke(1.dp, WLime.copy(alpha = 0.4f))
+            ) {
+                Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.session_pause_complete), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            TextButton(onClick = onExit) {
+                Text(stringResource(R.string.session_pause_exit), color = WTextSub, fontSize = 13.sp)
             }
         }
     }
@@ -879,7 +992,7 @@ private fun OverviewSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Workout Overview",
+                    stringResource(R.string.session_overview_title),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = WText,
@@ -971,7 +1084,7 @@ private fun OverviewBlockRow(
                     }
                 }
                 Text(
-                    block.name?.takeIf { it.isNotBlank() } ?: "Block ${blockIndex + 1}",
+                    block.name?.takeIf { it.isNotBlank() } ?: "${stringResource(R.string.session_block_label)} ${blockIndex + 1}",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDone) WTextSub else WText
@@ -1079,7 +1192,7 @@ private fun SummaryPhase(
 
         AnimatedVisibility(visible = visible, enter = fadeIn(tween(600)) + slideInVertically(tween(500)) { 40 }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Workout Complete!", fontSize = 28.sp, fontWeight = FontWeight.Black, color = WText)
+                Text(stringResource(R.string.session_complete_title), fontSize = 28.sp, fontWeight = FontWeight.Black, color = WText)
                 Text(setName, fontSize = 14.sp, color = WTextSub)
                 Spacer(Modifier.height(4.dp))
                 Text(message, fontSize = 15.sp, color = WLime, fontWeight = FontWeight.SemiBold)
@@ -1103,17 +1216,17 @@ private fun SummaryPhase(
             ) {
                 SummaryStat(
                     value = formatTime(phase.durationSeconds),
-                    label = "Duration"
+                    label = stringResource(R.string.session_complete_duration)
                 )
                 Box(Modifier.width(1.dp).height(40.dp).background(WSurface))
                 SummaryStat(
                     value = "${phase.blocksCompleted}",
-                    label = "Blocks"
+                    label = stringResource(R.string.session_complete_blocks)
                 )
                 Box(Modifier.width(1.dp).height(40.dp).background(WSurface))
                 SummaryStat(
                     value = "${phase.setsCompleted}",
-                    label = "Sets"
+                    label = stringResource(R.string.session_complete_sets)
                 )
             }
         }
@@ -1130,7 +1243,7 @@ private fun SummaryPhase(
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = WLime, contentColor = WBg)
             ) {
-                Text("Finish", fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text(stringResource(R.string.session_complete_finish), fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
         }
 
@@ -1146,24 +1259,94 @@ private fun SummaryStat(value: String, label: String) {
     }
 }
 
-// ── Abandon dialog ────────────────────────────────────────────────────────────
+// ── Resume prompt ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun AbandonDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun ResumePromptPhase(
+    lastStepIndex: Int,
+    totalSteps: Int,
+    onResume: () -> Unit,
+    onStartFresh: () -> Unit
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier
+                .padding(32.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(WCard)
+                .padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp).clip(CircleShape).background(WSurface),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚡", fontSize = 28.sp)
+            }
+            Text(stringResource(R.string.session_resume_title), fontSize = 20.sp, fontWeight = FontWeight.Black, color = WText, textAlign = TextAlign.Center)
+            Text(
+                "${stringResource(R.string.session_resume_message)} $lastStepIndex / $totalSteps",
+                fontSize = 13.sp, color = WTextSub, textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = onResume,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = WLime, contentColor = WBg)
+            ) {
+                Text(stringResource(R.string.session_resume_continue), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = onStartFresh) {
+                Text(stringResource(R.string.session_resume_fresh), color = WTextSub, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+// ── Exit dialog ───────────────────────────────────────────────────────────────
+
+@Composable
+private fun ExitDialog(
+    onSaveAndExit: () -> Unit,
+    onAbandon: () -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = WCard,
         shape = RoundedCornerShape(20.dp),
-        title = { Text("Abandon workout?", color = WText, fontWeight = FontWeight.SemiBold) },
-        text = { Text("Progress will not be saved.", color = WTextSub, fontSize = 13.sp) },
-        confirmButton = {
-            TextButton(onClick = onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF4D4D))) {
-                Text("Abandon", fontWeight = FontWeight.SemiBold)
+        title = { Text(stringResource(R.string.session_exit_title), color = WText, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.session_exit_message), color = WTextSub, fontSize = 13.sp)
+                Button(
+                    onClick = onSaveAndExit,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = WLime, contentColor = WBg)
+                ) {
+                    Text(stringResource(R.string.session_exit_save), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+                Text(
+                    stringResource(R.string.session_exit_save_hint),
+                    color = WTextSub.copy(alpha = 0.6f), fontSize = 11.sp
+                )
             }
         },
+        confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = WTextSub)) {
-                Text("Keep going")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = WTextSub)) {
+                    Text(stringResource(R.string.session_exit_back))
+                }
+                TextButton(onClick = onAbandon, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF4D4D))) {
+                    Text(stringResource(R.string.session_exit_abandon), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     )

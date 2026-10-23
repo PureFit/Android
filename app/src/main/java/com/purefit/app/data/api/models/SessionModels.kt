@@ -13,8 +13,11 @@ data class TrainingSessionDto(
     val durationMinutes: Int?,
     val trainingSetId: String,
     val trainingSetName: String,
-    val planTrainingId: String?
+    val planTrainingId: String?,
+    val lastStepIndex: Int = 0
 )
+
+data class SaveProgressRequest(val stepIndex: Int)
 
 data class SessionHistoryResponse(
     val items: List<TrainingSessionDto>,

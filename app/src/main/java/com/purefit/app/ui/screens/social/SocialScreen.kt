@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +34,7 @@ import com.purefit.app.data.api.models.LeaderboardEntryDto
 import com.purefit.app.data.api.models.UserSearchResultDto
 import coil.compose.AsyncImage
 import com.purefit.app.ui.theme.Lime
+import com.purefit.app.R
 import com.purefit.app.ui.theme.LocalAppColors
 
 @Composable
@@ -53,7 +55,11 @@ fun SocialScreen(
     val searchQuery by vm.searchQuery.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Friends", "Leaderboard", "Search")
+    val tabs = listOf(
+        stringResource(R.string.social_tab_friends),
+        stringResource(R.string.social_tab_leaderboard),
+        stringResource(R.string.social_tab_search)
+    )
 
     Column(
         modifier = Modifier
@@ -65,9 +71,9 @@ fun SocialScreen(
                 .padding(horizontal = 24.dp)
                 .padding(top = 56.dp, bottom = 8.dp)
         ) {
-            Text("Social", style = MaterialTheme.typography.headlineLarge,
+            Text(stringResource(R.string.social_title), style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold, color = colors.onBackground)
-            Text("Friends & leaderboards", style = MaterialTheme.typography.bodyMedium,
+            Text(stringResource(R.string.social_subtitle), style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary)
         }
 
@@ -155,7 +161,7 @@ private fun FriendsTab(
     ) {
         if (pendingRequests.isNotEmpty()) {
             item {
-                Text("Incoming Requests", fontSize = 13.sp, color = colors.textSecondary,
+                Text(stringResource(R.string.social_incoming_requests), fontSize = 13.sp, color = colors.textSecondary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
             }
             items(pendingRequests, key = { it.friendshipId }) { req ->
@@ -167,7 +173,7 @@ private fun FriendsTab(
 
         if (sentRequests.isNotEmpty()) {
             item {
-                Text("Sent Requests", fontSize = 13.sp, color = colors.textSecondary,
+                Text(stringResource(R.string.social_sent_requests), fontSize = 13.sp, color = colors.textSecondary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
             }
             items(sentRequests, key = { it.friendshipId }) { req ->
@@ -188,14 +194,14 @@ private fun FriendsTab(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("👥", fontSize = 48.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text("No friends yet", color = colors.onBackground, fontWeight = FontWeight.SemiBold)
-                        Text("Use Search to find people", color = colors.textSecondary, fontSize = 13.sp)
+                        Text(stringResource(R.string.social_no_friends), color = colors.onBackground, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.social_no_friends_hint), color = colors.textSecondary, fontSize = 13.sp)
                     }
                 }
             }
         } else if (friends.isNotEmpty()) {
             item {
-                Text("Friends (${friends.size})", fontSize = 13.sp, color = colors.textSecondary,
+                Text("${stringResource(R.string.social_friends_count)} (${friends.size})", fontSize = 13.sp, color = colors.textSecondary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
             }
             items(friends, key = { it.userId }) { friend ->
@@ -278,7 +284,7 @@ private fun SentRequestRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(req.addresseeUsername, color = colors.onBackground, fontWeight = FontWeight.Medium)
-            Text("Request sent", fontSize = 12.sp, color = colors.textSecondary)
+            Text(stringResource(R.string.social_request_sent), fontSize = 12.sp, color = colors.textSecondary)
         }
         IconButton(onClick = { onCancel(req.friendshipId) }) {
             Icon(Icons.Default.Close, contentDescription = "Cancel", tint = colors.textSecondary)
@@ -301,7 +307,7 @@ private fun LeaderboardTab(
             FilterChip(
                 selected = showFriends,
                 onClick = { showFriends = true },
-                label = { Text("Friends") },
+                label = { Text(stringResource(R.string.social_filter_friends)) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = Lime,
                     selectedLabelColor = colors.background
@@ -311,7 +317,7 @@ private fun LeaderboardTab(
             FilterChip(
                 selected = !showFriends,
                 onClick = { showFriends = false },
-                label = { Text("Global") },
+                label = { Text(stringResource(R.string.social_filter_global)) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = Lime,
                     selectedLabelColor = colors.background
@@ -389,7 +395,7 @@ private fun SearchTab(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onBackground),
                 cursorBrush = SolidColor(Lime),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) Text("Search by username...", color = colors.textHint,
+                    if (query.isEmpty()) Text(stringResource(R.string.social_search_placeholder), color = colors.textHint,
                         style = MaterialTheme.typography.bodyMedium)
                     inner()
                 }
@@ -426,9 +432,9 @@ private fun SearchResultRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(user.username, color = colors.onBackground, fontWeight = FontWeight.Medium)
             when (user.friendshipStatus) {
-                "Accepted" -> Text("Friends", fontSize = 12.sp, color = Lime)
+                "Accepted" -> Text(stringResource(R.string.social_filter_friends), fontSize = 12.sp, color = Lime)
                 "Pending" -> Text(
-                    if (user.isRequester) "Request sent" else "Wants to be friends",
+                    if (user.isRequester) stringResource(R.string.social_request_sent) else stringResource(R.string.social_wants_to_be_friends),
                     fontSize = 12.sp, color = colors.textSecondary
                 )
             }

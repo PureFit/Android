@@ -138,6 +138,12 @@ class PlanQuestionnaireViewModel(
         _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(availableEquipment = current))
     }
 
+    fun toggleSelectAllEquipment(allOptions: List<String>) {
+        val current = _state.value.commonParams.availableEquipment
+        val newList = if (current.containsAll(allOptions)) mutableListOf() else allOptions.toMutableList()
+        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(availableEquipment = newList))
+    }
+
     fun setPlanDuration(weeks: Int) {
         _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(planDurationWeeks = weeks))
     }
