@@ -25,10 +25,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purefit.app.R
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.purefit.app.data.api.models.*
@@ -201,7 +204,7 @@ fun AddToSetSheet(
                     )
                 }
 
-                is AddToSetStep.Adding -> CenteredLoader("Adding exercise...")
+                is AddToSetStep.Adding -> CenteredLoader(stringResource(R.string.sheet_adding_exercise))
 
                 is AddToSetStep.Success -> SuccessContent(
                     onDismiss = onDismiss,
@@ -228,7 +231,7 @@ private fun PickSetContent(
     val isPlaneTab = selectedTab == 0
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        Text("Add to Workout", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.sheet_add_to_workout), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
         Spacer(Modifier.height(12.dp))
 
         // Toggle
@@ -239,7 +242,8 @@ private fun PickSetContent(
                 .background(colors.surfaceVariant)
                 .padding(3.dp)
         ) {
-            listOf("Plan", "Mine").forEachIndexed { index, label ->
+            val tabLabels = listOf(stringResource(R.string.sheet_tab_plan), stringResource(R.string.sheet_tab_mine))
+        tabLabels.forEachIndexed { index, label ->
                 val selected = selectedTab == index
                 val bg by animateColorAsState(
                     targetValue = if (selected) if (index == 0) Lime else colors.card else Color.Transparent,
@@ -272,7 +276,7 @@ private fun PickSetContent(
         if (currentList.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (isPlaneTab) "No active plan. Create a plan first." else "No workouts yet. Create one in the Workouts tab.",
+                    if (isPlaneTab) stringResource(R.string.sheet_no_active_plan) else stringResource(R.string.sheet_no_workouts),
                     fontSize = 13.sp, color = colors.textHint
                 )
             }
@@ -320,7 +324,7 @@ private fun SetPickRow(
         ) { Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp)) }
         Column(modifier = Modifier.weight(1f)) {
             Text(set.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-            Text("${set.setBlocks.size} blocks", fontSize = 12.sp, color = colors.textSecondary)
+            Text(pluralStringResource(R.plurals.plural_blocks, set.setBlocks.size, set.setBlocks.size), fontSize = 12.sp, color = colors.textSecondary)
         }
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
     }
@@ -338,12 +342,11 @@ private fun PickBlockContent(
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.sheet_button_back), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(4.dp))
             Column {
-                Text("Choose Block", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                Text(stringResource(R.string.sheet_choose_block), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
                 Text(set.name, fontSize = 13.sp, color = colors.textSecondary)
             }
         }
@@ -367,8 +370,8 @@ private fun PickBlockContent(
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Default.Add, contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp)) }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("New Block", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Lime)
-                        Text("Create block and configure exercise", fontSize = 12.sp, color = colors.textSecondary)
+                        Text(stringResource(R.string.sheet_new_block), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Lime)
+                        Text(stringResource(R.string.sheet_new_block_hint), fontSize = 12.sp, color = colors.textSecondary)
                     }
                 }
             }
@@ -389,13 +392,13 @@ private fun PickBlockContent(
                     ) { Text("${block.order}", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Lime) }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            block.name.takeIf { it.isNotBlank() } ?: "Block ${block.order}",
+                            block.name.takeIf { it.isNotBlank() } ?: stringResource(R.string.sheet_block_n, block.order),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onBackground
                         )
                         Text(
-                            "${block.exercisesCount} exercise${if (block.exercisesCount != 1) "s" else ""}",
+                            pluralStringResource(R.plurals.plural_exercises, block.exercisesCount, block.exercisesCount),
                             fontSize = 12.sp,
                             color = colors.textSecondary
                         )
@@ -457,10 +460,9 @@ private fun ConfigEntryContent(
     ) {
         // ── Header ──────────────────────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.sheet_button_back), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.width(4.dp))
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -498,7 +500,7 @@ private fun ConfigEntryContent(
             OutlinedTextField(
                 value = blockName,
                 onValueChange = { blockName = it },
-                label = { Text("Block name (optional)", color = colors.textHint) },
+                label = { Text(stringResource(R.string.sheet_block_name_optional), color = colors.textHint) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -550,7 +552,7 @@ private fun ConfigEntryContent(
                     OutlinedTextField(
                         value = reps,
                         onValueChange = { reps = it.filter { c -> c.isDigit() } },
-                        label = { Text("Reps", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_reps), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
@@ -561,7 +563,7 @@ private fun ConfigEntryContent(
                         OutlinedTextField(
                             value = weight,
                             onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
-                            label = { Text("Weight kg (opt)", color = colors.textHint) },
+                            label = { Text(stringResource(R.string.sheet_field_weight_opt), color = colors.textHint) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
@@ -576,7 +578,7 @@ private fun ConfigEntryContent(
                     OutlinedTextField(
                         value = duration,
                         onValueChange = { duration = it.filter { c -> c.isDigit() } },
-                        label = { Text("Duration (sec)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_duration), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
@@ -587,7 +589,7 @@ private fun ConfigEntryContent(
                         OutlinedTextField(
                             value = weight,
                             onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
-                            label = { Text("Weight kg (opt)", color = colors.textHint) },
+                            label = { Text(stringResource(R.string.sheet_field_weight_opt), color = colors.textHint) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
@@ -602,7 +604,7 @@ private fun ConfigEntryContent(
                     OutlinedTextField(
                         value = distance,
                         onValueChange = { distance = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text("Distance (m)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_distance), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -612,7 +614,7 @@ private fun ConfigEntryContent(
                     OutlinedTextField(
                         value = duration,
                         onValueChange = { duration = it.filter { c -> c.isDigit() } },
-                        label = { Text("Duration (sec)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_duration), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
@@ -624,7 +626,7 @@ private fun ConfigEntryContent(
                 OutlinedTextField(
                     value = speed,
                     onValueChange = { speed = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Speed km/h (optional)", color = colors.textHint) },
+                    label = { Text(stringResource(R.string.sheet_field_speed), color = colors.textHint) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -638,7 +640,7 @@ private fun ConfigEntryContent(
         OutlinedTextField(
             value = rest,
             onValueChange = { rest = it.filter { c -> c.isDigit() } },
-            label = { Text("Rest after (sec)", color = colors.textHint) },
+            label = { Text(stringResource(R.string.sheet_field_rest), color = colors.textHint) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
@@ -661,9 +663,9 @@ private fun ConfigEntryContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Interval mode", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onBackground)
+                Text(stringResource(R.string.sheet_interval_mode), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onBackground)
                 Text(
-                    if (intervalMode) "Each set has custom values" else "All sets use same values",
+                    if (intervalMode) stringResource(R.string.sheet_interval_mode_on) else stringResource(R.string.sheet_interval_mode_off),
                     fontSize = 12.sp,
                     color = colors.textSecondary
                 )
@@ -705,7 +707,7 @@ private fun ConfigEntryContent(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Lime, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add interval", fontSize = 13.sp, color = Lime, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.sheet_add_interval), fontSize = 13.sp, color = Lime, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -720,7 +722,7 @@ private fun ConfigEntryContent(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)
-            ) { Text("Back") }
+            ) { Text(stringResource(R.string.sheet_button_back)) }
 
             Button(
                 onClick = {
@@ -750,7 +752,7 @@ private fun ConfigEntryContent(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background),
                 enabled = selectedType != null
-            ) { Text("Add", fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.sheet_button_add), fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -779,8 +781,8 @@ private fun IntervalRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Interval ${index + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-            IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
+            Text(stringResource(R.string.sheet_interval_n, index + 1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            IconButton(onClick = onRemove) {
                 Icon(Icons.Default.Close, contentDescription = "Remove", tint = colors.textHint, modifier = Modifier.size(14.dp))
             }
         }
@@ -789,7 +791,7 @@ private fun IntervalRow(
                 OutlinedTextField(
                     value = iv.reps,
                     onValueChange = { iv.reps = it.filter { c -> c.isDigit() } },
-                    label = { Text("Reps", color = colors.textHint) },
+                    label = { Text(stringResource(R.string.sheet_field_reps), color = colors.textHint) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
@@ -800,7 +802,7 @@ private fun IntervalRow(
                     OutlinedTextField(
                         value = iv.weight,
                         onValueChange = { iv.weight = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text("kg (opt)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_kg_opt), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -813,7 +815,7 @@ private fun IntervalRow(
                 OutlinedTextField(
                     value = iv.duration,
                     onValueChange = { iv.duration = it.filter { c -> c.isDigit() } },
-                    label = { Text("Duration (sec)", color = colors.textHint) },
+                    label = { Text(stringResource(R.string.sheet_field_duration), color = colors.textHint) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
@@ -824,7 +826,7 @@ private fun IntervalRow(
                     OutlinedTextField(
                         value = iv.weight,
                         onValueChange = { iv.weight = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text("kg (opt)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_kg_opt), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -838,7 +840,7 @@ private fun IntervalRow(
                     OutlinedTextField(
                         value = iv.distance,
                         onValueChange = { iv.distance = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text("Dist (m)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_dist_m), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -848,7 +850,7 @@ private fun IntervalRow(
                     OutlinedTextField(
                         value = iv.duration,
                         onValueChange = { iv.duration = it.filter { c -> c.isDigit() } },
-                        label = { Text("Dur (sec)", color = colors.textHint) },
+                        label = { Text(stringResource(R.string.sheet_field_dur_sec), color = colors.textHint) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
@@ -859,7 +861,7 @@ private fun IntervalRow(
                 OutlinedTextField(
                     value = iv.speed,
                     onValueChange = { iv.speed = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Speed km/h (opt)", color = colors.textHint) },
+                    label = { Text(stringResource(R.string.sheet_field_speed_opt), color = colors.textHint) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -899,8 +901,8 @@ private fun SuccessContent(onDismiss: () -> Unit, onGoToSet: (() -> Unit)?) {
             modifier = Modifier.size(56.dp).clip(CircleShape).background(Lime.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Default.Check, contentDescription = null, tint = Lime, modifier = Modifier.size(28.dp)) }
-        Text("Exercise added!", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-        Text("Edit reps and values inside the workout", fontSize = 13.sp, color = colors.textSecondary)
+        Text(stringResource(R.string.sheet_exercise_added), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+        Text(stringResource(R.string.sheet_exercise_added_hint), fontSize = 13.sp, color = colors.textSecondary)
         Spacer(Modifier.height(4.dp))
         if (onGoToSet != null) {
             Button(
@@ -908,7 +910,7 @@ private fun SuccessContent(onDismiss: () -> Unit, onGoToSet: (() -> Unit)?) {
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Go to Workout", fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.sheet_go_to_workout), fontWeight = FontWeight.SemiBold) }
         }
         OutlinedButton(
             onClick = onDismiss,
@@ -916,7 +918,7 @@ private fun SuccessContent(onDismiss: () -> Unit, onGoToSet: (() -> Unit)?) {
             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant),
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Done") }
+        ) { Text(stringResource(R.string.sheet_button_done)) }
     }
 }
 
@@ -933,7 +935,7 @@ private fun ErrContent(msg: String, onDismiss: () -> Unit) {
             onClick = onDismiss,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background)
-        ) { Text("Close") }
+        ) { Text(stringResource(R.string.sheet_button_close)) }
     }
 }
 

@@ -68,8 +68,9 @@ fun SocialScreen(
     ) {
         Column(
             modifier = Modifier
+                .statusBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(top = 56.dp, bottom = 8.dp)
+                .padding(bottom = 8.dp)
         ) {
             Text(stringResource(R.string.social_title), style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold, color = colors.onBackground)
@@ -157,7 +158,7 @@ private fun FriendsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
     ) {
         if (pendingRequests.isNotEmpty()) {
             item {
@@ -233,7 +234,7 @@ private fun FriendRow(
         Text(friend.username, modifier = Modifier.weight(1f),
             color = colors.onBackground, fontWeight = FontWeight.Medium)
         IconButton(onClick = { onRemove(friend.userId) }) {
-            Icon(Icons.Default.PersonRemove, contentDescription = "Remove", tint = colors.textSecondary)
+            Icon(Icons.Default.PersonRemove, contentDescription = stringResource(R.string.social_remove_friend), tint = colors.textSecondary)
         }
     }
 }
@@ -258,10 +259,10 @@ private fun FriendRequestRow(
         Text(req.requesterUsername, modifier = Modifier.weight(1f),
             color = colors.onBackground, fontWeight = FontWeight.Medium)
         IconButton(onClick = { onAccept(req.friendshipId) }) {
-            Icon(Icons.Default.Check, contentDescription = "Accept", tint = Lime)
+            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.social_accept_request), tint = Lime)
         }
         IconButton(onClick = { onDecline(req.friendshipId) }) {
-            Icon(Icons.Default.Close, contentDescription = "Decline", tint = colors.textSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.social_decline_request), tint = colors.textSecondary)
         }
     }
 }
@@ -287,7 +288,7 @@ private fun SentRequestRow(
             Text(stringResource(R.string.social_request_sent), fontSize = 12.sp, color = colors.textSecondary)
         }
         IconButton(onClick = { onCancel(req.friendshipId) }) {
-            Icon(Icons.Default.Close, contentDescription = "Cancel", tint = colors.textSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.social_cancel_request), tint = colors.textSecondary)
         }
     }
 }
@@ -325,9 +326,9 @@ private fun LeaderboardTab(
             )
         }
         LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
         ) {
-            items(board) { entry ->
+            items(board, key = { it.userId }) { entry ->
                 LeaderboardRow(entry, onViewProfile)
                 Spacer(Modifier.height(8.dp))
             }
@@ -362,7 +363,7 @@ private fun LeaderboardRow(
         Spacer(Modifier.width(12.dp))
         Text(entry.username, modifier = Modifier.weight(1f),
             color = colors.onBackground, fontWeight = FontWeight.Medium)
-        Text("${entry.totalVolume.toInt()} pts", fontSize = 13.sp, color = colors.textSecondary)
+        Text("${entry.totalVolume.toInt()} ${stringResource(R.string.social_points)}", fontSize = 13.sp, color = colors.textSecondary)
     }
 }
 
@@ -402,8 +403,8 @@ private fun SearchTab(
             )
         }
         Spacer(Modifier.height(12.dp))
-        LazyColumn {
-            items(results) { user ->
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(results, key = { it.userId }) { user ->
                 SearchResultRow(user, onViewProfile, onSendRequest)
                 Spacer(Modifier.height(8.dp))
             }
@@ -441,7 +442,7 @@ private fun SearchResultRow(
         }
         if (user.friendshipStatus == null) {
             IconButton(onClick = { onSendRequest(user.userId) }) {
-                Icon(Icons.Default.PersonAdd, contentDescription = "Add friend", tint = Lime)
+                Icon(Icons.Default.PersonAdd, contentDescription = stringResource(R.string.social_add_friend), tint = Lime)
             }
         }
     }

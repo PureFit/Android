@@ -90,12 +90,14 @@ fun LoginScreen(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(colors.background)
+        modifier = Modifier.fillMaxSize().background(colors.background).imePadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 48.dp)
+                .statusBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp)
+                .navigationBarsPadding()
         ) {
             AnimatedVisibility(
                 visible = visible,
@@ -174,7 +176,11 @@ fun LoginScreen(
 
                     GoogleSignInButton(
                         isLoading = uiState is AuthUiState.Loading,
-                        onClick = { googleLauncher.launch(getSignInIntent(context)) }
+                        onClick = {
+                            buildGoogleSignInClient(context).signOut().addOnCompleteListener {
+                                googleLauncher.launch(getSignInIntent(context))
+                            }
+                        }
                     )
 
                     Spacer(Modifier.height(16.dp))

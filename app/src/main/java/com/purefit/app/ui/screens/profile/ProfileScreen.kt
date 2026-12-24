@@ -60,6 +60,7 @@ import com.purefit.app.R
 import com.purefit.app.data.api.models.AchievementDto
 import com.purefit.app.data.api.models.ProfileDto
 import com.purefit.app.data.local.LangDataStore
+import com.purefit.app.ui.screens.auth.buildGoogleSignInClient
 import com.purefit.app.ui.screens.auth.getCalendarConnectIntent
 import com.purefit.app.ui.theme.*
 import java.time.LocalDate
@@ -188,7 +189,7 @@ fun ProfileScreen(
                             HeroStatDivider(colors)
                             HeroStat(profile.heightCm.toString(), "cm", colors)
                             HeroStatDivider(colors)
-                            HeroStat(calculateAge(profile.dateOfBirth).toString(), "yrs", colors)
+                            HeroStat(calculateAge(profile.dateOfBirth).toString(), stringResource(R.string.profile_unit_yrs), colors)
                         }
                     }
                 }
@@ -200,7 +201,8 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(top = 8.dp, bottom = 32.dp),
+                .padding(top = 8.dp, bottom = 32.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when {
@@ -291,7 +293,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { showLogoutDialog = false; viewModel.logout(onDone = onLogout) },
+                    onClick = { showLogoutDialog = false; buildGoogleSignInClient(context).signOut(); viewModel.logout(onDone = onLogout) },
                     colors = ButtonDefaults.buttonColors(containerColor = Error)
                 ) { Text(stringResource(R.string.profile_logout_button), color = Color.White) }
             },
@@ -603,7 +605,7 @@ private fun BmiCard(bmi: Double, colors: AppColors) {
     val category = when { bmi < 18.5 -> stringResource(R.string.profile_bmi_underweight); bmi < 25.0 -> stringResource(R.string.profile_bmi_normal); bmi < 30.0 -> stringResource(R.string.profile_bmi_overweight); else -> stringResource(R.string.profile_bmi_obese) }
     val categoryColor = when { bmi < 18.5 -> Color(0xFF4FC3F7); bmi < 25.0 -> Color(0xFF4CAF50); bmi < 30.0 -> Color(0xFFFFB300); else -> Color(0xFFFF4D4D) }
     val position = ((bmi - 10.0) / 30.0).coerceIn(0.0, 1.0).toFloat()
-    val gradientColors = listOf(Color(0xFF4FC3F7), Color(0xFF81D4FA), Color(0xFFFFB300), Color(0xFF4CAF50), Color(0xFF4CAF50), Color(0xFFFFB300), Color(0xFFFF7043), Color(0xFFFF4D4D))
+    val gradientColors = listOf(Color(0xFF4FC3F7), Color(0xFF4CAF50), Color(0xFFFFB300), Color(0xFFFF4D4D))
 
     Column(
         modifier = Modifier
@@ -803,7 +805,7 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
                             .clickable { showRaw = !showRaw }
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Text(if (showRaw) "pts" else "%", fontSize = 12.sp, color = accent, fontWeight = FontWeight.Bold)
+                        Text(if (showRaw) stringResource(R.string.profile_volume_pts) else "%", fontSize = 12.sp, color = accent, fontWeight = FontWeight.Bold)
                     }
                 }
                 Icon(
@@ -896,7 +898,7 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                if (showRaw) "${"%.0f".format(stat.rawVolume)} pts" else "${"%.1f".format(stat.percent)}%",
+                                if (showRaw) "${"%.0f".format(stat.rawVolume)} ${stringResource(R.string.profile_volume_pts)}" else "${"%.1f".format(stat.percent)}%",
                                 fontSize = 12.sp,
                                 color = accent,
                                 fontWeight = FontWeight.Medium

@@ -100,6 +100,8 @@
     <string name="profile_bmi_obese">Obese</string>
     <string name="profile_muscle_workload">Muscle Workload</string>
     <string name="profile_sessions_tracked">sessions tracked</string>
+    <string name="profile_unit_yrs">yrs</string>
+    <string name="profile_volume_pts">pts</string>
     <string name="profile_achievements_title">Achievements</string>
     <string name="profile_achievements_view_all">All</string>
     <string name="profile_history_label">Workout History</string>
@@ -125,7 +127,7 @@
     <string name="achievements_locked">Locked</string>
 
     <!-- Main Screen (tabs) -->
-    <string name="main_tab_home">Home</string>
+    <string name="main_tab_home">Today</string>
     <string name="main_tab_catalog">Catalog</string>
     <string name="main_tab_ai">AI</string>
     <string name="main_tab_social">Social</string>
@@ -243,6 +245,7 @@
     <string name="session_complete_blocks">Blocks</string>
     <string name="session_complete_sets">Sets</string>
     <string name="session_complete_finish">Finish</string>
+    <string name="session_next_interval">NEXT INTERVAL</string>
 
     <!-- Session History Screen -->
     <string name="history_title">Workout History</string>
@@ -290,6 +293,17 @@
     <string name="plan_priority_muscles">Priority muscles</string>
     <string name="plan_body_part">Body part</string>
     <string name="plan_work_type">Work type</string>
+    <string name="plan_subtype_desc_competitions">Targeted preparation for the start date</string>
+    <string name="plan_subtype_desc_strength">Growth of strength in key movements</string>
+    <string name="plan_subtype_desc_endurance">Cardio endurance and aerobic base</string>
+    <string name="plan_subtype_desc_custom">Define muscles and exercises yourself</string>
+    <string name="plan_subtype_desc_fat_loss">Deficit + cardio for fat reduction</string>
+    <string name="plan_subtype_desc_hypertrophy">Volume and progression for muscle growth</string>
+    <string name="plan_subtype_desc_body_focus">Load emphasis on a specific zone</string>
+    <string name="plan_subtype_desc_full_body">Definition and tone across the whole body</string>
+    <string name="plan_subtype_desc_posture">Posture correction and back strengthening</string>
+    <string name="plan_subtype_desc_mobility">Joint mobility and stretching</string>
+    <string name="plan_subtype_desc_gfp">Comprehensive basic physical fitness</string>
     <string name="plan_symptoms">Describe symptoms or issues (optional)</string>
     <string name="plan_description">What do you want to achieve?</string>
     <string name="plan_next">Next</string>
@@ -327,6 +341,48 @@
     <string name="catalog_filter_muscle">Muscle</string>
     <string name="catalog_filter_equipment">Equipment</string>
     <string name="catalog_show_results">Show results</string>
+    <string name="catalog_chip_body">Body: %s</string>
+    <string name="catalog_chip_muscle">Muscle: %s</string>
+    <string name="catalog_chip_equipment">Equipment: %s</string>
+    <string name="catalog_chip_category">Category: %s</string>
+    <string name="catalog_active_count">(%d active)</string>
+
+    <!-- Add to Set Sheet -->
+    <string name="sheet_add_to_workout">Add to Workout</string>
+    <string name="sheet_tab_plan">Plan</string>
+    <string name="sheet_tab_mine">Mine</string>
+    <string name="sheet_no_active_plan">No active plan. Create a plan first.</string>
+    <string name="sheet_no_workouts">No workouts yet. Create one in the Workouts tab.</string>
+    <string name="sheet_choose_block">Choose Block</string>
+    <string name="sheet_new_block">New Block</string>
+    <string name="sheet_new_block_hint">Create block and configure exercise</string>
+    <string name="sheet_block_n">Block %d</string>
+    <string name="sheet_block_name_optional">Block name (optional)</string>
+    <string name="sheet_interval_mode">Interval mode</string>
+    <string name="sheet_interval_mode_on">Each set has custom values</string>
+    <string name="sheet_interval_mode_off">All sets use same values</string>
+    <string name="sheet_interval_n">Interval %d</string>
+    <string name="sheet_add_interval">Add interval</string>
+    <string name="sheet_adding_exercise">Adding exercise…</string>
+    <string name="sheet_exercise_added">Exercise added!</string>
+    <string name="sheet_exercise_added_hint">Edit reps and values inside the workout</string>
+    <string name="sheet_go_to_workout">Go to Workout</string>
+    <string name="sheet_field_reps">Reps</string>
+    <string name="sheet_field_weight_opt">Weight kg (opt)</string>
+    <string name="sheet_field_kg_opt">kg (opt)</string>
+    <string name="sheet_field_duration">Duration (sec)</string>
+    <string name="sheet_field_distance">Distance (m)</string>
+    <string name="sheet_field_dist_m">Dist (m)</string>
+    <string name="sheet_field_dur_sec">Dur (sec)</string>
+    <string name="sheet_field_speed">Speed km/h (optional)</string>
+    <string name="sheet_field_speed_opt">Speed km/h (opt)</string>
+    <string name="sheet_field_rest">Rest after (sec)</string>
+    <string name="sheet_button_back">Back</string>
+    <string name="sheet_button_add">Add</string>
+    <string name="sheet_button_done">Done</string>
+    <string name="sheet_button_close">Close</string>
+    <string name="sets_image_url_label">Image URL</string>
+    <string name="register_title_plain">Join </string>
 
     <!-- Exercise Detail Screen -->
     <string name="exercise_overview">Overview</string>
@@ -341,6 +397,12 @@
     <string name="exercise_primary">Primary</string>
     <string name="exercise_secondary">Secondary</string>
     <string name="exercise_equipment">Equipment</string>
+    <string name="exercise_tab_technique">Technique</string>
+    <string name="exercise_tab_muscles">Muscles</string>
+    <string name="exercise_tab_history">History</string>
+    <string name="exercise_no_history">No history yet</string>
+    <string name="exercise_no_history_hint">Complete a workout with this exercise to see your progress here</string>
+    <string name="exercise_step_of">%1$d / %2$d</string>
 
     <!-- Social Screen -->
     <string name="social_title">Social</string>
@@ -358,6 +420,12 @@
     <string name="social_filter_global">Global</string>
     <string name="social_search_placeholder">Search by username…</string>
     <string name="social_wants_to_be_friends">Wants to be friends</string>
+    <string name="social_points">pts</string>
+    <string name="social_remove_friend">Remove friend</string>
+    <string name="social_accept_request">Accept</string>
+    <string name="social_decline_request">Decline</string>
+    <string name="social_cancel_request">Cancel request</string>
+    <string name="social_add_friend">Add friend</string>
 
     <!-- User Public Profile Screen -->
     <string name="profile_user_not_found">User not found</string>

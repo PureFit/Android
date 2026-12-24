@@ -233,6 +233,67 @@ fun TrainingSetDetailScreen(
                         StatCard("${s.uniqueUsersCount}", stringResource(R.string.detail_users_stat), modifier = Modifier.weight(1f))
                     }
 
+                    // ── Likes / Dislikes ───────────────────────────────────────
+                    if (s.setAccessType == "Public") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val likeActive = s.userVote == "Like"
+                            val dislikeActive = s.userVote == "Dislike"
+                            // Like button
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (likeActive) accentColor.copy(alpha = 0.18f) else colors.surfaceVariant)
+                                    .clickable { viewModel.voteSet(s.id, true) }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.ThumbUp,
+                                    contentDescription = null,
+                                    tint = if (likeActive) accentColor else colors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "${s.likesCount}",
+                                    fontSize = 13.sp,
+                                    fontWeight = if (likeActive) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (likeActive) accentColor else colors.textSecondary
+                                )
+                            }
+                            // Dislike button
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (dislikeActive) colors.onBackground.copy(alpha = 0.12f) else colors.surfaceVariant)
+                                    .clickable { viewModel.voteSet(s.id, false) }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.ThumbDown,
+                                    contentDescription = null,
+                                    tint = if (dislikeActive) colors.onBackground else colors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "${s.dislikesCount}",
+                                    fontSize = 13.sp,
+                                    fontWeight = if (dislikeActive) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (dislikeActive) colors.onBackground else colors.textSecondary
+                                )
+                            }
+                        }
+                    }
+
                     // ── Creator ───────────────────────────────────────────────
                     if (!s.createdByUsername.isNullOrBlank() && s.createdByUserId != null && onViewProfile != null) {
                         Row(
@@ -280,6 +341,7 @@ fun TrainingSetDetailScreen(
                         onClick = { onStartWorkout?.invoke(setId, planTrainingId) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 16.dp)
                             .height(52.dp),
@@ -1371,12 +1433,12 @@ private fun EditSetSheetContent(
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(stringResource(R.string.sets_description_label), color = colors.textHint) }, maxLines = 3, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text("Image URL", color = colors.textHint) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
+        OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text(stringResource(R.string.sets_image_url_label), color = colors.textHint) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fieldColors)
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.sets_training_type_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(trainingTypeOptions) { type ->
+            items(trainingTypeOptions, key = { it }) { type ->
                 val sel = selectedType == type
                 val bg by animateColorAsState(if (sel) Lime else colors.surfaceVariant, tween(160), label = "")
                 Box(modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bg).clickable { selectedType = if (sel) null else type }.padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -1388,7 +1450,7 @@ private fun EditSetSheetContent(
         Text(stringResource(R.string.sets_body_focus_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(bodyPartFocusOptions) { focus ->
+            items(bodyPartFocusOptions, key = { it }) { focus ->
                 val sel = selectedFocus == focus
                 val bg by animateColorAsState(if (sel) Lime else colors.surfaceVariant, tween(160), label = "")
                 Box(modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bg).clickable { selectedFocus = if (sel) null else focus }.padding(horizontal = 12.dp, vertical = 6.dp)) {

@@ -240,7 +240,7 @@ fun SetsScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(bottom = 6.dp)
                         ) {
-                            items(trainingTypes) { type ->
+                            items(trainingTypes, key = { it }) { type ->
                                 val sel = selectedTrainingType == type
                                 val bg by animateColorAsState(if (sel) Lime else colors.surfaceVariant, tween(160), label = "")
                                 Box(
@@ -255,7 +255,7 @@ fun SetsScreen(
                             }
                         }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(bodyPartFocuses) { focus ->
+                            items(bodyPartFocuses, key = { it }) { focus ->
                                 val sel = selectedBodyPartFocus == focus
                                 Box(
                                     modifier = Modifier
@@ -441,6 +441,7 @@ fun SetsScreen(
                                 index = index,
                                 colors = colors,
                                 onClick = { viewModel.openSet(set.id) },
+                                showLikes = true,
                                 onViewProfile = onViewProfile
                             )
                         }
@@ -871,7 +872,7 @@ private fun CreateSetSheetContent(
         Text(stringResource(R.string.sets_training_type_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(trainingTypes) { type ->
+            items(trainingTypes, key = { it }) { type ->
                 val sel = selectedType == type
                 val bg by animateColorAsState(if (sel) Lime else colors.surfaceVariant, tween(160), label = "")
                 Box(
@@ -887,7 +888,7 @@ private fun CreateSetSheetContent(
         Text(stringResource(R.string.sets_body_focus_label), fontSize = 12.sp, color = colors.textSecondary, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(bodyPartFocuses) { focus ->
+            items(bodyPartFocuses, key = { it }) { focus ->
                 val sel = selectedFocus == focus
                 Box(
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.surfaceVariant)

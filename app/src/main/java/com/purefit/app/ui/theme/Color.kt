@@ -36,6 +36,8 @@ data class AppColors(
     val onBackground: Color,
     val textSecondary: Color,
     val textHint: Color,
+    // Level-3 separator (subtle divider lines)
+    val divider: Color,
     val isDark: Boolean
 )
 
@@ -47,6 +49,7 @@ fun darkAppColors() = AppColors(
     onBackground   = DarkOnBackground,
     textSecondary  = DarkTextSecondary,
     textHint       = DarkTextHint,
+    divider        = Color(0xFF1A1A1A),
     isDark         = true
 )
 
@@ -58,6 +61,7 @@ fun lightAppColors() = AppColors(
     onBackground   = LightOnBackground,
     textSecondary  = LightTextSecondary,
     textHint       = LightTextHint,
+    divider        = Color(0xFFE0E0DC),
     isDark         = false
 )
 

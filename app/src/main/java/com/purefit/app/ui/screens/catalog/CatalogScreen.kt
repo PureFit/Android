@@ -90,6 +90,7 @@ fun CatalogScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .padding(horizontal = 16.dp)
                     .padding(top = 10.dp, bottom = 10.dp)
                     .clip(RoundedCornerShape(10.dp))
@@ -338,13 +339,11 @@ fun CatalogScreen(
 
 @Composable
 private fun ActiveFilterChips(filters: FilterState, viewModel: CatalogViewModel, colors: AppColors) {
-    val chips = buildList {
-        filters.selectedBodyPart?.let { add(Pair("Body: $it", { viewModel.selectBodyPart(null) })) }
-        filters.selectedMuscle?.let { add(Pair("Muscle: $it", { viewModel.selectMuscle(null) })) }
-        filters.selectedEquipment?.let { add(Pair("Equipment: $it", { viewModel.selectEquipment(null) })) }
-        filters.selectedCategory?.let { add(Pair("Category: $it", { viewModel.selectCategory(null) })) }
-    }
-    if (chips.isEmpty()) return
+    val bp = filters.selectedBodyPart
+    val mu = filters.selectedMuscle
+    val eq = filters.selectedEquipment
+    val ca = filters.selectedCategory
+    if (bp == null && mu == null && eq == null && ca == null) return
 
     Row(
         modifier = Modifier
@@ -354,27 +353,33 @@ private fun ActiveFilterChips(filters: FilterState, viewModel: CatalogViewModel,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        chips.forEach { (label, onRemove) ->
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Lime.copy(alpha = 0.12f))
-                    .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(label.replaceFirstChar { it.uppercase() }, color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Lime.copy(alpha = 0.2f))
-                        .clickable { onRemove() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = null, tint = Lime, modifier = Modifier.size(10.dp))
-                }
-            }
+        if (bp != null) ActiveChip(stringResource(R.string.catalog_chip_body, bp)) { viewModel.selectBodyPart(null) }
+        if (mu != null) ActiveChip(stringResource(R.string.catalog_chip_muscle, mu)) { viewModel.selectMuscle(null) }
+        if (eq != null) ActiveChip(stringResource(R.string.catalog_chip_equipment, eq)) { viewModel.selectEquipment(null) }
+        if (ca != null) ActiveChip(stringResource(R.string.catalog_chip_category, ca)) { viewModel.selectCategory(null) }
+    }
+}
+
+@Composable
+private fun ActiveChip(label: String, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Lime.copy(alpha = 0.12f))
+            .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(Lime.copy(alpha = 0.2f))
+                .clickable { onRemove() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Close, contentDescription = null, tint = Lime, modifier = Modifier.size(10.dp))
         }
     }
 }
@@ -392,6 +397,7 @@ private fun FilterSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp)
             .padding(bottom = 32.dp)
     ) {
@@ -455,7 +461,7 @@ private fun FilterSheetContent(
             colors = ButtonDefaults.buttonColors(containerColor = Lime)
         ) {
             Text(
-                text = if (filters.activeCount > 0) "${stringResource(R.string.catalog_show_results)} (${filters.activeCount} active)" else stringResource(R.string.catalog_show_results),
+                text = if (filters.activeCount > 0) "${stringResource(R.string.catalog_show_results)} ${stringResource(R.string.catalog_active_count, filters.activeCount)}" else stringResource(R.string.catalog_show_results),
                 color = colors.background,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp

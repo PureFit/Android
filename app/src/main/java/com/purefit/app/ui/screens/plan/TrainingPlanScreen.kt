@@ -200,7 +200,7 @@ private fun PlanNoPlanContent(onCreatePlan: () -> Unit) {
                 stringResource(R.string.plan_screen_no_plan_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Button(
@@ -243,8 +243,9 @@ private fun PlanActiveContent(
         }
     }
 
-    // Find current/next active week, default to first
-    val activeWeekIndex = plan.weeks.indexOfFirst { it.weekStatus == "Active" }.takeIf { it >= 0 } ?: 0
+    // Find current active week; if none (overdue plan), select last week
+    val activeWeekIndex = plan.weeks.indexOfFirst { it.weekStatus == "Active" }
+        .takeIf { it >= 0 } ?: (plan.weeks.lastIndex.coerceAtLeast(0))
     var selectedWeekIndex by remember { mutableStateOf(activeWeekIndex) }
 
     if (showDeleteDialog) {
@@ -294,7 +295,7 @@ private fun PlanActiveContent(
             }
             val sortedTrainings = selectedWeek.planTrainings
                 .sortedWith(compareBy({ it.isCompleted }, { it.startPlannedDate }))
-            items(sortedTrainings) { training ->
+            items(sortedTrainings, key = { it.id }) { training ->
                 TrainingCard(training = training, onClick = {
                     if (training.isCompleted) {
                         // Always show stats sheet for completed trainings
@@ -338,11 +339,17 @@ private fun PlanActiveContent(
 @Composable
 private fun PlanHeader(plan: PlanDto, onDeleteClick: () -> Unit) {
     val colors = LocalAppColors.current
+    val completedWeeks = plan.weeks.count { it.weekStatus == "Past" }
+    val totalWeeks = plan.weeks.size
+    val progressFraction = if (totalWeeks > 0) completedWeeks.toFloat() / totalWeeks else 0f
+    val animatedProgress by animateFloatAsState(progressFraction, tween(600), label = "week_progress")
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .statusBarsPadding()
             .padding(horizontal = 24.dp)
-            .padding(top = 56.dp, bottom = 8.dp)
+            .padding(top = 16.dp, bottom = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -372,25 +379,53 @@ private fun PlanHeader(plan: PlanDto, onDeleteClick: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
 
-        // Stats row
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Stat chips
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanStatChip(label = "${plan.weeksDuration} ${stringResource(R.string.plan_duration_weeks)}")
             PlanStatChip(label = plan.planSubType.replace(Regex("([A-Z])"), " $1").trim())
+            if (completedWeeks > 0) {
+                PlanStatChip(label = "$completedWeeks / $totalWeeks done", highlight = true)
+            }
         }
+
+        // Progress bar
+        if (totalWeeks > 0) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(colors.surfaceVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Lime)
+                )
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun PlanStatChip(label: String) {
+private fun PlanStatChip(label: String, highlight: Boolean = false) {
     val colors = LocalAppColors.current
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(colors.surfaceVariant)
+            .background(if (highlight) Lime.copy(alpha = 0.15f) else colors.surfaceVariant)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (highlight) Lime else colors.textSecondary
+        )
     }
 }
 
@@ -404,6 +439,8 @@ private fun WeekTabRow(weeks: List<WeekPlanDto>, selectedIndex: Int, onSelect: (
         itemsIndexed(weeks) { index, week ->
             val isSelected = index == selectedIndex
             val isActive = week.weekStatus == "Active"
+            val isPast = week.weekStatus == "Past"
+            val colors = LocalAppColors.current
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
@@ -411,18 +448,35 @@ private fun WeekTabRow(weeks: List<WeekPlanDto>, selectedIndex: Int, onSelect: (
                         when {
                             isSelected -> Lime
                             isActive   -> Lime.copy(alpha = 0.15f)
-                            else       -> LocalAppColors.current.surfaceVariant
+                            else       -> colors.surfaceVariant
                         }
                     )
                     .clickable { onSelect(index) }
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(
-                    "${stringResource(R.string.plan_week_label)} ${week.weekNumber}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) LocalAppColors.current.background else LocalAppColors.current.onBackground,
-                    fontWeight = if (isSelected || isActive) FontWeight.SemiBold else FontWeight.Normal
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isPast && !isSelected) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = colors.textHint,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                    Text(
+                        "${stringResource(R.string.plan_week_label)} ${week.weekNumber}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = when {
+                            isSelected -> colors.background
+                            isPast     -> colors.textHint
+                            else       -> colors.onBackground
+                        },
+                        fontWeight = if (isSelected || isActive) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
             }
         }
     }
@@ -479,9 +533,10 @@ private fun formatDuration(startIso: String, endIso: String): String? {
 private fun formatTrainingDate(isoDate: String): String {
     return try {
         val ldt = java.time.LocalDateTime.parse(isoDate)
-        val dayOfWeek = ldt.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("ru"))
+        val locale = java.util.Locale.getDefault()
+        val dayOfWeek = ldt.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale)
         val day = ldt.dayOfMonth
-        val month = ldt.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("ru"))
+        val month = ldt.month.getDisplayName(java.time.format.TextStyle.SHORT, locale)
             .replaceFirstChar { it.uppercase() }
         "$dayOfWeek, $day $month"
     } catch (e: Exception) {

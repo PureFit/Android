@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="plural_sessions">
+        <item quantity="one">%d сессия</item>
+        <item quantity="few">%d сессии</item>
+        <item quantity="many">%d сессий</item>
+        <item quantity="other">%d сессий</item>
+    </plurals>
+    <plurals name="plural_blocks">
+        <item quantity="one">%d блок</item>
+        <item quantity="few">%d блока</item>
+        <item quantity="many">%d блоков</item>
+        <item quantity="other">%d блоков</item>
+    </plurals>
+    <plurals name="plural_sets">
+        <item quantity="one">%d подход</item>
+        <item quantity="few">%d подхода</item>
+        <item quantity="many">%d подходов</item>
+        <item quantity="other">%d подходов</item>
+    </plurals>
+    <plurals name="plural_intervals">
+        <item quantity="one">%d интервал</item>
+        <item quantity="few">%d интервала</item>
+        <item quantity="many">%d интервалов</item>
+        <item quantity="other">%d интервалов</item>
+    </plurals>
+    <plurals name="plural_exercises">
+        <item quantity="one">%d упражнение</item>
+        <item quantity="few">%d упражнения</item>
+        <item quantity="many">%d упражнений</item>
+        <item quantity="other">%d упражнений</item>
+    </plurals>
+</resources>

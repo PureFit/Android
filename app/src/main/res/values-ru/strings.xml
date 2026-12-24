@@ -7,8 +7,8 @@
 
     <!-- Login Screen -->
     <string name="login_welcome">С возвращением</string>
-    <string name="login_welcome_plain"></string>
-    <string name="login_welcome_accent">С возвращением</string>
+    <string name="login_welcome_plain">С </string>
+    <string name="login_welcome_accent">возвращением</string>
     <string name="login_tagline">Войди, чтобы продолжить</string>
     <string name="login_email_label">Эл. почта</string>
     <string name="login_password_label">Пароль</string>
@@ -98,6 +98,8 @@
     <string name="profile_bmi_obese">Ожирение</string>
     <string name="profile_muscle_workload">Мышечная нагрузка</string>
     <string name="profile_sessions_tracked">сессий отслежено</string>
+    <string name="profile_unit_yrs">лет</string>
+    <string name="profile_volume_pts">очк.</string>
     <string name="profile_achievements_title">Достижения</string>
     <string name="profile_achievements_view_all">Все</string>
     <string name="profile_history_label">История тренировок</string>
@@ -123,7 +125,7 @@
     <string name="achievements_locked">Заблокированы</string>
 
     <!-- Main Screen (tabs) -->
-    <string name="main_tab_home">Главная</string>
+    <string name="main_tab_home">Сегодня</string>
     <string name="main_tab_catalog">Каталог</string>
     <string name="main_tab_ai">AI</string>
     <string name="main_tab_social">Социальное</string>
@@ -241,6 +243,7 @@
     <string name="session_complete_blocks">Блоков</string>
     <string name="session_complete_sets">Подходов</string>
     <string name="session_complete_finish">Завершить</string>
+    <string name="session_next_interval">СЛЕДУЮЩИЙ ИНТЕРВАЛ</string>
 
     <!-- Session History Screen -->
     <string name="history_title">История тренировок</string>
@@ -288,6 +291,17 @@
     <string name="plan_priority_muscles">Приоритетные мышцы</string>
     <string name="plan_body_part">Часть тела</string>
     <string name="plan_work_type">Характер работы</string>
+    <string name="plan_subtype_desc_competitions">Целенаправленная подготовка к дате старта</string>
+    <string name="plan_subtype_desc_strength">Рост силовых показателей в ключевых движениях</string>
+    <string name="plan_subtype_desc_endurance">Кардио-выносливость и аэробная база</string>
+    <string name="plan_subtype_desc_custom">Сам определишь мышцы и упражнения</string>
+    <string name="plan_subtype_desc_fat_loss">Дефицит + кардио для снижения жира</string>
+    <string name="plan_subtype_desc_hypertrophy">Объём и прогрессия для роста мышц</string>
+    <string name="plan_subtype_desc_body_focus">Акцент нагрузки на конкретную зону</string>
+    <string name="plan_subtype_desc_full_body">Рельеф и тонус по всему телу</string>
+    <string name="plan_subtype_desc_posture">Коррекция осанки и укрепление спины</string>
+    <string name="plan_subtype_desc_mobility">Подвижность суставов и растяжка</string>
+    <string name="plan_subtype_desc_gfp">Комплексная базовая физическая форма</string>
     <string name="plan_symptoms">Опиши симптомы или проблемы (необязательно)</string>
     <string name="plan_description">Что хочешь получить в итоге?</string>
     <string name="plan_next">Далее</string>
@@ -325,6 +339,48 @@
     <string name="catalog_filter_muscle">Мышца</string>
     <string name="catalog_filter_equipment">Оборудование</string>
     <string name="catalog_show_results">Показать результаты</string>
+    <string name="catalog_chip_body">Часть тела: %s</string>
+    <string name="catalog_chip_muscle">Мышца: %s</string>
+    <string name="catalog_chip_equipment">Инвентарь: %s</string>
+    <string name="catalog_chip_category">Категория: %s</string>
+    <string name="catalog_active_count">(%d активных)</string>
+
+    <!-- Add to Set Sheet -->
+    <string name="sheet_add_to_workout">Добавить в тренировку</string>
+    <string name="sheet_tab_plan">План</string>
+    <string name="sheet_tab_mine">Мои</string>
+    <string name="sheet_no_active_plan">Нет активного плана. Сначала создай план.</string>
+    <string name="sheet_no_workouts">Нет тренировок. Создай в разделе Тренировки.</string>
+    <string name="sheet_choose_block">Выбери блок</string>
+    <string name="sheet_new_block">Новый блок</string>
+    <string name="sheet_new_block_hint">Создать блок и настроить упражнение</string>
+    <string name="sheet_block_n">Блок %d</string>
+    <string name="sheet_block_name_optional">Название блока (необязательно)</string>
+    <string name="sheet_interval_mode">Режим интервалов</string>
+    <string name="sheet_interval_mode_on">Каждый подход с уникальными значениями</string>
+    <string name="sheet_interval_mode_off">Все подходы с одинаковыми значениями</string>
+    <string name="sheet_interval_n">Интервал %d</string>
+    <string name="sheet_add_interval">Добавить интервал</string>
+    <string name="sheet_adding_exercise">Добавление упражнения…</string>
+    <string name="sheet_exercise_added">Упражнение добавлено!</string>
+    <string name="sheet_exercise_added_hint">Настрой повторения и значения внутри тренировки</string>
+    <string name="sheet_go_to_workout">Перейти к тренировке</string>
+    <string name="sheet_field_reps">Повторений</string>
+    <string name="sheet_field_weight_opt">Вес кг (необяз.)</string>
+    <string name="sheet_field_kg_opt">кг (необяз.)</string>
+    <string name="sheet_field_duration">Длительность (сек)</string>
+    <string name="sheet_field_distance">Дистанция (м)</string>
+    <string name="sheet_field_dist_m">Дист (м)</string>
+    <string name="sheet_field_dur_sec">Длит (сек)</string>
+    <string name="sheet_field_speed">Скорость км/ч (необяз.)</string>
+    <string name="sheet_field_speed_opt">Скорость км/ч (необяз.)</string>
+    <string name="sheet_field_rest">Отдых после (сек)</string>
+    <string name="sheet_button_back">Назад</string>
+    <string name="sheet_button_add">Добавить</string>
+    <string name="sheet_button_done">Готово</string>
+    <string name="sheet_button_close">Закрыть</string>
+    <string name="sets_image_url_label">URL изображения</string>
+    <string name="register_title_plain">Добро пожаловать в </string>
 
     <!-- Exercise Detail Screen -->
     <string name="exercise_overview">Обзор</string>
@@ -339,6 +395,12 @@
     <string name="exercise_primary">Основные</string>
     <string name="exercise_secondary">Вспомогательные</string>
     <string name="exercise_equipment">Оборудование</string>
+    <string name="exercise_tab_technique">Техника</string>
+    <string name="exercise_tab_muscles">Мышцы</string>
+    <string name="exercise_tab_history">История</string>
+    <string name="exercise_no_history">История пуста</string>
+    <string name="exercise_no_history_hint">Выполни тренировку с этим упражнением, чтобы увидеть свой прогресс</string>
+    <string name="exercise_step_of">%1$d / %2$d</string>
 
     <!-- Social Screen -->
     <string name="social_title">Социальное</string>
@@ -356,6 +418,12 @@
     <string name="social_filter_global">Глобальный</string>
     <string name="social_search_placeholder">Поиск по имени пользователя…</string>
     <string name="social_wants_to_be_friends">Хочет дружить</string>
+    <string name="social_points">очк.</string>
+    <string name="social_remove_friend">Удалить из друзей</string>
+    <string name="social_accept_request">Принять</string>
+    <string name="social_decline_request">Отклонить</string>
+    <string name="social_cancel_request">Отменить запрос</string>
+    <string name="social_add_friend">Добавить в друзья</string>
 
     <!-- User Public Profile Screen -->
     <string name="profile_user_not_found">Пользователь не найден</string>

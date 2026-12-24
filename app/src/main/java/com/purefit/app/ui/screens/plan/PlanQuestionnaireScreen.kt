@@ -32,76 +32,97 @@ import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import coil.compose.AsyncImage
+import com.purefit.app.BuildConfig
 import com.purefit.app.R
 import com.purefit.app.ui.screens.catalog.EquipmentImageMap
+import com.purefit.app.ui.screens.paywall.PaywallScreen
 import java.util.Calendar
 
 @Composable
 fun PlanQuestionnaireScreen(
     onDone: () -> Unit,     // вызывается когда план отправлен → переходим на экран ожидания
-    onSkip: () -> Unit      // пропустить
+    onSkip: () -> Unit,     // пропустить
+    onGetCheckoutUrl: suspend (priceId: String) -> String?,
+    isPro: Boolean = false
 ) {
     val context = LocalContext.current
     val vm: PlanQuestionnaireViewModel = viewModel(factory = PlanQuestionnaireViewModel.Factory(context))
     val state by vm.state.collectAsState()
+    var showPaywall by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.done) {
         if (state.done) onDone()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LocalAppColors.current.background)
-    ) {
-        // ── Header ────────────────────────────────────────────────────────────
-        QuestionnaireHeader(
-            step = state.step,
-            onBack = if (state.step == QuestionnaireStep.PlanTypeSelection) null else vm::goBack,
-            onSkip = if (state.step == QuestionnaireStep.PlanTypeSelection) onSkip else null
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LocalAppColors.current.background)
+        ) {
+            // ── Header ────────────────────────────────────────────────────────────
+            QuestionnaireHeader(
+                step = state.step,
+                onBack = if (state.step == QuestionnaireStep.PlanTypeSelection) null else vm::goBack,
+                onSkip = if (state.step == QuestionnaireStep.PlanTypeSelection) onSkip else null
+            )
 
-        // ── Контент шагов ─────────────────────────────────────────────────────
-        AnimatedContent(
-            targetState = state.step,
-            transitionSpec = {
-                slideInHorizontally(tween(300)) { it } + fadeIn(tween(300)) togetherWith
-                slideOutHorizontally(tween(300)) { -it } + fadeOut(tween(300))
-            },
-            label = "step"
-        ) { step ->
-            when (step) {
-                QuestionnaireStep.PlanTypeSelection ->
-                    PlanTypeStep(onSelect = vm::selectPlanType)
+            // ── Контент шагов ─────────────────────────────────────────────────────
+            AnimatedContent(
+                targetState = state.step,
+                transitionSpec = {
+                    slideInHorizontally(tween(300)) { it } + fadeIn(tween(300)) togetherWith
+                    slideOutHorizontally(tween(300)) { -it } + fadeOut(tween(300))
+                },
+                label = "step"
+            ) { step ->
+                when (step) {
+                    QuestionnaireStep.PlanTypeSelection ->
+                        PlanTypeStep(onSelect = vm::selectPlanType)
 
-                QuestionnaireStep.SubTypeSelection ->
-                    SubTypeStep(
-                        planType = state.selectedPlanType!!,
-                        onSelect = vm::selectSubType
-                    )
+                    QuestionnaireStep.SubTypeSelection ->
+                        SubTypeStep(
+                            planType = state.selectedPlanType!!,
+                            onSelect = vm::selectSubType
+                        )
 
-                QuestionnaireStep.GoalMetadata ->
-                    GoalMetadataStep(
-                        subType = state.selectedSubType!!,
-                        metadata = state.goalMetadata,
-                        onUpdate = vm::updateMetadata,
-                        onNext = vm::nextFromGoalMetadata
-                    )
+                    QuestionnaireStep.GoalMetadata ->
+                        GoalMetadataStep(
+                            subType = state.selectedSubType!!,
+                            metadata = state.goalMetadata,
+                            onUpdate = vm::updateMetadata,
+                            onNext = vm::nextFromGoalMetadata
+                        )
 
-                QuestionnaireStep.CommonParams ->
-                    CommonParamsStep(
-                        params = state.commonParams,
-                        subType = state.selectedSubType,
-                        onSessionsChange = vm::setSessionsPerWeek,
-                        onDurationChange = vm::setSessionDuration,
-                        onEquipmentToggle = vm::toggleEquipment,
-                        onSelectAllEquipment = { vm.toggleSelectAllEquipment(equipmentOptions) },
-                        onPlanDurationChange = vm::setPlanDuration,
-                        onWishChange = vm::setFreeTextWish,
-                        isSubmitting = state.isSubmitting,
-                        error = state.error,
-                        onSubmit = vm::submit
-                    )
+                    QuestionnaireStep.CommonParams ->
+                        CommonParamsStep(
+                            params = state.commonParams,
+                            subType = state.selectedSubType,
+                            onSessionsChange = vm::setSessionsPerWeek,
+                            onDurationChange = vm::setSessionDuration,
+                            onEquipmentToggle = vm::toggleEquipment,
+                            onSelectAllEquipment = { vm.toggleSelectAllEquipment(equipmentOptions) },
+                            onPlanDurationChange = vm::setPlanDuration,
+                            onWishChange = vm::setFreeTextWish,
+                            isSubmitting = state.isSubmitting,
+                            error = state.error,
+                            onSubmit = { if (isPro != false) vm.submit() else showPaywall = true }
+                        )
+                }
+            }
+        }
+
+        if (showPaywall) {
+            Box(modifier = Modifier.fillMaxSize().background(LocalAppColors.current.background)) {
+                PaywallScreen(
+                    monthlyPriceId = BuildConfig.STRIPE_MONTHLY_PRICE_ID,
+                    annualPriceId = BuildConfig.STRIPE_ANNUAL_PRICE_ID,
+                    onGetCheckoutUrl = onGetCheckoutUrl,
+                    onDismiss = {
+                        showPaywall = false
+                        vm.submit()
+                    }
+                )
             }
         }
     }
@@ -216,19 +237,21 @@ private val subTypeEmoji = mapOf(
     PlanSubType.GFP                 to "🛡️"
 )
 
-private val subTypeDescription = mapOf(
-    PlanSubType.Competitions        to "Целенаправленная подготовка к дате старта",
-    PlanSubType.StrengthGain        to "Рост силовых показателей в ключевых движениях",
-    PlanSubType.Endurance           to "Кардио-выносливость и аэробная база",
-    PlanSubType.Custom              to "Сам определишь мышцы и упражнения",
-    PlanSubType.FatLoss             to "Дефицит + кардио для снижения жира",
-    PlanSubType.Hypertrophy         to "Объём и прогрессия для роста мышц",
-    PlanSubType.BodyPartFocus       to "Акцент нагрузки на конкретную зону",
-    PlanSubType.FullBodyRelief      to "Рельеф и тонус по всему телу",
-    PlanSubType.PostureAndBack      to "Коррекция осанки и укрепление спины",
-    PlanSubType.MobilityFlexibility to "Подвижность суставов и растяжка",
-    PlanSubType.GFP                 to "Комплексная базовая физическая форма"
-)
+@Composable
+private fun subTypeDescription(subType: PlanSubType): String? = when (subType) {
+    PlanSubType.Competitions        -> stringResource(R.string.plan_subtype_desc_competitions)
+    PlanSubType.StrengthGain        -> stringResource(R.string.plan_subtype_desc_strength)
+    PlanSubType.Endurance           -> stringResource(R.string.plan_subtype_desc_endurance)
+    PlanSubType.Custom              -> stringResource(R.string.plan_subtype_desc_custom)
+    PlanSubType.FatLoss             -> stringResource(R.string.plan_subtype_desc_fat_loss)
+    PlanSubType.Hypertrophy         -> stringResource(R.string.plan_subtype_desc_hypertrophy)
+    PlanSubType.BodyPartFocus       -> stringResource(R.string.plan_subtype_desc_body_focus)
+    PlanSubType.FullBodyRelief      -> stringResource(R.string.plan_subtype_desc_full_body)
+    PlanSubType.PostureAndBack      -> stringResource(R.string.plan_subtype_desc_posture)
+    PlanSubType.MobilityFlexibility -> stringResource(R.string.plan_subtype_desc_mobility)
+    PlanSubType.GFP                 -> stringResource(R.string.plan_subtype_desc_gfp)
+    else                            -> null
+}
 
 @Composable
 private fun SubTypeStep(planType: PlanType, onSelect: (PlanSubType) -> Unit) {
@@ -268,7 +291,7 @@ private fun SubTypeStep(planType: PlanType, onSelect: (PlanSubType) -> Unit) {
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(subType.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-                    subTypeDescription[subType]?.let {
+                    subTypeDescription(subType)?.let {
                         Text(it, fontSize = 12.sp, color = colors.textSecondary, maxLines = 1)
                     }
                 }
@@ -726,6 +749,7 @@ private fun CommonParamsStep(
 
         PureFitButton(stringResource(R.string.plan_create_button), isLoading = isSubmitting, onClick = onSubmit)
         Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.navigationBarsPadding())
     }
 }
 

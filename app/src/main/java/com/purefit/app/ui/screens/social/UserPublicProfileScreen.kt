@@ -321,7 +321,7 @@ fun UserPublicProfileScreen(
                                 PubSectionHeader(stringResource(R.string.profile_achievements), "${unlocked.size}/${p.achievements.size}", accent, colors)
                                 Spacer(Modifier.height(12.dp))
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    items(unlocked) { ach ->
+                                    items(unlocked, key = { it.id }) { ach ->
                                         Column(
                                             modifier = Modifier
                                                 .width(76.dp)

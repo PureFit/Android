@@ -105,12 +105,15 @@ fun RegisterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .imePadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 48.dp),
+                .statusBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             AnimatedVisibility(
@@ -120,7 +123,7 @@ fun RegisterScreen(
                 Column {
                     Text(
                         text = buildAnnotatedString {
-                            append("Join ")
+                            append(stringResource(R.string.register_title_plain))
                             withStyle(SpanStyle(color = Lime)) { append("PureFit") }
                         },
                         style = MaterialTheme.typography.headlineLarge,
