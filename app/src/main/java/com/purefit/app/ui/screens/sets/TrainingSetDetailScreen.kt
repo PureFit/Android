@@ -132,6 +132,7 @@ fun TrainingSetDetailScreen(
     val currentUserId by viewModel.currentUserId.collectAsState()
     val hasActiveSession by viewModel.hasActiveSession.collectAsState()
     val planContext by viewModel.planContext.collectAsState()
+    val clientMusclePercentages by viewModel.clientMusclePercentages.collectAsState()
 
     LaunchedEffect(setId) { viewModel.loadSet(setId) }
     LaunchedEffect(sessionRefreshTrigger) {
@@ -150,10 +151,14 @@ fun TrainingSetDetailScreen(
     var showMuscleMap by remember { mutableStateOf(false) }
 
     val currentSet = set
-    if (showMuscleMap && currentSet != null && !currentSet.musclePercentages.isNullOrEmpty()) {
+    // Effective percentages: prefer server values, fall back to client-computed
+    val effectiveMusclePercentages: Map<String, Float>? =
+        currentSet?.musclePercentages?.takeIf { it.any { e -> e.value > 0f } }
+            ?: clientMusclePercentages.takeIf { it.isNotEmpty() }
+    if (showMuscleMap && currentSet != null && !effectiveMusclePercentages.isNullOrEmpty()) {
         com.purefit.app.ui.components.MuscleMapSheet(
             data = com.purefit.app.ui.components.MuscleMapData.Load(
-                percentages = currentSet.musclePercentages,
+                percentages = effectiveMusclePercentages,
                 subtitle = currentSet.name ?: "",
                 svg = muscleSvg
             ),
@@ -511,7 +516,9 @@ fun TrainingSetDetailScreen(
                     }
 
                     // Muscles card (view mode only)
-                    if (!s.musclePercentages.isNullOrEmpty()) {
+                    val showMuscleSvg = muscleSvg != null || muscleSvgLoading
+                    val hasExercises = s.setBlocks.any { it.exerciseEntries.isNotEmpty() }
+                    if (!effectiveMusclePercentages.isNullOrEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -573,16 +580,18 @@ fun TrainingSetDetailScreen(
                                     )
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                s.musclePercentages.entries
+                                effectiveMusclePercentages.entries
                                     .sortedByDescending { it.value }
                                     .take(5)
                                     .forEach { (muscle, pct) ->
+                                        val pctText = if (pct < 1f) "<1%" else "${pct.toInt()}%"
+                                        val ruName = com.purefit.app.ui.screens.catalog.MuscleSvgMap.getRuName(muscle)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text(
-                                                muscle.lowercase().replaceFirstChar { it.uppercase() },
+                                                ruName,
                                                 fontSize = 13.sp,
                                                 color = colors.textSecondary,
                                                 modifier = Modifier.weight(1f),
@@ -590,7 +599,7 @@ fun TrainingSetDetailScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                "${pct.toInt()}%",
+                                                pctText,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = accentColor
@@ -598,6 +607,25 @@ fun TrainingSetDetailScreen(
                                         }
                                     }
                             }
+                        }
+                    } else if (hasExercises && !isEditing) {
+                        // Exercises exist but load can't be computed (e.g., cardio with no distance and no reference speed)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(colors.card)
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.FitnessCenter, null, tint = colors.textHint, modifier = Modifier.size(20.dp))
+                            Text(
+                                "Не хватает данных для расчёта нагрузки",
+                                fontSize = 13.sp,
+                                color = colors.textSecondary
+                            )
                         }
                     }
 

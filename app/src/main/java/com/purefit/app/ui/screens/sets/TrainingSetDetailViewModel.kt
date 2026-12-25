@@ -55,6 +55,10 @@ class TrainingSetDetailViewModel(
     private val _muscleSvgLoading = MutableStateFlow(false)
     val muscleSvgLoading: StateFlow<Boolean> = _muscleSvgLoading
 
+    // Client-side computed percentages (0–100) used when server returns null/empty.
+    private val _clientMusclePercentages = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val clientMusclePercentages: StateFlow<Map<String, Float>> = _clientMusclePercentages
+
     private val _pickerResults = MutableStateFlow<List<ExerciseDto>>(emptyList())
     val pickerResults: StateFlow<List<ExerciseDto>> = _pickerResults
 
@@ -156,6 +160,83 @@ class TrainingSetDetailViewModel(
             _bodyPartsByExercise.value = bodyParts
             _exerciseDetailsMap.value = detailsMap
             _exerciseImages.value = images.toMap()
+            // Compute client-side percentages; use as SVG fallback if server returned nothing
+            val computed = computeMusclePercentages(set, detailsMap)
+            _clientMusclePercentages.value = computed
+            if (set.musclePercentages.isNullOrEmpty() && computed.isNotEmpty()) {
+                loadMuscleSvg(computed)
+            }
+        }
+    }
+
+    /**
+     * Client-side muscle percentage computation — mirrors MuscleCalculatorService.cs.
+     * Used when the server returns null/empty percentages (e.g., old cardio records with time-only).
+     * Returns map of muscleName (en lowercase) → 0–100 percentage.
+     * NOTE: for DistanceBased exercises without distance, estimates distance via referenceSpeedKmh.
+     */
+    private fun computeMusclePercentages(
+        set: TrainingSetDto,
+        detailsMap: Map<String, ExerciseDetailsDto>
+    ): Map<String, Float> {
+        val muscleLoad = mutableMapOf<String, Float>()
+        for (block in set.setBlocks) {
+            val rounds = block.setsCount
+            for (entry in block.exerciseEntries) {
+                val details = detailsMap[entry.exerciseId] ?: continue
+                if (details.primaryMuscles.isEmpty() && details.secondaryMuscles.isEmpty()) continue
+                val type = details.exerciseTypes.firstOrNull() ?: continue
+                val baseVolume = if (entry.intervals.isNotEmpty()) {
+                    entry.intervals.sumOf { iv ->
+                        calcSingleVolume(type, iv.reps, iv.durationSeconds, iv.distanceMeters, iv.weightKg).toDouble()
+                    }.toFloat()
+                } else {
+                    calcSingleVolume(type, entry.reps, entry.durationSeconds, entry.distanceMeters, entry.weightKg)
+                }
+                if (baseVolume <= 0f) continue
+                val totalVolume = baseVolume * rounds
+                for (m in details.primaryMuscles) muscleLoad[m] = (muscleLoad[m] ?: 0f) + totalVolume
+                for (m in details.secondaryMuscles) muscleLoad[m] = (muscleLoad[m] ?: 0f) + totalVolume * 0.4f
+            }
+        }
+        val total = muscleLoad.values.sum()
+        if (total <= 0f) return emptyMap()
+        return muscleLoad.mapValues { it.value / total * 100f }
+    }
+
+    private fun calcSingleVolume(
+        type: ExerciseTypeDto,
+        reps: Int?,
+        durationSec: Int?,
+        distMeters: Float?,
+        weightKg: Float?
+    ): Float {
+        return when (type.measureCategory) {
+            "RepsBased" -> {
+                reps ?: return 0f
+                val w = (weightKg ?: 0f).let { if (it > 0f) it else 1f }
+                reps.toFloat() * w * type.coefficient
+            }
+            "DistanceBased" -> {
+                val distKm = when {
+                    distMeters != null && distMeters > 0f -> distMeters / 1000f
+                    durationSec != null && durationSec > 0 && type.referenceSpeedKmh != null ->
+                        // Proxy: estimate distance from reference speed and time
+                        durationSec / 3600f * type.referenceSpeedKmh
+                    durationSec != null && durationSec > 0 -> durationSec / 60f * 0.1f
+                    else -> return 0f
+                }
+                distKm * type.coefficient
+            }
+            "DurationOnly" -> {
+                durationSec ?: return 0f
+                when {
+                    type.referenceSpeedKmh != null -> (durationSec / 3600f * type.referenceSpeedKmh) * type.coefficient
+                    type.averageRepsPerMinute != null -> (durationSec * type.averageRepsPerMinute / 60f) * type.coefficient
+                    else -> (durationSec / 60f) * type.coefficient
+                }
+            }
+            else -> 0f
         }
     }
 
