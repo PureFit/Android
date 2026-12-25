@@ -532,6 +532,10 @@ private fun FilterChipGroup(
 
 // ── Exercise card ─────────────────────────────────────────────────────────────
 
+/** Strip erroneous Cyrillic "B" that appears before "°" in some exercise names (e.g. "45B° side bend" → "45° side bend") */
+private fun sanitizeExerciseName(name: String): String =
+    name.replace(Regex("([0-9])B°")) { it.groupValues[1] + "°" }
+
 @Composable
 private fun ExerciseCard(
     exercise: ExerciseDto,
@@ -539,33 +543,43 @@ private fun ExerciseCard(
     onClick: () -> Unit,
     onAddToSet: () -> Unit = {}
 ) {
+    val darkBottom = Color(0xFF2B2F27)
+    val displayName = sanitizeExerciseName(exercise.name)
+    // Prefer Russian body part name if available, fall back to English
+    val bodyPartLabel = (exercise.bodyPartsRu.firstOrNull()?.takeIf { it.isNotBlank() }
+        ?: exercise.bodyParts.firstOrNull())
+        ?.replaceFirstChar { it.uppercase() }
+
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(Color.White)
             .clickable(onClick = onClick)
     ) {
-        Box {
+        // ── Top: white area with GIF, full card height split 55%/45%
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .background(Color.White)
+        ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(exercise.gifUrl?.takeIf { it.isNotBlank() })
                     .crossfade(true)
                     .build(),
-                contentDescription = exercise.name,
+                contentDescription = displayName,
                 contentScale = ContentScale.Fit,
                 placeholder = painterResource(R.drawable.ic_exercise_placeholder),
                 error = painterResource(R.drawable.ic_exercise_placeholder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                modifier = Modifier.fillMaxSize()
             )
             // Add to Set button
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
-                    .size(28.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(Lime)
                     .clickable(onClick = onAddToSet),
@@ -575,25 +589,31 @@ private fun ExerciseCard(
                     Icons.Default.Add,
                     contentDescription = "Add to workout",
                     tint = Color(0xFF12160A),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+        // ── Bottom: dark info block, no gap
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(darkBottom)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             Text(
-                text = exercise.name,
+                text = displayName,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF12160A),
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFF2F4EC),
                 maxLines = 2,
                 lineHeight = 17.sp
             )
-            if (exercise.bodyParts.isNotEmpty()) {
-                Spacer(Modifier.height(3.dp))
+            if (bodyPartLabel != null) {
                 Text(
-                    text = exercise.bodyParts.first().replaceFirstChar { it.uppercase() },
+                    text = bodyPartLabel,
                     fontSize = 12.sp,
-                    color = Color(0xFF12160A).copy(alpha = 0.5f)
+                    color = Lime
                 )
             }
         }
