@@ -86,6 +86,18 @@ fun WorkoutExerciseSheet(
             }
         }
     }
+    // Per-circle cardio data: index → (distanceMeters, speedKmh)
+    val cardioEdits = remember {
+        androidx.compose.runtime.snapshots.SnapshotStateMap<Int, Pair<Float?, Float?>>().apply {
+            for (i in 0 until block.setsCount) {
+                val iv = entry.intervals.getOrNull(i)
+                put(i, Pair(
+                    iv?.distanceMeters ?: entry.distanceMeters,
+                    iv?.speedKmh ?: entry.speedKmh
+                ))
+            }
+        }
+    }
 
     LaunchedEffect(exerciseId) {
         loading = true
@@ -191,6 +203,11 @@ fun WorkoutExerciseSheet(
                     onCircleEdit = { idx, reps, weight, duration ->
                         circleEdits[idx] = Triple(reps, weight, duration)
                     },
+                    cardioEdits = cardioEdits,
+                    onCardioEdit = { idx, distM, speedK ->
+                        cardioEdits[idx] = Pair(distM, speedK)
+                    },
+                    referenceSpeedKmh = detail?.exerciseTypes?.firstOrNull { it.referenceSpeedKmh != null }?.referenceSpeedKmh,
                     colors = colors
                 )
                 1 -> TechniqueTab(detail = detail, colors = colors)
@@ -228,9 +245,11 @@ fun WorkoutExerciseSheet(
                     onClick = {
                         val intervals = (0 until block.setsCount).map { i ->
                             val (r, w, d) = circleEdits[i] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
-                            IntervalRequest(reps = r, weightKg = w, durationSeconds = d)
+                            val (distM, speedK) = cardioEdits[i] ?: Pair(entry.distanceMeters, entry.speedKmh)
+                            IntervalRequest(reps = r, weightKg = w, durationSeconds = d, distanceMeters = distM, speedKmh = speedK)
                         }
                         val first = circleEdits[0] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
+                        val (firstDistM, firstSpeedK) = cardioEdits[0] ?: Pair(entry.distanceMeters, entry.speedKmh)
                         onSave(first.first, first.second, first.third, entry.restAfterCurrentEntrySeconds, intervals)
                     },
                     modifier = Modifier.weight(1f).height(52.dp),
@@ -326,6 +345,9 @@ private fun SetsTab(
     onSetSelect: (Int) -> Unit,
     circleEdits: Map<Int, Triple<Int?, Float?, Int?>>,
     onCircleEdit: (idx: Int, reps: Int?, weight: Float?, duration: Int?) -> Unit,
+    cardioEdits: Map<Int, Pair<Float?, Float?>> = emptyMap(),
+    onCardioEdit: (idx: Int, distanceMeters: Float?, speedKmh: Float?) -> Unit = { _, _, _ -> },
+    referenceSpeedKmh: Float? = null,
     colors: AppColors
 ) {
     val isMultiExercise = block.exerciseEntries.size > 1
@@ -335,14 +357,23 @@ private fun SetsTab(
         stringResource(R.string.exercise_sets_context, block.name ?: "Block", block.setsCount)
     val restLabel = stringResource(R.string.exercise_rest_between, formatRestShort(block.restBetweenSetsSeconds))
     val isTimeBased = entry.durationSeconds != null && entry.reps == null
+    // Cardio with distance: has referenceSpeedKmh defined in its exercise type
+    val isCardioWithDistance = referenceSpeedKmh != null || entry.distanceMeters != null
 
     val current = circleEdits[selectedSetIndex] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
     val currentReps = current.first
     val currentWeight = current.second
     val currentDuration = current.third
+    val currentCardioPair = cardioEdits[selectedSetIndex] ?: Pair(entry.distanceMeters, entry.speedKmh)
+    val currentDistM = currentCardioPair.first
+    val currentSpeedKmh = currentCardioPair.second
 
     // "Make all same" visibility
-    val allSame = if (isTimeBased) {
+    val allSame = if (isTimeBased && isCardioWithDistance) {
+        (0 until block.setsCount).all {
+            circleEdits[it]?.third == currentDuration && cardioEdits[it]?.first == currentDistM
+        }
+    } else if (isTimeBased) {
         (0 until block.setsCount).all { circleEdits[it]?.third == currentDuration }
     } else {
         (0 until block.setsCount).all {
@@ -381,6 +412,8 @@ private fun SetsTab(
                 val tileReps = tile.first
                 val tileWeight = tile.second
                 val tileDuration = tile.third
+                val tileCardio = cardioEdits[idx] ?: Pair(entry.distanceMeters, entry.speedKmh)
+                val tileDistM = tileCardio.first
 
                 Column(
                     modifier = Modifier
@@ -397,7 +430,18 @@ private fun SetsTab(
                         color = if (isSelected) colors.background.copy(alpha = 0.6f) else colors.textSecondary
                     )
                     Spacer(Modifier.height(4.dp))
-                    if (isTimeBased) {
+                    if (isTimeBased && isCardioWithDistance) {
+                        Text(
+                            text = formatDurationShort(tileDuration ?: 0),
+                            style = NumDisplayMedium,
+                            color = if (isSelected) colors.background else colors.onBackground
+                        )
+                        Text(
+                            text = if (tileDistM != null) "${String.format("%.1f", tileDistM / 1000f)} км" else "— км",
+                            fontSize = 12.sp,
+                            color = if (isSelected) colors.background.copy(alpha = 0.6f) else colors.textSecondary
+                        )
+                    } else if (isTimeBased) {
                         Text(
                             text = "${tileDuration ?: "—"}",
                             style = NumDisplayMedium,
@@ -427,7 +471,95 @@ private fun SetsTab(
         Spacer(Modifier.height(Dimens.xl))
 
         // Editor
-        if (isTimeBased) {
+        if (isTimeBased && isCardioWithDistance) {
+            // Cardio with distance: time + distance, computed pace shown below
+            val computedPace: String? = if (currentDuration != null && currentDuration > 0 && currentDistM != null && currentDistM > 0) {
+                val distKm = currentDistM / 1000f
+                val durationMin = currentDuration / 60f
+                val paceMinPerKm = durationMin / distKm
+                val paceMin = paceMinPerKm.toInt()
+                val paceSec = ((paceMinPerKm - paceMin) * 60).toInt()
+                "$paceMin:${paceSec.toString().padStart(2, '0')} мин/км"
+            } else null
+            val hasOldDataOnly = entry.distanceMeters == null && entry.durationSeconds != null
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.screenH),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.md)
+            ) {
+                // Time column
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Radius.card))
+                        .background(colors.surface)
+                        .padding(Dimens.base),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Время", fontSize = 13.sp, color = colors.textSecondary)
+                    Spacer(Modifier.height(Dimens.sm))
+                    Text(
+                        text = formatDurationShort(currentDuration ?: 0),
+                        style = NumDisplayLarge,
+                        color = colors.onBackground
+                    )
+                    Spacer(Modifier.height(Dimens.md))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm)) {
+                        StepperButton(label = "−", modifier = Modifier.weight(1f)) {
+                            onCircleEdit(selectedSetIndex, null, null, ((currentDuration ?: 0) - 30).coerceAtLeast(0))
+                        }
+                        StepperButton(label = "+", modifier = Modifier.weight(1f)) {
+                            onCircleEdit(selectedSetIndex, null, null, (currentDuration ?: 0) + 30)
+                        }
+                    }
+                }
+                // Distance column
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Radius.card))
+                        .background(colors.surface)
+                        .padding(Dimens.base),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Дистанция, км", fontSize = 13.sp, color = colors.textSecondary)
+                    Spacer(Modifier.height(Dimens.sm))
+                    Text(
+                        text = if (currentDistM != null) String.format("%.1f", currentDistM / 1000f) else "—",
+                        style = NumDisplayLarge,
+                        color = colors.onBackground
+                    )
+                    Spacer(Modifier.height(Dimens.md))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm)) {
+                        StepperButton(label = "−", modifier = Modifier.weight(1f)) {
+                            onCardioEdit(selectedSetIndex, ((currentDistM ?: 0f) - 500f).coerceAtLeast(0f), currentSpeedKmh)
+                        }
+                        StepperButton(label = "+", modifier = Modifier.weight(1f)) {
+                            onCardioEdit(selectedSetIndex, (currentDistM ?: 0f) + 500f, currentSpeedKmh)
+                        }
+                    }
+                }
+            }
+            if (computedPace != null) {
+                Spacer(Modifier.height(Dimens.sm))
+                Text(
+                    text = "Темп: $computedPace",
+                    fontSize = 13.sp,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = Dimens.screenH)
+                )
+            }
+            if (hasOldDataOnly) {
+                Spacer(Modifier.height(Dimens.sm))
+                Text(
+                    text = "Укажи дистанцию, чтобы посчитать нагрузку",
+                    fontSize = 13.sp,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = Dimens.screenH)
+                )
+            }
+        } else if (isTimeBased) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -900,6 +1032,12 @@ private fun ReplaceExerciseSheet(
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+private fun formatDurationShort(seconds: Int): String {
+    val m = seconds / 60
+    val s = seconds % 60
+    return if (m > 0) "${m}:${s.toString().padStart(2, '0')}" else "${s}с"
+}
 
 private fun formatRestShort(seconds: Int): String {
     if (seconds <= 0) return "0с"
