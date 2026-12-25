@@ -279,6 +279,7 @@
     <string name="player_round_label">Круг</string>
     <string name="player_continue_btn">Продолжить</string>
     <string name="player_finish_workout">Завершить тренировку</string>
+    <string name="player_of_label">из</string>
 
     <!-- Session History Screen -->
     <string name="history_title">История тренировок</string>

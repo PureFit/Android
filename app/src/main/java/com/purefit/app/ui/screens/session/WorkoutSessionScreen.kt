@@ -49,6 +49,34 @@ private val motivationalMessages = listOf(
     "Don't stop now!", "Crushing it!", "Stay strong!", "One more set!", "You've got this!"
 )
 
+// ── Shared exercise image box ─────────────────────────────────────────────────
+
+@Composable
+private fun ExerciseImageBox(
+    imageUrl: String?,
+    name: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(28.dp))
+            .background(if (imageUrl.isNullOrBlank()) Color(0xFF1F231B) else Color.White),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!imageUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(imageUrl).crossfade(150).build(),
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+            )
+        } else {
+            Icon(Icons.Default.FitnessCenter, null, tint = Color(0xFF8A9980), modifier = Modifier.size(64.dp))
+        }
+    }
+}
+
 // ── Entry point ───────────────────────────────────────────────────────────────
 
 @Composable
@@ -318,7 +346,7 @@ private fun ActivePhase(
             val exStep = phase.step as? WorkoutStep.Exercise
             val blockName = exStep?.block?.name?.takeIf { it.isNotBlank() }
                 ?: stringResource(R.string.session_block_label)
-            "$blockName, ${stringResource(R.string.player_round_label)} ${exStep?.setNumber ?: 1} ${stringResource(R.string.player_next_label)} ${exStep?.totalSets ?: 1}"
+            "$blockName · ${stringResource(R.string.player_round_label)} ${exStep?.setNumber ?: 1} ${stringResource(R.string.player_of_label)} ${exStep?.totalSets ?: 1}"
         }
         else -> formatTime(phase.elapsedSeconds)
     }
@@ -353,7 +381,8 @@ private fun ActivePhase(
                 totalExerciseCount = phase.totalExerciseCount,
                 completedExerciseCount = phase.completedExerciseCount,
                 onColor = onColor,
-                onSurface = onSurface
+                onSurface = onSurface,
+                isLimeBg = bgColor == WLime
             )
 
             // Content area
@@ -489,14 +518,14 @@ private fun PlayerTopBar(
             Icon(Icons.Default.List, contentDescription = null, tint = onColor, modifier = Modifier.size(20.dp))
         }
 
-        // Center: timer or context text
+        // Center: timer or context text (allow 2 lines for long block names)
         Text(
             text = centerText,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = onColor,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
@@ -524,9 +553,15 @@ private fun PlayerProgressBar(
     totalExerciseCount: Int,
     completedExerciseCount: Int,
     onColor: Color,
-    onSurface: Color
+    onSurface: Color,
+    isLimeBg: Boolean = false
 ) {
     if (totalExerciseCount <= 0) return
+    // On lime background: done/current = dark #12160A, future = #A9CD16 (visible on lime)
+    // On dark background: done/current = lime, future = surfaceVariant
+    val doneColor    = if (isLimeBg) Color(0xFF12160A) else WLime
+    val currentColor = if (isLimeBg) Color(0xFF12160A) else onColor
+    val futureColor  = if (isLimeBg) Color(0xFFA9CD16) else onSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -536,9 +571,9 @@ private fun PlayerProgressBar(
     ) {
         repeat(totalExerciseCount) { i ->
             val color = when {
-                i < completedExerciseCount -> WLime
-                i == completedExerciseCount -> onColor
-                else -> onSurface
+                i < completedExerciseCount  -> doneColor
+                i == completedExerciseCount -> currentColor
+                else                        -> futureColor
             }
             Box(
                 modifier = Modifier
@@ -589,27 +624,11 @@ private fun RepsContent(
             .padding(horizontal = 16.dp)
     ) {
         // GIF card (~40% screen height)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.4f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.card)
-        ) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl).crossfade(true).build(),
-                    contentDescription = name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FitnessCenter, null, tint = colors.textSecondary, modifier = Modifier.size(64.dp))
-                }
-            }
-        }
+        ExerciseImageBox(
+            imageUrl = imageUrl,
+            name = name,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.4f)
+        )
 
         Spacer(Modifier.height(12.dp))
 
@@ -801,27 +820,11 @@ private fun PrepContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // GIF card (~35% height)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.35f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.card)
-        ) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl).crossfade(true).build(),
-                    contentDescription = name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FitnessCenter, null, tint = colors.textSecondary, modifier = Modifier.size(64.dp))
-                }
-            }
-        }
+        ExerciseImageBox(
+            imageUrl = imageUrl,
+            name = name,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.35f)
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -934,28 +937,12 @@ private fun WorkContent(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // GIF card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.35f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White.copy(alpha = 0.15f))
-        ) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl).crossfade(true).build(),
-                    contentDescription = name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FitnessCenter, null, tint = Color.Black.copy(0.4f), modifier = Modifier.size(64.dp))
-                }
-            }
-        }
+        // GIF card — white box on green background blends cleanly
+        ExerciseImageBox(
+            imageUrl = imageUrl,
+            name = name,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.35f)
+        )
 
         Spacer(Modifier.height(12.dp))
 
@@ -1071,27 +1058,11 @@ private fun WorkDoneContent(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.35f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White.copy(alpha = 0.15f))
-        ) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl).crossfade(true).build(),
-                    contentDescription = name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FitnessCenter, null, tint = Color.Black.copy(0.4f), modifier = Modifier.size(64.dp))
-                }
-            }
-        }
+        ExerciseImageBox(
+            imageUrl = imageUrl,
+            name = name,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.35f)
+        )
 
         Spacer(Modifier.height(12.dp))
 
@@ -1176,27 +1147,11 @@ private fun WorkPausedContent(
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.35f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.card)
-        ) {
-            if (!imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl).crossfade(true).build(),
-                    contentDescription = name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.FitnessCenter, null, tint = colors.textSecondary, modifier = Modifier.size(64.dp))
-                }
-            }
-        }
+        ExerciseImageBox(
+            imageUrl = imageUrl,
+            name = name,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.35f)
+        )
 
         Spacer(Modifier.height(12.dp))
 

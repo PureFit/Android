@@ -281,6 +281,7 @@
     <string name="player_round_label">Round</string>
     <string name="player_continue_btn">Continue</string>
     <string name="player_finish_workout">Finish Workout</string>
+    <string name="player_of_label">of</string>
 
     <!-- Session History Screen -->
     <string name="history_title">Workout History</string>
