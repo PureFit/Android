@@ -212,18 +212,6 @@ fun MainScreen(
             }
         }
 
-        if (showAchievements) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
-                AchievementsScreen(onBack = { showAchievements = false })
-            }
-        }
-
-        if (showHistory) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
-                SessionHistoryScreen(onBack = { showHistory = false })
-            }
-        }
-
         if (showPaywall) {
             Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
                 PaywallScreen(
@@ -249,9 +237,22 @@ fun MainScreen(
             }
         }
 
+        if (showAchievements) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                AchievementsScreen(onBack = { showAchievements = false })
+            }
+        }
+
         if (showSettings) {
             Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
                 SettingsScreen(onBack = { showSettings = false })
+            }
+        }
+
+        // History is opened from Profile — must render after Profile so it draws on top
+        if (showHistory) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                SessionHistoryScreen(onBack = { showHistory = false })
             }
         }
 

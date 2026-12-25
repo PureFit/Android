@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,14 +51,54 @@ class SessionHistoryViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    private val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    private val _hasMore = MutableStateFlow(true)
+    val hasMore: StateFlow<Boolean> = _hasMore
+
+    private var currentPage = 1
+    private val pageSize = 20
+
     init { load() }
 
     fun load() {
         viewModelScope.launch {
             _isLoading.value = true
-            val result = sessionRepository.getHistory(page = 1, pageSize = 50)
-            _sessions.value = result?.items ?: emptyList()
-            _isLoading.value = false
+            _error.value = null
+            currentPage = 1
+            try {
+                val result = sessionRepository.getHistory(page = currentPage, pageSize = pageSize)
+                val items = result?.items ?: emptyList()
+                _sessions.value = items.sortedByDescending { it.start }
+                _hasMore.value = items.size >= pageSize
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Ошибка загрузки"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun loadMore() {
+        if (_isLoadingMore.value || !_hasMore.value) return
+        viewModelScope.launch {
+            _isLoadingMore.value = true
+            try {
+                val result = sessionRepository.getHistory(page = currentPage + 1, pageSize = pageSize)
+                val newItems = result?.items ?: emptyList()
+                if (newItems.isNotEmpty()) {
+                    currentPage++
+                    _sessions.value = (_sessions.value + newItems).sortedByDescending { it.start }
+                }
+                _hasMore.value = newItems.size >= pageSize
+            } catch (_: Exception) {
+            } finally {
+                _isLoadingMore.value = false
+            }
         }
     }
 
@@ -69,13 +111,50 @@ class SessionHistoryViewModel(
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
+private sealed interface HistoryItem {
+    data class Header(val label: String) : HistoryItem
+    data class Session(val dto: TrainingSessionDto) : HistoryItem
+}
+
 @Composable
 fun SessionHistoryScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val viewModel: SessionHistoryViewModel = viewModel(factory = SessionHistoryViewModel.Factory(context))
     val sessions by viewModel.sessions.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+    val error by viewModel.error.collectAsState()
+    val hasMore by viewModel.hasMore.collectAsState()
     val colors = LocalAppColors.current
+
+    // Build grouped list: month headers + items (newest first)
+    val listItems: List<HistoryItem> = remember(sessions) {
+        val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
+        sessions.fold(mutableListOf<HistoryItem>() to null as String?) { (acc, lastMonth), session ->
+            val monthLabel = try {
+                val dt = OffsetDateTime.parse(session.start)
+                dt.format(monthFmt).replaceFirstChar { it.uppercase() }
+            } catch (_: Exception) { "" }
+            if (monthLabel != lastMonth && monthLabel.isNotEmpty()) {
+                acc.add(HistoryItem.Header(monthLabel))
+            }
+            acc.add(HistoryItem.Session(session))
+            acc to monthLabel
+        }.first
+    }
+
+    val listState = rememberLazyListState()
+
+    // Load more when near the end
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= listState.layoutInfo.totalItemsCount - 5
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore && !isLoading && !isLoadingMore && hasMore) viewModel.loadMore()
+    }
 
     Column(
         modifier = Modifier
@@ -83,7 +162,6 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
             .background(colors.background)
             .padding(top = 56.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,7 +169,7 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.history_title), tint = colors.onBackground)
+                Icon(Icons.Default.ArrowBack, contentDescription = null, tint = colors.onBackground)
             }
             Text(
                 stringResource(R.string.history_title),
@@ -105,6 +183,12 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
             isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Lime)
             }
+            error != null && sessions.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(error ?: "Ошибка", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { viewModel.load() }) { Text("Повторить") }
+                }
+            }
             sessions.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(48.dp))
@@ -112,12 +196,33 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
                 }
             }
             else -> LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(sessions, key = { it.id }) { session ->
-                    SessionHistoryCard(session = session, colors = colors)
+                listItems.forEach { item ->
+                    when (item) {
+                        is HistoryItem.Header -> item(key = "header_${item.label}") {
+                            Text(
+                                item.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
+                        }
+                        is HistoryItem.Session -> item(key = item.dto.id) {
+                            SessionHistoryCard(session = item.dto, colors = colors)
+                        }
+                    }
+                }
+                if (isLoadingMore) {
+                    item(key = "loading_more") {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Lime, strokeWidth = 2.dp)
+                        }
+                    }
                 }
             }
         }
@@ -151,12 +256,12 @@ private fun SessionHistoryCard(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(statusColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = statusColor, modifier = Modifier.size(22.dp))
+            Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = statusColor, modifier = Modifier.size(24.dp))
         }
 
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -164,7 +269,8 @@ private fun SessionHistoryCard(
                 session.trainingSetName.ifBlank { stringResource(R.string.history_default_name) },
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = colors.onBackground
+                color = colors.onBackground,
+                maxLines = 1
             )
             Text(
                 formatSessionDate(session.start),
