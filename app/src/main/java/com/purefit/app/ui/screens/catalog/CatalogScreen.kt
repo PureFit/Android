@@ -83,6 +83,26 @@ fun CatalogScreen(
         if (shouldLoadMore) viewModel.loadMore()
     }
 
+    // Prefetch images for the next 12 items beyond the visible area
+    val lastVisibleIndex by remember {
+        derivedStateOf { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+    }
+    LaunchedEffect(lastVisibleIndex) {
+        val prefetchStart = lastVisibleIndex + 1
+        val prefetchEnd = (prefetchStart + 12).coerceAtMost(catalog.exercises.size)
+        val imageLoader = coil.Coil.imageLoader(context)
+        for (i in prefetchStart until prefetchEnd) {
+            val url = catalog.exercises.getOrNull(i)?.gifUrl?.takeIf { it.isNotBlank() } ?: continue
+            imageLoader.enqueue(
+                coil.request.ImageRequest.Builder(context)
+                    .data(url)
+                    .memoryCacheKey(url)
+                    .diskCacheKey(url)
+                    .build()
+            )
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -563,14 +583,17 @@ private fun ExerciseCard(
                 .height(140.dp)
                 .background(Color.White)
         ) {
+            // No placeholder — white background visible during load, no gray-square jump.
+            // Error shows dumbbell icon.
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(exercise.gifUrl?.takeIf { it.isNotBlank() })
-                    .crossfade(true)
+                    .crossfade(120)
+                    .memoryCacheKey(exercise.gifUrl)
+                    .diskCacheKey(exercise.gifUrl)
                     .build(),
                 contentDescription = displayName,
                 contentScale = ContentScale.Fit,
-                placeholder = painterResource(R.drawable.ic_exercise_placeholder),
                 error = painterResource(R.drawable.ic_exercise_placeholder),
                 modifier = Modifier.fillMaxSize()
             )
