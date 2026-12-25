@@ -841,13 +841,13 @@ private fun MuscleRecoveryCard(
             val grouped: Map<String, WorkloadStatDto> = stats
                 .groupBy { MuscleSvgMap.getGroup(it.name) }
                 .mapValues { (_, groupStats) ->
-                    groupStats.minBy { hoursElapsed(it.lastUpdatedAt) }
+                    groupStats.minByOrNull { com.purefit.app.ui.components.RecoveryCalculator.readiness(it) }!!
                 }
 
             val restingGroups = grouped
-                .filterValues { hoursElapsed(it.lastUpdatedAt) < it.recoveryHoursMin }
+                .filterValues { com.purefit.app.ui.components.RecoveryCalculator.readiness(it) < com.purefit.app.ui.components.RecoveryCalculator.Config.READY_THRESHOLD }
                 .entries
-                .sortedBy { (_, stat) -> hoursElapsed(stat.lastUpdatedAt) }
+                .sortedBy { (_, stat) -> com.purefit.app.ui.components.RecoveryCalculator.readiness(stat) }
 
             val readinessText = when {
                 restingGroups.isEmpty() -> "Всё восстановлено"

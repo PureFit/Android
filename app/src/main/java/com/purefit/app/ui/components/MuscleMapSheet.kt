@@ -93,10 +93,9 @@ fun buildRecoverySvgColors(stats: List<WorkloadStatDto>): Map<String, String> {
     val grouped = stats.groupBy { MuscleSvgMap.getGroup(it.name) }
     return buildMap {
         for ((group, groupStats) in grouped) {
-            val worst = groupStats.minBy { hoursElapsedMM(it.lastUpdatedAt) }
-            val h = hoursElapsedMM(worst.lastUpdatedAt)
-            val pct = (h.toFloat() / worst.recoveryHoursMin * 100f).coerceIn(0f, 100f)
-            val color = recoveryHex(pct)
+            val worst = groupStats.minByOrNull { RecoveryCalculator.readiness(it) } ?: continue
+            val pct = RecoveryCalculator.readiness(worst)
+            val color = RecoveryCalculator.svgColor(pct)
             GROUP_TO_SVG_IDS[group]?.forEach { put(it, color) }
         }
     }
@@ -104,33 +103,20 @@ fun buildRecoverySvgColors(stats: List<WorkloadStatDto>): Map<String, String> {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-private fun hoursElapsedMM(lastUpdatedAt: String): Long = try {
-    val updated = java.time.Instant.parse(lastUpdatedAt)
-    java.time.Duration.between(updated, java.time.Instant.now()).toHours()
-} catch (_: Exception) { 0L }
-
-private fun recoveryHex(pct: Float): String = when {
-    pct >= 85f -> "#CCF71A"
-    pct >= 60f -> "#FFC24A"
-    else       -> "#FF7A3D"
-}
-
 private fun computeRecoveryRows(stats: List<WorkloadStatDto>): List<GroupEntry> {
     val grouped = stats.groupBy { MuscleSvgMap.getGroup(it.name) }
     return GROUP_TO_SVG_IDS.keys.mapNotNull { group ->
         val gs = grouped[group] ?: return@mapNotNull null
-        val worst = gs.minBy { hoursElapsedMM(it.lastUpdatedAt) }
-        val h = hoursElapsedMM(worst.lastUpdatedAt)
-        val pct = (h.toFloat() / worst.recoveryHoursMin * 100f).coerceIn(0f, 100f)
+        val worst = gs.minByOrNull { RecoveryCalculator.readiness(it) } ?: return@mapNotNull null
+        val pct = RecoveryCalculator.readiness(worst)
         val (statusText, statusColor, barColor) = when {
-            pct >= 85f -> Triple("готово",   MuscleReady,  MuscleReady)
-            pct >= 60f -> Triple("почти",    MuscleMedium, MuscleMedium)
-            else       -> Triple("отдыхает", MuscleRest,   MuscleRest)
+            pct >= RecoveryCalculator.Config.READY_THRESHOLD    -> Triple("готово",   MuscleReady,  MuscleReady)
+            pct >= RecoveryCalculator.Config.PARTIAL_THRESHOLD  -> Triple("почти",    MuscleMedium, MuscleMedium)
+            else                                                 -> Triple("отдыхает", MuscleRest,   MuscleRest)
         }
         val kids = if (gs.size > 1) {
             gs.map { s ->
-                val ch = hoursElapsedMM(s.lastUpdatedAt)
-                val cp = (ch.toFloat() / s.recoveryHoursMin * 100f).coerceIn(0f, 100f)
+                val cp = RecoveryCalculator.readiness(s)
                 MuscleSvgMap.getRuName(s.name) to cp.toInt()
             }.sortedBy { it.second }
         } else null

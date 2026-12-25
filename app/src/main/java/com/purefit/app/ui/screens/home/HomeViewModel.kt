@@ -238,13 +238,8 @@ class HomeViewModel(
             _muscleStats.value = muscleOnly
             if (muscleOnly.isNotEmpty()) {
                 val percentMap = muscleOnly.associate { stat ->
-                    val hoursElapsed = try {
-                        val updated = java.time.Instant.parse(stat.lastUpdatedAt)
-                        java.time.Duration.between(updated, java.time.Instant.now()).toHours()
-                    } catch (_: Exception) { 0L }
-                    // Use recoveryHoursMin as threshold: SVG shows 0% exactly when text shows "Ready"
-                    val recoveryFraction = (hoursElapsed.toFloat() / stat.recoveryHoursMin).coerceIn(0f, 1f)
-                    stat.name to ((1f - recoveryFraction) * 100f)
+                    // Exponential recovery: readiness = 100 - (100 - readiness_after) × 0.5^(h/24)
+                    stat.name to com.purefit.app.ui.components.RecoveryCalculator.readiness(stat)
                 }
                 _muscleSvg.value = exerciseRepository.getMuscleSvgByPercentages(percentMap)
             }
