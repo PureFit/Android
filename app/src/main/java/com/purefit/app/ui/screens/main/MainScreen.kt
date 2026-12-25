@@ -198,7 +198,10 @@ fun MainScreen(
                         setDetailRefreshTrigger = setDetailRefreshTrigger
                     )
                     "AI"      -> AiTrainerScreen()
-                    "Social"  -> SocialScreen(onViewProfile = onViewUserProfile)
+                    "Social"  -> SocialScreen(
+                        onViewProfile = onViewUserProfile,
+                        onOpenSet = { openSetDetailId = it }
+                    )
                 }
             }
         }

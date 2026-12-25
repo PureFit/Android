@@ -134,7 +134,7 @@ fun SocialScreen(
             ) {
                 // Staggered top cards
                 if (board.isNotEmpty()) {
-                    item { StaggeredLeaderboard(board.take(2)) }
+                    item { StaggeredLeaderboard(board.take(2), onViewProfile) }
                 }
                 // Rest of leaderboard (rank 3+)
                 if (board.size > 2) {
@@ -196,6 +196,7 @@ fun SocialScreen(
                     items(feed, key = { "${it.userId}_${it.occurredAt}" }) { activity ->
                         ActivityFeedItem(
                             activity = activity,
+                            onViewProfile = { onViewProfile(activity.userId) },
                             onOpenSet = { activity.setId?.let { onOpenSet(it) } },
                             modifier = Modifier.padding(horizontal = 24.dp)
                         )
@@ -228,7 +229,7 @@ private fun PillTab(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>) {
+private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>, onViewProfile: (String) -> Unit) {
     if (entries.isEmpty()) return
     val colors = LocalAppColors.current
     Row(
@@ -241,6 +242,7 @@ private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>) {
         LeaderboardBigCard(
             entry = entries[0],
             isLime = true,
+            onClick = { onViewProfile(entries[0].userId) },
             modifier = Modifier.weight(1.1f)
         )
         if (entries.size > 1) {
@@ -249,6 +251,7 @@ private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>) {
             LeaderboardBigCard(
                 entry = entries[1],
                 isLime = false,
+                onClick = { onViewProfile(entries[1].userId) },
                 modifier = Modifier
                     .weight(1f)
                     .padding(top = 24.dp)
@@ -261,6 +264,7 @@ private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>) {
 private fun LeaderboardBigCard(
     entry: LeaderboardEntryDto,
     isLime: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppColors.current
@@ -272,6 +276,7 @@ private fun LeaderboardBigCard(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
+            .clickable(onClick = onClick)
             .padding(16.dp)
     ) {
         // Rank top-right
@@ -334,6 +339,7 @@ private fun LeaderboardListRow(
 @Composable
 private fun ActivityFeedItem(
     activity: FriendActivityDto,
+    onViewProfile: () -> Unit,
     onOpenSet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -346,6 +352,7 @@ private fun ActivityFeedItem(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.card)
+                .clickable(onClick = onViewProfile)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -365,8 +372,14 @@ private fun ActivityFeedItem(
                 .background(colors.card)
                 .padding(12.dp)
         ) {
-            // User row
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // User row — tapping avatar/name opens profile (min 48dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(onClick = onViewProfile),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 AvatarCircle(activity.username, activity.avatarUrl, size = 32)
                 Spacer(Modifier.width(10.dp))
                 Column {
