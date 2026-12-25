@@ -615,7 +615,8 @@ private fun RepsContent(
     val nextHint = nextExStep?.let { next ->
         val nextName = exerciseNames[next.entry.exerciseId] ?: "Exercise"
         val params = buildNextParams(next)
-        "${stringResource(R.string.player_next_label)}: $nextName$params"
+        val paramsStr = if (params.isNotBlank()) " · $params" else ""
+        "${stringResource(R.string.player_next_label)}: $nextName$paramsStr"
     }
 
     Column(
@@ -1232,138 +1233,147 @@ private fun RestContent(
     onSurface: Color
 ) {
     val colors = LocalAppColors.current
-    // Next step info
     val nextExStep = allSteps
         .drop(currentStepIndex + 1)
         .filterIsInstance<WorkoutStep.Exercise>()
         .firstOrNull()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(16.dp))
-
-        // "Отдых" label
-        Text(
-            stringResource(R.string.player_rest_label),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = onColor,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        // Large timer
-        Text(
-            text = formatTime(secondsLeft),
-            style = MonoDisplayLarge,
-            color = onColor,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        // Adjust buttons
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(onSurface)
-                    .clickable { onAdjustRest(-15) }
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("−15 с", color = onColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(onSurface)
-                    .clickable { onAdjustRest(15) }
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("+15 с", color = onColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
+    // Blue fill fraction — starts at 1 (full), ends at ~0.1 (just above Next card)
+    val fillFraction by remember(secondsLeft, step.totalSeconds) {
+        derivedStateOf {
+            if (step.totalSeconds > 0)
+                (secondsLeft.toFloat() / step.totalSeconds).coerceIn(0.1f, 1f)
+            else 0.1f
         }
+    }
 
-        Spacer(Modifier.height(24.dp))
+    // Animate the fill fraction changes
+    val animatedFill by animateFloatAsState(
+        targetValue = fillFraction,
+        animationSpec = tween(durationMillis = 1000),
+        label = "restFill"
+    )
 
-        // Preview card for next exercise
-        if (nextExStep != null) {
-            val nextName = exerciseNames[nextExStep.entry.exerciseId] ?: "Exercise"
-            val params = buildNextParams(nextExStep)
-            val setLabel = if (nextExStep.block.exerciseEntries.size > 1) {
-                "${stringResource(R.string.player_round_label)} ${nextExStep.setNumber}"
-            } else {
-                "${stringResource(R.string.player_next_label)}, ${stringResource(R.string.session_set_of)} ${nextExStep.setNumber}"
-            }
+    // Timer color: dark text on blue bg
+    val timerColor = Color(0xFF0A1420)
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.card),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val imgUrl = exerciseImages[nextExStep.entry.exerciseId]
-                    if (!imgUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(imgUrl).crossfade(true).build(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(Icons.Default.FitnessCenter, null, tint = colors.textSecondary, modifier = Modifier.size(32.dp))
-                    }
-                }
-                Column {
-                    Text(setLabel, fontSize = 11.sp, color = colors.textSecondary)
-                    Text(nextName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (params.isNotBlank()) {
-                        Text(params.trim(), fontSize = 12.sp, color = colors.textSecondary, maxLines = 1)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        // Skip button
-        Button(
-            onClick = onSkip,
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Blue fill — behind everything, animates down from top
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant, contentColor = colors.onBackground)
-        ) {
-            Text(
-                "${stringResource(R.string.player_skip_rest)} >",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+                .fillMaxHeight(animatedFill)
+                .align(Alignment.TopCenter)
+                .background(WRest)
+        )
 
-        Spacer(Modifier.height(16.dp))
-        Spacer(Modifier.navigationBarsPadding())
+        // Content on top of the fill
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(8.dp))
+
+            // "Отдых" label
+            Text(
+                stringResource(R.string.player_rest_label),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = timerColor,
+                textAlign = TextAlign.Center
+            )
+
+            // Giant timer — Sofia Sans Extra Condensed 210sp
+            Text(
+                text = formatTime(secondsLeft),
+                style = com.purefit.app.ui.theme.NumHero,
+                color = timerColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false
+            )
+
+            // Adjust buttons: −15 с / +15 с  (104×56dp as spec)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF0A1420).copy(alpha = 0.12f))
+                        .clickable { onAdjustRest(-15) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("−15 с", color = timerColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    modifier = Modifier
+                        .width(104.dp)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF0A1420).copy(alpha = 0.12f))
+                        .clickable { onAdjustRest(15) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+15 с", color = timerColor, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            // "Next" preview card — anchored above Skip button
+            if (nextExStep != null) {
+                val nextName = exerciseNames[nextExStep.entry.exerciseId] ?: "Exercise"
+                val params = buildNextParams(nextExStep)
+                val setLabel = if (nextExStep.block.exerciseEntries.size > 1) {
+                    "${stringResource(R.string.player_round_label)} ${nextExStep.setNumber} ${stringResource(R.string.player_of_label)} ${nextExStep.totalSets}"
+                } else {
+                    "${stringResource(R.string.player_next_label)}, ${stringResource(R.string.session_set_of)} ${nextExStep.setNumber}"
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.surfaceVariant)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExerciseImageBox(
+                        imageUrl = exerciseImages[nextExStep.entry.exerciseId],
+                        name = nextName,
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Column {
+                        Text(setLabel, fontSize = 11.sp, color = colors.textSecondary)
+                        Text(nextName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (params.isNotBlank()) {
+                            Text(params.trim(), fontSize = 12.sp, color = colors.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+            }
+
+            // Skip button
+            Button(
+                onClick = onSkip,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant, contentColor = colors.onBackground)
+            ) {
+                Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.player_skip_rest), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding())
+        }
     }
 }
 
@@ -2111,12 +2121,16 @@ private fun formatSummaryDuration(seconds: Int): String {
 
 private fun buildNextParams(step: WorkoutStep.Exercise): String {
     val entry = step.entry
-    val parts = buildList {
-        entry.reps?.let { add("${it} повт") }
-        entry.durationSeconds?.let { add("${it}с") }
-        entry.weightKg?.let { add("${it.toInt()} кг") }
+    return when {
+        // weight + reps: "100 кг × 12"
+        entry.weightKg != null && entry.reps != null ->
+            "${entry.weightKg.toInt()} кг × ${entry.reps}"
+        // reps only: "12 раз"
+        entry.reps != null -> "${entry.reps} раз"
+        // duration only: "40 сек"
+        entry.durationSeconds != null -> "${entry.durationSeconds} сек"
+        else -> ""
     }
-    return if (parts.isNotEmpty()) ", ${parts.joinToString(", ")}" else ""
 }
 
 // Extension to get a stable key for step remember
