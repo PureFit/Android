@@ -282,21 +282,43 @@ fun TrainingSetDetailScreen(
                     .padding(bottom = paddingValues.calculateBottomPadding())
             ) {
                 // ── Hero image ─────────────────────────────────────────────────
-                val heroUrl = s.imageUrl?.takeIf { it.isNotBlank() } ?: firstExerciseImageUrl
+                // s.imageUrl = workout photo (crop to fill); fallback = exercise GIF (fit, white bg)
+                val workoutPhotoUrl = s.imageUrl?.takeIf { it.isNotBlank() }
+                val gifFallbackUrl = firstExerciseImageUrl
+                val heroIsPhoto = workoutPhotoUrl != null
+                val heroUrl = workoutPhotoUrl ?: gifFallbackUrl
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(280.dp)
                         .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                        .background(Color.White)
+                        .background(if (heroIsPhoto) Color(0xFF1F231B) else Color.White)
                 ) {
                     if (heroUrl != null) {
                         AsyncImage(
                             model = ImageRequest.Builder(context).data(heroUrl).crossfade(true).build(),
                             contentDescription = null,
-                            contentScale = ContentScale.Fit,
+                            contentScale = if (heroIsPhoto) ContentScale.Crop else ContentScale.Fit,
+                            alignment = if (heroIsPhoto) Alignment.TopCenter else Alignment.Center,
                             modifier = Modifier.fillMaxSize()
                         )
+                        // Subtle gradient at top so back button and status bar stay readable
+                        if (heroIsPhoto) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(80.dp)
+                                    .align(Alignment.TopStart)
+                                    .background(
+                                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Black.copy(alpha = 0.35f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                        }
                     }
                 }
 
@@ -581,7 +603,8 @@ fun TrainingSetDetailScreen(
 
                 }
 
-                Spacer(Modifier.height(16.dp))
+                // Extra spacer so last content clears the bottom bar
+                Spacer(Modifier.height(24.dp))
             }
 
             // ── Fixed top bar ──────────────────────────────────────────────────
