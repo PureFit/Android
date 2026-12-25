@@ -10,10 +10,15 @@ val LimeDark   = Color(0xFF4E6300)   // обратная совместимос�
 val Error      = Color(0xFFFF4D4D)
 val Success    = Color(0xFF4CAF50)
 
-// ── Мышцы ─────────────────────────────────────────────────────────
-val MuscleReady   = Color(0xFFCCF71A)   // готовы
+// ── Мышцы — восстановление ────────────────────────────────────────
+val MuscleReady   = Color(0xFFCCF71A)   // готовы (лайм)
 val MuscleMedium  = Color(0xFFFFC24A)   // средне
-val MuscleRest    = Color(0xFFFF7A3D)   // отдыхают
+val MuscleRest    = Color(0xFFFF7A3D)   // отдыхают (оранжевый)
+
+// ── Мышцы — нагрузка (жёлтый → оранжевый → красный) ──────────────
+val LoadLow    = Color(0xFFFFD84A)   // слабая нагрузка
+val LoadMedium = Color(0xFFFF8A2A)   // средняя нагрузка
+val LoadHigh   = Color(0xFFF23A2E)   // максимальная нагрузка
 
 // ── Экран отдыха ──────────────────────────────────────────────────
 val RestBlue      = Color(0xFF7DB8FF)

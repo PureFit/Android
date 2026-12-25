@@ -143,6 +143,20 @@ private fun computeRecoveryRows(stats: List<WorkloadStatDto>): List<GroupEntry> 
     }.sortedBy { it.displayPercent }
 }
 
+/** Compute load bar color relative to the most-loaded group (max = red always). */
+private fun loadColor(fraction: Float): Color = when {
+    fraction >= 0.75f -> LoadHigh
+    fraction >= 0.4f  -> LoadMedium
+    else              -> LoadLow
+}
+
+/** Same as loadColor but returns hex string for SVG injection. */
+private fun loadHex(fraction: Float): String = when {
+    fraction >= 0.75f -> "#F23A2E"
+    fraction >= 0.4f  -> "#FF8A2A"
+    else              -> "#FFD84A"
+}
+
 private fun computeLoadRows(percentages: Map<String, Float>): List<GroupEntry> {
     val grouped = mutableMapOf<String, MutableList<Pair<String, Float>>>()
     for ((muscleName, pct) in percentages) {
@@ -162,7 +176,8 @@ private fun computeLoadRows(percentages: Map<String, Float>): List<GroupEntry> {
     }.sortedByDescending { it.total }
     val maxPct = rows.firstOrNull()?.total ?: return emptyList()
     return rows.map { r ->
-        val barColor = if (r.total >= maxPct * 0.55f) MuscleReady else MuscleMedium
+        val fraction = if (maxPct > 0) r.total / maxPct else 0f
+        val barColor = loadColor(fraction)
         GroupEntry(
             groupName = r.group, displayPercent = r.total.toInt(),
             barFraction = (r.total / 100f).coerceIn(0f, 1f), barColor = barColor,
@@ -180,8 +195,8 @@ private fun buildLoadSvgColors(percentages: Map<String, Float>): Map<String, Str
     val maxPct = grouped.values.maxOrNull() ?: 0f
     return buildMap {
         for ((group, pct) in grouped) {
-            val color = if (maxPct > 0 && pct >= maxPct * 0.55f) "#CCF71A" else "#FFC24A"
-            GROUP_TO_SVG_IDS[group]?.forEach { put(it, color) }
+            val fraction = if (maxPct > 0) pct / maxPct else 0f
+            GROUP_TO_SVG_IDS[group]?.forEach { put(it, loadHex(fraction)) }
         }
     }
 }
@@ -356,7 +371,7 @@ fun MuscleMapSheet(data: MuscleMapData, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .height(220.dp)
+                        .height(300.dp)
                 )
             } else {
                 Spacer(Modifier.height(16.dp))
