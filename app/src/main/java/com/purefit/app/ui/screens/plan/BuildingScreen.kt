@@ -65,7 +65,8 @@ import com.purefit.app.data.api.models.PlanStatusDto
 import com.purefit.app.data.api.models.PlanType
 import com.purefit.app.data.api.models.PlanWeekSkeletonDto
 import com.purefit.app.ui.theme.Lime
-import com.purefit.app.ui.theme.SofiaSansFamily
+import com.purefit.app.ui.theme.NumDisplayLarge
+import com.purefit.app.ui.theme.NumHeadline
 import kotlin.math.roundToInt
 
 // ── Шаги сборки ──────────────────────────────────────────────────────────────
@@ -199,11 +200,11 @@ fun BuildingScreen(
                     }
                     Text(
                         text = if (isReady) "План готов" else "Собираем план",
-                        fontFamily = SofiaSansFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 62.sp,
-                        lineHeight = 54.sp,  // 62 × 0.88
-                        color = Color(0xFFF2F4EC)
+                        style = NumDisplayLarge.copy(
+                            fontSize = 62.sp,
+                            lineHeight = 54.sp,
+                            color = Color(0xFFF2F4EC)
+                        )
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -520,11 +521,11 @@ private fun WeekBarColumn(
         // Процент над столбиком (Sofia Sans 24sp 800)
         Text(
             text = "${week.loadPercent}%",
-            fontFamily = SofiaSansFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 24.sp,
-            lineHeight = 24.sp,
-            color = Color(0xFFF2F4EC),
+            style = NumHeadline.copy(
+                fontSize = 24.sp,
+                lineHeight = 24.sp,
+                color = Color(0xFFF2F4EC)
+            ),
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
@@ -688,11 +689,11 @@ private fun BuildingErrorContent(
         ) {
             Text(
                 text = "Не получилось",
-                fontFamily = SofiaSansFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 62.sp,
-                lineHeight = 54.sp,
-                color = Color(0xFFF2F4EC)
+                style = NumDisplayLarge.copy(
+                    fontSize = 62.sp,
+                    lineHeight = 54.sp,
+                    color = Color(0xFFF2F4EC)
+                )
             )
             Spacer(Modifier.height(10.dp))
             Text(

@@ -2,55 +2,47 @@ package com.purefit.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.purefit.app.R
 
-// ── Google Fonts провайдер ────────────────────────────────────────
-// Если шрифты не грузятся: Tools → More Fonts → выбери "Onest" →
-// Android Studio пересоздаст res/values/font_certs.xml с правильными сертами.
-private val fontProvider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage   = "com.google.android.gms",
-    certificates      = R.array.com_google_android_gms_fonts_certs
-)
-
-private val onestFont              = GoogleFont("Onest")
-private val sofiaSansCondensedFont = GoogleFont("Sofia Sans Extra Condensed")
-
-// ── Onest — основной шрифт интерфейса ────────────────────────────
+// ── Onest — основной шрифт интерфейса (локальные файлы) ──────────
 val OnestFamily = FontFamily(
-    Font(googleFont = onestFont, fontProvider = fontProvider, weight = FontWeight.Normal),
-    Font(googleFont = onestFont, fontProvider = fontProvider, weight = FontWeight.Medium),
-    Font(googleFont = onestFont, fontProvider = fontProvider, weight = FontWeight.SemiBold),
-    Font(googleFont = onestFont, fontProvider = fontProvider, weight = FontWeight.Bold),
-    Font(googleFont = onestFont, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
+    Font(R.font.onest_regular,   weight = FontWeight.Normal),
+    Font(R.font.onest_medium,    weight = FontWeight.Medium),
+    Font(R.font.onest_semibold,  weight = FontWeight.SemiBold),
+    Font(R.font.onest_bold,      weight = FontWeight.Bold),
+    Font(R.font.onest_extrabold, weight = FontWeight.ExtraBold),
 )
 
 // ── Sofia Sans Extra Condensed — крупные цифры и названия ────────
 val SofiaSansFamily = FontFamily(
-    Font(googleFont = sofiaSansCondensedFont, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
-    Font(googleFont = sofiaSansCondensedFont, fontProvider = fontProvider, weight = FontWeight.Bold),
+    Font(R.font.sofia_sans_extra_condensed_extrabold, weight = FontWeight.ExtraBold),
+    Font(R.font.sofia_sans_extra_condensed_extrabold, weight = FontWeight.Bold),
 )
 
 // ── Крупные числа (таймер, вес, повторы) — Sofia Sans ────────────
-/** 96–210 sp — гигантский таймер плеера */
+/** 210 sp — гигантский таймер отдыха/интервала */
 val NumHero = TextStyle(
     fontFamily    = SofiaSansFamily,
     fontWeight    = FontWeight.ExtraBold,
-    fontSize      = 120.sp,
-    lineHeight    = 120.sp,
-    letterSpacing = (-2).sp
+    fontSize      = 210.sp,
+    lineHeight    = (210 * 0.85).sp,
+    letterSpacing = 0.sp,
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim      = LineHeightStyle.Trim.Both
+    )
 )
-/** 48 sp — большой таймер / большая статистика */
+/** 60 sp — большое число в итогах / статистике */
 val NumDisplayLarge = TextStyle(
     fontFamily    = SofiaSansFamily,
     fontWeight    = FontWeight.ExtraBold,
-    fontSize      = 48.sp,
-    lineHeight    = 52.sp,
+    fontSize      = 60.sp,
+    lineHeight    = 60.sp,
     letterSpacing = (-1).sp
 )
 /** 36 sp — вес / повторы в плеере */
@@ -61,12 +53,28 @@ val NumDisplayMedium = TextStyle(
     lineHeight    = 40.sp,
     letterSpacing = (-0.5).sp
 )
-/** 24 sp — числа в карточках, отсчёт отдыха */
+/** 28 sp — числа в карточках, отсчёт отдыха */
 val NumHeadline = TextStyle(
     fontFamily    = SofiaSansFamily,
     fontWeight    = FontWeight.ExtraBold,
-    fontSize      = 24.sp,
-    lineHeight    = 28.sp
+    fontSize      = 28.sp,
+    lineHeight    = 32.sp
+)
+/** 50 sp — название тренировки на главной / в карточке */
+val NumWorkoutTitle = TextStyle(
+    fontFamily    = SofiaSansFamily,
+    fontWeight    = FontWeight.ExtraBold,
+    fontSize      = 50.sp,
+    lineHeight    = (50 * 0.9).sp,
+    letterSpacing = 0.sp
+)
+/** 36 sp — название тренировки в списке */
+val NumWorkoutTitleSmall = TextStyle(
+    fontFamily    = SofiaSansFamily,
+    fontWeight    = FontWeight.ExtraBold,
+    fontSize      = 36.sp,
+    lineHeight    = (36 * 0.9).sp,
+    letterSpacing = 0.sp
 )
 /** 16 sp — маленькие числа строки */
 val NumLabel = TextStyle(
@@ -88,20 +96,20 @@ val MonoLabelMedium   = NumLabel
 
 // ── Material3 Typography — Onest для всего интерфейса ────────────
 val Typography = Typography(
-    // Заголовок экрана (26–28 sp / 800)
+    // Заголовок экрана (26 sp / 800, межбуквенный −0,02em)
     displayLarge = TextStyle(
         fontFamily    = OnestFamily,
         fontWeight    = FontWeight.ExtraBold,
-        fontSize      = 28.sp,
-        lineHeight    = 32.sp,
-        letterSpacing = (-0.5).sp
+        fontSize      = 26.sp,
+        lineHeight    = 30.sp,
+        letterSpacing = (-0.52).sp
     ),
     // Крупный заголовок внутри экрана
     headlineLarge = TextStyle(
         fontFamily    = OnestFamily,
         fontWeight    = FontWeight.Bold,
-        fontSize      = 26.sp,
-        lineHeight    = 30.sp,
+        fontSize      = 24.sp,
+        lineHeight    = 28.sp,
         letterSpacing = (-0.5).sp
     ),
     // Подзаголовок раздела (17 sp / 700)
@@ -111,10 +119,10 @@ val Typography = Typography(
         fontSize      = 17.sp,
         lineHeight    = 22.sp
     ),
-    // Название карточки
+    // Имя в строке (16 sp / 700)
     titleLarge = TextStyle(
         fontFamily    = OnestFamily,
-        fontWeight    = FontWeight.SemiBold,
+        fontWeight    = FontWeight.Bold,
         fontSize      = 16.sp,
         lineHeight    = 22.sp
     ),
@@ -124,7 +132,7 @@ val Typography = Typography(
         fontSize      = 15.sp,
         lineHeight    = 20.sp
     ),
-    // Основной текст (15–16 sp)
+    // Основной текст (15–16 sp / 400)
     bodyLarge = TextStyle(
         fontFamily    = OnestFamily,
         fontWeight    = FontWeight.Normal,
@@ -136,6 +144,13 @@ val Typography = Typography(
         fontWeight    = FontWeight.Normal,
         fontSize      = 15.sp,
         lineHeight    = 22.sp
+    ),
+    // Кнопка (16–17 sp / 700)
+    bodySmall = TextStyle(
+        fontFamily    = OnestFamily,
+        fontWeight    = FontWeight.Bold,
+        fontSize      = 17.sp,
+        lineHeight    = 20.sp
     ),
     // Подписи (13–14 sp)
     labelLarge = TextStyle(

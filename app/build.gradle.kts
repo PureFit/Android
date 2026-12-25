@@ -91,9 +91,6 @@ dependencies {
     // Extended Material Icons (bottom nav icons)
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Google Fonts for Compose (Onest, Sofia Sans Extra Condensed)
-    implementation("androidx.compose.ui:ui-text-google-fonts")
-
     // Drag-to-reorder for LazyColumn/LazyRow
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
 

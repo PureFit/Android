@@ -70,7 +70,9 @@ import com.purefit.app.data.repository.TrainingSetRepository
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LimeDark
 import com.purefit.app.ui.theme.LocalAppColors
-import com.purefit.app.ui.theme.SofiaSansFamily
+import com.purefit.app.ui.theme.NumDisplayMedium
+import com.purefit.app.ui.theme.NumLabel
+import com.purefit.app.ui.theme.NumWorkoutTitleSmall
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -159,11 +161,11 @@ private fun PlanGeneratingContent(
         // Заголовок
         Text(
             text = "Собираем план",
-            fontFamily = SofiaSansFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 40.sp,
-            lineHeight = 44.sp,
-            color = colors.onBackground
+            style = NumWorkoutTitleSmall.copy(
+                fontSize = 40.sp,
+                lineHeight = 44.sp,
+                color = colors.onBackground
+            )
         )
         Spacer(Modifier.height(10.dp))
         Text(
@@ -699,10 +701,10 @@ private fun PlanWeekBarColumn(
     ) {
         Text(
             text = "${week.loadPercent}%",
-            fontFamily = SofiaSansFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 20.sp,
-            color = colors.onBackground
+            style = NumLabel.copy(
+                fontSize = 20.sp,
+                color = colors.onBackground
+            )
         )
         Spacer(Modifier.height(4.dp))
         Box(
@@ -934,11 +936,11 @@ private fun DayColumn(isoDate: String, isDone: Boolean, isToday: Boolean, onBg: 
         if (dt != null) {
             Text(
                 text = dt.dayOfMonth.toString(),
-                fontFamily = SofiaSansFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 32.sp,
-                color = if (isDone) colors.textSecondary else onBg,
-                lineHeight = 34.sp
+                style = NumDisplayMedium.copy(
+                    fontSize = 32.sp,
+                    lineHeight = 34.sp,
+                    color = if (isDone) colors.textSecondary else onBg
+                )
             )
             Text(
                 text = dt.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("ru")).lowercase(),
