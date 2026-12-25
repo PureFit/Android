@@ -144,7 +144,7 @@ data class WeekPlanDto(
     val id: String,
     val weekNumber: Int,
     val description: String,
-    val alias: String = "",
+    val alias: String? = null,
     val startDate: String,
     val endDate: String,
     val weekStatus: String,         // Active | Past | Future
@@ -165,7 +165,7 @@ data class PlanStatusDto(
 
 data class PlanWeekSkeletonDto(
     val weekNumber: Int,
-    val alias: String = "",
+    val alias: String? = null,
     val description: String,
     val loadPercent: Int,
     val startDate: String,

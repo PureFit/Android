@@ -225,7 +225,7 @@ private fun WeekBarsChart(
     ) {
         weeks.forEach { week ->
             val frac = week.loadPercent / maxLoad
-            val label = week.alias.ifBlank { "Нед. ${week.weekNumber}" }
+            val label = week.alias?.ifBlank { "Нед. ${week.weekNumber}" } ?: "Нед. ${week.weekNumber}"
             val dateRange = run {
                 val start = week.startDate.substringAfterLast("-").trimStart('0').ifEmpty { "0" }
                 val endParts = week.endDate.split("-")
@@ -688,7 +688,7 @@ private fun PlanWeekBarColumn(
         isSelected -> Color.White
         else       -> Color(0xFF1C1F18)
     }
-    val alias = week.alias.ifBlank { weekPhaseLabel(week.description) }
+    val alias = week.alias?.ifBlank { weekPhaseLabel(week.description) } ?: weekPhaseLabel(week.description)
     val dateRange = weekDateRange(week.startDate, week.endDate)
     val barHeight = (week.loadPercent * 1.05f).roundToInt().dp.coerceAtLeast(40.dp)
 
@@ -1018,7 +1018,7 @@ private fun weeksLabel(n: Int): String = when {
 }
 
 private fun weekFullName(week: WeekPlanDto): String =
-    week.alias.ifBlank { weekPhaseLabel(week.description) }
+    week.alias?.ifBlank { weekPhaseLabel(week.description) } ?: weekPhaseLabel(week.description)
 
 private fun trainingDurationMins(startIso: String, endIso: String): Long? {
     return try {

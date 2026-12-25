@@ -510,7 +510,7 @@ private fun WeekBarColumn(
 ) {
     val barHeight = (week.loadPercent * 1.35f).roundToInt().dp
     val barColor  = if (isFirstDone) Lime else Color(0xFF3A3F34)
-    val name      = week.alias.ifBlank { "Нед. ${week.weekNumber}" }
+    val name      = week.alias?.ifBlank { "Нед. ${week.weekNumber}" } ?: "Нед. ${week.weekNumber}"
     val dateLabel = barDateLabel(week.startDate, week.endDate)
 
     Column(
