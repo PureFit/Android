@@ -4,13 +4,19 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.purefit.app.data.api.models.TrainingSetDto
+import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.local.TokenDataStore
+import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.ProfileRepository
+import com.purefit.app.data.repository.SessionRepository
+import com.purefit.app.data.repository.TrainingSetRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -21,6 +27,9 @@ import java.time.temporal.ChronoUnit
 class HomeViewModel(
     private val profileRepository: ProfileRepository,
     private val planRepository: PlanRepository,
+    private val sessionRepository: SessionRepository,
+    private val trainingSetRepository: TrainingSetRepository,
+    private val exerciseRepository: ExerciseRepository,
     private val tokenDataStore: TokenDataStore
 ) : ViewModel() {
 
@@ -36,6 +45,27 @@ class HomeViewModel(
     private val _weight = MutableStateFlow<Double?>(null)
     val weight: StateFlow<Double?> = _weight
 
+    private val _sessionCount = MutableStateFlow<Int?>(null)
+    val sessionCount: StateFlow<Int?> = _sessionCount
+
+    private val _streak = MutableStateFlow<Int?>(null)
+    val streak: StateFlow<Int?> = _streak
+
+    private val _avatarUrl = MutableStateFlow<String?>(null)
+    val avatarUrl: StateFlow<String?> = _avatarUrl
+
+    private val _quickWorkouts = MutableStateFlow<List<TrainingSetDto>>(emptyList())
+    val quickWorkouts: StateFlow<List<TrainingSetDto>> = _quickWorkouts
+
+    private val _muscleStats = MutableStateFlow<List<WorkloadStatDto>>(emptyList())
+    val muscleStats: StateFlow<List<WorkloadStatDto>> = _muscleStats
+
+    private val _muscleSvg = MutableStateFlow<String?>(null)
+    val muscleSvg: StateFlow<String?> = _muscleSvg
+
+    private val _todayExerciseImages = MutableStateFlow<List<String>>(emptyList())
+    val todayExerciseImages: StateFlow<List<String>> = _todayExerciseImages
+
     init {
         viewModelScope.launch {
             _username.value = tokenDataStore.getUsername() ?: "Athlete"
@@ -43,6 +73,16 @@ class HomeViewModel(
         loadWeight()
         loadGoogleCalendarEvents()
         loadPlanTrainings()
+        loadStats()
+        loadQuickWorkouts()
+        loadMuscleStats()
+    }
+
+    fun loadQuickWorkouts() {
+        viewModelScope.launch {
+            val result = trainingSetRepository.getSets(pageSize = 10, sortByPopularity = true)
+            _quickWorkouts.value = result?.items ?: emptyList()
+        }
     }
 
     private fun mergeEvents() {
@@ -114,6 +154,71 @@ class HomeViewModel(
             }
             _planEvents.value = planEvents
             mergeEvents()
+
+            // Загружаем картинки упражнений для сегодняшней тренировки
+            val todaySetId = planEvents.firstOrNull {
+                it.startTime.toLocalDate() == LocalDate.now() && it.type == WorkoutEventType.PLANNED
+            }?.trainingSetId
+            if (todaySetId != null) loadTodayExerciseImages(todaySetId)
+        }
+    }
+
+    private fun loadTodayExerciseImages(setId: String) {
+        viewModelScope.launch {
+            val set = trainingSetRepository.getSetById(setId) ?: return@launch
+            val exerciseIds = set.setBlocks
+                .flatMap { it.exerciseEntries }
+                .distinctBy { it.exerciseId }
+                .take(5)
+                .map { it.exerciseId }
+            val images = exerciseIds.mapNotNull { id ->
+                exerciseRepository.getExerciseById(id)?.let { ex -> ex.imageUrl ?: ex.gifUrl }
+            }.filter { it.isNotBlank() }
+            _todayExerciseImages.value = images
+        }
+    }
+
+    fun loadStats() {
+        viewModelScope.launch {
+            val profileResult = profileRepository.getProfile()
+            if (profileResult is com.purefit.app.data.repository.GetProfileResult.Success) {
+                _avatarUrl.value = profileResult.profile.avatarUrl
+            }
+            val history = sessionRepository.getHistory(page = 1, pageSize = 200) ?: return@launch
+            _sessionCount.value = history.totalCount
+            val completedDates = history.items
+                .filter { it.status == "Completed" }
+                .mapNotNull {
+                    try { LocalDate.parse(it.start.substring(0, 10)) } catch (e: Exception) { null }
+                }
+                .toSet()
+            var streak = 0
+            var date = LocalDate.now()
+            if (!completedDates.contains(date)) date = date.minusDays(1)
+            while (completedDates.contains(date)) {
+                streak++
+                date = date.minusDays(1)
+            }
+            _streak.value = streak
+        }
+    }
+
+    fun loadMuscleStats() {
+        viewModelScope.launch {
+            val stats = profileRepository.getWorkloadStats()
+            val muscleOnly = stats.filter { it.category == "Muscle" }
+            _muscleStats.value = muscleOnly
+            if (muscleOnly.isNotEmpty()) {
+                val percentMap = muscleOnly.associate { stat ->
+                    val hoursElapsed = try {
+                        val updated = java.time.Instant.parse(stat.lastUpdatedAt)
+                        java.time.Duration.between(updated, java.time.Instant.now()).toHours()
+                    } catch (_: Exception) { 0L }
+                    val recoveryFraction = (hoursElapsed.toFloat() / stat.recoveryHoursMax).coerceIn(0f, 1f)
+                    stat.name to ((1f - recoveryFraction) * 100f)
+                }
+                _muscleSvg.value = exerciseRepository.getMuscleSvgByPercentages(percentMap)
+            }
         }
     }
 
@@ -137,6 +242,9 @@ class HomeViewModel(
             return HomeViewModel(
                 ProfileRepository(tokenDataStore),
                 PlanRepository(tokenDataStore),
+                SessionRepository(tokenDataStore),
+                TrainingSetRepository(tokenDataStore),
+                ExerciseRepository(tokenDataStore),
                 tokenDataStore
             ) as T
         }

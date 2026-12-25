@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,7 @@ import com.purefit.app.ui.screens.paywall.PaywallScreen
 import com.purefit.app.ui.screens.plan.TrainingPlanScreen
 import com.purefit.app.ui.screens.profile.AchievementsScreen
 import com.purefit.app.ui.screens.profile.ProfileScreen
+import com.purefit.app.ui.screens.settings.SettingsScreen
 import com.purefit.app.ui.screens.session.SessionHistoryScreen
 import com.purefit.app.ui.screens.progress.ProgressScreen
 import com.purefit.app.R
@@ -63,13 +63,11 @@ private data class BottomNavItem(val route: String, val labelResId: Int, val ico
 
 private val baseNavItems = listOf(
     BottomNavItem("Home",    R.string.main_tab_home,    Icons.Default.Home),
+    BottomNavItem("Plan",    R.string.main_tab_plan,    Icons.Default.CalendarMonth),
     BottomNavItem("Catalog", R.string.main_tab_catalog, Icons.Default.FitnessCenter),
     BottomNavItem("AI",      R.string.main_tab_ai,      Icons.Default.SmartToy),
-    BottomNavItem("Social",  R.string.main_tab_social,  Icons.Default.Group),
-    BottomNavItem("Profile", R.string.main_tab_profile, Icons.Default.Person)
+    BottomNavItem("Social",  R.string.main_tab_social,  Icons.Default.Group)
 )
-
-private val planNavItem = BottomNavItem("Plan", R.string.main_tab_plan, Icons.Default.CalendarMonth)
 
 @Composable
 fun MainScreen(
@@ -87,20 +85,15 @@ fun MainScreen(
     val isPro by viewModel.isPro.collectAsState()
     val planGenerationFailed by viewModel.planGenerationFailed.collectAsState()
 
-    // Build nav items: Plan tab inserted at index 1 when user has a plan
-    val navItems = remember(hasPlan) {
-        if (hasPlan == true) {
-            listOf(baseNavItems[0], planNavItem) + baseNavItems.drop(1)
-        } else {
-            baseNavItems
-        }
-    }
+    val navItems = baseNavItems
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showProgress by rememberSaveable { mutableStateOf(false) }
     var showAchievements by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showPaywall by rememberSaveable { mutableStateOf(false) }
+    var showProfile by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
 
     // Reload plan when switching to Plan tab
     var planRefreshKey by rememberSaveable { mutableStateOf(0) }
@@ -125,24 +118,22 @@ fun MainScreen(
         }
     }
 
-    // If plan is added/removed while on Plan tab, reset to Home
+    // Refresh Plan tab content whenever plan status changes (creation or deletion)
     LaunchedEffect(hasPlan) {
-        if (hasPlan == false && selectedTab == 1 && navItems.getOrNull(1) == planNavItem) {
-            selectedTab = 0
-        }
-        // Refresh Plan tab content whenever plan status changes (creation or deletion)
         if (hasPlan != null) planRefreshKey++
     }
 
     BackHandler(enabled = showHistory) { showHistory = false }
     BackHandler(enabled = showAchievements && !showHistory) { showAchievements = false }
     BackHandler(enabled = showProgress && !showAchievements && !showHistory) { showProgress = false }
+    BackHandler(enabled = showSettings && !showProgress && !showAchievements && !showHistory) { showSettings = false }
+    BackHandler(enabled = showProfile && !showSettings && !showProgress && !showAchievements && !showHistory) { showProfile = false }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = colors.background,
             bottomBar = {
-                NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = colors.bottomBar, tonalElevation = 0.dp) {
                     navItems.forEachIndexed { index, item ->
                         NavigationBarItem(
                             selected = selectedTab == index,
@@ -178,6 +169,8 @@ fun MainScreen(
                         onDismissError = { viewModel.dismissGenerationError() },
                         onCreatePlan = { if (isPro != true) showPaywall = true else onCreatePlan() },
                         onNavigateToProgress = { showProgress = true },
+                        onNavigateToProfile = { showProfile = true },
+                        onNavigateToWorkouts = { selectedTab = navItems.indexOfFirst { it.route == "Catalog" }.coerceAtLeast(0) },
                         onTrainingClick = onTrainingClick,
                         reloadTrigger = planRefreshKey
                     )
@@ -185,16 +178,12 @@ fun MainScreen(
                         onTrainingClick = onTrainingClick,
                         onCreatePlan = { if (isPro != true) showPaywall = true else onCreatePlan() },
                         onPlanDeleted = { viewModel.loadPlanStatus() },
+                        onGoHome = { selectedTab = 0 },
                         reloadTrigger = planRefreshKey
                     )
                     "Catalog" -> CatalogScreen(onStartWorkout = onStartWorkout, onViewProfile = onViewUserProfile, onSetChanged = { planRefreshKey++ })
                     "AI"      -> AiTrainerScreen()
                     "Social"  -> SocialScreen(onViewProfile = onViewUserProfile)
-                    "Profile" -> ProfileScreen(
-                        onLogout = onLogout,
-                        onViewAchievements = { showAchievements = true },
-                        onViewHistory = { showHistory = true }
-                    )
                 }
             }
         }
@@ -228,6 +217,23 @@ fun MainScreen(
                         viewModel.loadSubscriptionStatus()
                     }
                 )
+            }
+        }
+
+        if (showProfile) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                ProfileScreen(
+                    onLogout = onLogout,
+                    onViewAchievements = { showAchievements = true },
+                    onViewHistory = { showHistory = true },
+                    onNavigateToSettings = { showSettings = true }
+                )
+            }
+        }
+
+        if (showSettings) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                SettingsScreen(onBack = { showSettings = false })
             }
         }
 

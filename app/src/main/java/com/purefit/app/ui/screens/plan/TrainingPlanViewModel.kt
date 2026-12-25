@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.purefit.app.data.api.models.PlanDto
+import com.purefit.app.data.api.models.PlanStatusDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.PlanRepository
 import kotlinx.coroutines.Job
@@ -15,7 +16,7 @@ import kotlinx.coroutines.launch
 
 sealed class PlanScreenState {
     object Loading : PlanScreenState()
-    object Generating : PlanScreenState()   // план создаётся на беке
+    data class Generating(val status: PlanStatusDto? = null) : PlanScreenState()
     data class Active(val plan: PlanDto) : PlanScreenState()
     object Failed : PlanScreenState()
     object NoPlan : PlanScreenState()
@@ -35,44 +36,47 @@ class TrainingPlanViewModel(
     fun loadPlan() {
         viewModelScope.launch {
             _state.value = PlanScreenState.Loading
-            val plan = planRepository.getPlan()
-            handlePlanResponse(plan)
+            val status = planRepository.getPlanStatus()
+            applyStatus(status)
         }
     }
 
-    private fun handlePlanResponse(plan: PlanDto?) {
-        when {
-            plan == null -> _state.value = PlanScreenState.NoPlan
-            plan.status == "Generating" -> {
-                _state.value = PlanScreenState.Generating
+    private suspend fun applyStatus(status: PlanStatusDto?) {
+        when (status?.status) {
+            null, "None" -> _state.value = PlanScreenState.NoPlan
+            "Generating", "SkeletonReady" -> {
+                _state.value = PlanScreenState.Generating(status)
                 startPolling()
             }
-            plan.status == "Active" -> {
-                stopPolling()
-                _state.value = PlanScreenState.Active(plan)
+            "Active", "Completed", "Paused" -> {
+                val plan = planRepository.getPlan()
+                _state.value = if (plan != null) PlanScreenState.Active(plan) else PlanScreenState.NoPlan
             }
-            plan.status == "Failed" -> {
-                stopPolling()
-                _state.value = PlanScreenState.Failed
-            }
+            "Failed" -> _state.value = PlanScreenState.Failed
             else -> _state.value = PlanScreenState.NoPlan
         }
     }
 
-    // Поллинг пока план генерируется — каждые 4 секунды, максимум 3 минуты
     private fun startPolling() {
         if (pollingJob?.isActive == true) return
         pollingJob = viewModelScope.launch {
             repeat(POLL_MAX_ATTEMPTS) {
                 delay(POLL_INTERVAL_MS)
-                val plan = planRepository.getPlan()
-                if (plan?.status != "Generating") {
-                    handlePlanResponse(plan)
+                val status = planRepository.getPlanStatus() ?: run {
+                    _state.value = PlanScreenState.NoPlan
                     return@launch
                 }
+                when (status.status) {
+                    "Generating", "SkeletonReady" -> _state.value = PlanScreenState.Generating(status)
+                    "Active", "Completed", "Paused" -> {
+                        val plan = planRepository.getPlan()
+                        _state.value = if (plan != null) PlanScreenState.Active(plan) else PlanScreenState.NoPlan
+                        return@launch
+                    }
+                    "Failed" -> { _state.value = PlanScreenState.Failed; return@launch }
+                    else -> { _state.value = PlanScreenState.NoPlan; return@launch }
+                }
             }
-            // Таймаут — генерация слишком долго
-            stopPolling()
             _state.value = PlanScreenState.Failed
         }
     }
@@ -84,7 +88,9 @@ class TrainingPlanViewModel(
 
     fun deletePlan(onDone: () -> Unit) {
         viewModelScope.launch {
+            stopPolling()
             planRepository.deletePlan()
+            _state.value = PlanScreenState.NoPlan
             onDone()
         }
     }
@@ -96,7 +102,7 @@ class TrainingPlanViewModel(
 
     companion object {
         private const val POLL_INTERVAL_MS = 4_000L
-        private const val POLL_MAX_ATTEMPTS = 45  // 45 × 4s = 3 min
+        private const val POLL_MAX_ATTEMPTS = 90  // 90 × 4s = 6 min
     }
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {

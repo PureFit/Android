@@ -2,31 +2,31 @@ package com.purefit.app.data.api.models
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
-enum class PlanType(val label: String) {
-    Performance("Спортивная подготовка"),
-    Mix("Микс"),
-    BodyComposition("Изменение состава тела"),
-    AestheticShaping("Эстетическая коррекция"),
-    HealthRehab("Здоровье и реабилитация")
+enum class PlanType(val label: String, val description: String) {
+    Performance("Спорт и соревнования", "Стать сильнее и быстрее в своём виде спорта, подойти к старту на пике."),
+    Mix("Всего понемногу", "Немного всего: сила, кардио и подвижность — без фанатизма."),
+    BodyComposition("Форма тела", "Снизить жир и подтянуть тело без лишних заморочек."),
+    AestheticShaping("Красивый рельеф", "Выделить мышцы, добавить рельеф и улучшить пропорции."),
+    HealthRehab("Здоровье и восстановление", "Укрепить здоровье, убрать дискомфорт, стать подвижнее.")
 }
 
-enum class PlanSubType(val label: String) {
+enum class PlanSubType(val label: String, val description: String = "") {
     // Performance
-    Competitions("Подготовка к соревнованиям"),
-    StrengthGain("Увеличение силовых показателей"),
-    Endurance("Выносливость и кардио"),
+    Competitions("Подготовка к старту", "План подводит к дате: сначала база, потом сила и пик, за неделю до старта нагрузка снижается."),
+    StrengthGain("Рост силовых", "Линейная прогрессия нагрузок: каждую неделю становишься сильнее."),
+    Endurance("Выносливость", "Акцент на кардио и функциональные тренировки."),
     // Mix
-    Custom("Своя комбинация"),
+    Custom("Своя комбинация", "Сам выбираешь мышцы, упражнения и приоритеты."),
     // BodyComposition
-    FatLoss("Снижение жировой прослойки"),
-    Hypertrophy("Набор мышечной массы"),
+    FatLoss("Снижение жира", "Дефицит через нагрузку: жиросжигающие протоколы и кардио."),
+    Hypertrophy("Набор массы", "Объём и прогрессия: растишь мышцы грамотно и равномерно."),
     // AestheticShaping
-    BodyPartFocus("Акцент на часть тела"),
-    FullBodyRelief("Рельеф всего тела"),
+    BodyPartFocus("Акцент на зону", "Акцент на нужную зону — остальное для поддержки."),
+    FullBodyRelief("Рельеф всего тела", "Интервальные и метаболические нагрузки на весь корпус."),
     // HealthRehab
-    PostureAndBack("Осанка и здоровье спины"),
-    MobilityFlexibility("Мобильность и гибкость"),
-    GFP("Общая физическая подготовка")
+    PostureAndBack("Осанка и спина", "Коррекция осанки, снятие напряжения, укрепление кора."),
+    MobilityFlexibility("Мобильность", "Суставная гимнастика, растяжка и функциональная подвижность."),
+    GFP("Общая физподготовка", "Универсальная подготовка: сила, кардио, ловкость, координация.")
 }
 
 fun PlanType.subTypes(): List<PlanSubType> = when (this) {
@@ -147,7 +147,28 @@ data class WeekPlanDto(
     val startDate: String,
     val endDate: String,
     val weekStatus: String,         // Active | Past | Future
+    val loadPercent: Int = 50,
     val planTrainings: List<PlanTrainingDto> = emptyList()
+)
+
+data class PlanStatusDto(
+    val status: String,             // None | Generating | SkeletonReady | Active | Failed | Completed
+    val planType: String = "",
+    val planSubType: String = "",
+    val sessionsPerWeek: Int = 0,
+    val sessionDurationMinutes: Int = 0,
+    val planDurationWeeks: Int = 0,
+    val goalMetadata: String? = null,
+    val skeletonWeeks: List<PlanWeekSkeletonDto>? = null
+)
+
+data class PlanWeekSkeletonDto(
+    val weekNumber: Int,
+    val alias: String = "",
+    val description: String,
+    val loadPercent: Int,
+    val startDate: String,
+    val endDate: String
 )
 
 // ─── Общие опции для UI ───────────────────────────────────────────────────────
