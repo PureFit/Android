@@ -67,6 +67,7 @@ import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.SessionRepository
 import com.purefit.app.data.repository.TrainingSetRepository
+import com.purefit.app.ui.components.ExerciseGifCycler
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LimeDark
 import com.purefit.app.ui.theme.LocalAppColors
@@ -100,6 +101,7 @@ fun TrainingPlanScreen(
     val context = LocalContext.current
     val viewModel: TrainingPlanViewModel = viewModel(factory = TrainingPlanViewModel.Factory(context))
     val state by viewModel.state.collectAsState()
+    val exerciseImages by viewModel.exerciseImages.collectAsState()
 
     LaunchedEffect(reloadTrigger) {
         if (reloadTrigger > 0) viewModel.loadPlan()
@@ -118,6 +120,12 @@ fun TrainingPlanScreen(
             )
             is PlanScreenState.Active     -> PlanActiveContent(
                 plan = currentState.plan,
+                exerciseImagesBySetId = exerciseImages,
+                onWeekSelected = { week ->
+                    viewModel.loadExerciseImagesForSets(
+                        week.planTrainings.mapNotNull { it.trainingSet?.id }
+                    )
+                },
                 onDelete = { viewModel.deletePlan { viewModel.loadPlan(); onPlanDeleted() } },
                 onTrainingClick = onTrainingClick,
                 onCreatePlan = onCreatePlan
@@ -368,6 +376,8 @@ private fun PlanNoPlanContent(onCreatePlan: () -> Unit) {
 @Composable
 private fun PlanActiveContent(
     plan: PlanDto,
+    exerciseImagesBySetId: Map<String, List<String>> = emptyMap(),
+    onWeekSelected: (com.purefit.app.data.api.models.WeekPlanDto) -> Unit = {},
     onDelete: () -> Unit,
     onTrainingClick: (setId: String, planTrainingId: String?) -> Unit,
     onCreatePlan: () -> Unit
@@ -389,6 +399,11 @@ private fun PlanActiveContent(
     val isSelectedActive = selectedWeek?.weekStatus == "Active"
 
     val allTrainings = remember(plan) { plan.weeks.flatMap { it.planTrainings } }
+
+    // Load exercise images for initially selected week
+    LaunchedEffect(selectedWeek) {
+        selectedWeek?.let { onWeekSelected(it) }
+    }
 
     if (resultData != null) {
         ModalBottomSheet(
@@ -443,7 +458,10 @@ private fun PlanActiveContent(
                 weeks = plan.weeks,
                 activeWeekIndex = activeWeekIndex,
                 selectedWeekIndex = selectedWeekIndex,
-                onSelect = { selectedWeekIndex = it }
+                onSelect = { idx ->
+                    selectedWeekIndex = idx
+                    plan.weeks.getOrNull(idx)?.let { onWeekSelected(it) }
+                }
             )
             Spacer(Modifier.height(20.dp))
         }
@@ -502,8 +520,11 @@ private fun PlanActiveContent(
             if (selectedWeek != null) {
                 val sortedTrainings = selectedWeek.planTrainings.sortedBy { it.startPlannedDate }
                 items(sortedTrainings, key = { it.id }) { training ->
+                    val itemIndex = sortedTrainings.indexOf(training)
                     PlanTrainingCard(
                         training = training,
+                        exerciseImages = exerciseImagesBySetId[training.trainingSet?.id] ?: emptyList(),
+                        cyclerStartDelayMs = itemIndex * 300L,
                         onClick = {
                             if (training.isCompleted && training.completedSessionId != null) {
                                 scope.launch {
@@ -803,7 +824,12 @@ private fun currentMonthName(week: WeekPlanDto?): String {
 // ─── Training Card ────────────────────────────────────────────────────────────
 
 @Composable
-private fun PlanTrainingCard(training: PlanTrainingDto, onClick: () -> Unit) {
+private fun PlanTrainingCard(
+    training: PlanTrainingDto,
+    exerciseImages: List<String> = emptyList(),
+    cyclerStartDelayMs: Long = 0L,
+    onClick: () -> Unit
+) {
     val colors = LocalAppColors.current
     val isDone = training.isCompleted
     val isToday = isToday(training.startPlannedDate)
@@ -838,31 +864,18 @@ private fun PlanTrainingCard(training: PlanTrainingDto, onClick: () -> Unit) {
 
         Spacer(Modifier.width(12.dp))
 
-        // Training image 64×64dp
-        val imageUrl = training.trainingSet?.imageUrl
-        Box(
+        // Training image 64×64dp — cycles through exercise gifs
+        val gifImages = exerciseImages.ifEmpty {
+            listOfNotNull(training.trainingSet?.imageUrl?.takeIf { it.isNotBlank() })
+        }
+        ExerciseGifCycler(
+            images = gifImages,
+            startDelayMs = cyclerStartDelayMs,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White),
-            contentAlignment = Alignment.Center
-        ) {
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Icon(
-                    Icons.Default.FitnessCenter,
-                    contentDescription = null,
-                    tint = Color(0xFF8A907E),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
+        )
 
         Spacer(Modifier.width(12.dp))
 
@@ -1095,17 +1108,25 @@ private fun MonthCalendar(
         }
     }
 
-    // Build set of training days → map date → (isDone, isToday)
+    // Build set of training days → map date → isDone
+    // Uses OffsetDateTime.parse first (handles 'Z' / '+00:00' UTC suffix from server),
+    // falls back to plain LocalDateTime for dates without timezone info.
     val trainingDays = remember(allTrainings) {
-        buildMap<LocalDate, Boolean> {  // date → isDone
+        buildMap<LocalDate, Boolean> {
             allTrainings.forEach { t ->
-                try {
-                    val d = LocalDateTime.parse(t.startPlannedDate).toLocalDate()
+                val d: LocalDate? = try {
+                    java.time.OffsetDateTime.parse(t.startPlannedDate)
+                        .atZoneSameInstant(java.time.ZoneId.systemDefault())
+                        .toLocalDate()
+                } catch (_: Exception) {
+                    try {
+                        LocalDateTime.parse(t.startPlannedDate.trimEnd('Z')).toLocalDate()
+                    } catch (_: Exception) { null }
+                }
+                if (d != null) {
                     val existing = this[d]
-                    if (existing == null || (!existing && t.isCompleted)) {
-                        put(d, t.isCompleted)
-                    }
-                } catch (_: Exception) { }
+                    if (existing == null || (!existing && t.isCompleted)) put(d, t.isCompleted)
+                }
             }
         }
     }

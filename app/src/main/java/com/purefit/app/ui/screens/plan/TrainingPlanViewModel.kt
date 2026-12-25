@@ -8,6 +8,7 @@ import com.purefit.app.data.api.models.PlanDto
 import com.purefit.app.data.api.models.PlanStatusDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.PlanRepository
+import com.purefit.app.data.repository.TrainingSetRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,11 +24,16 @@ sealed class PlanScreenState {
 }
 
 class TrainingPlanViewModel(
-    private val planRepository: PlanRepository
+    private val planRepository: PlanRepository,
+    private val trainingSetRepository: TrainingSetRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<PlanScreenState>(PlanScreenState.Loading)
     val state: StateFlow<PlanScreenState> = _state
+
+    // setId → list of exercise image URLs (gifs)
+    private val _exerciseImages = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val exerciseImages: StateFlow<Map<String, List<String>>> = _exerciseImages
 
     private var pollingJob: Job? = null
 
@@ -86,6 +92,24 @@ class TrainingPlanViewModel(
         pollingJob = null
     }
 
+    /** Load exercise gif URLs for the given training set IDs (up to 6 per set). */
+    fun loadExerciseImagesForSets(setIds: List<String>) {
+        viewModelScope.launch {
+            val current = _exerciseImages.value.toMutableMap()
+            setIds.filter { it !in current }.forEach { setId ->
+                val set = trainingSetRepository.getSetById(setId) ?: return@forEach
+                val urls = set.setBlocks
+                    .flatMap { it.exerciseEntries }
+                    .distinctBy { it.exerciseId }
+                    .take(6)
+                    .mapNotNull { it.exerciseImageUrl }
+                    .filter { it.isNotBlank() }
+                current[setId] = urls
+            }
+            _exerciseImages.value = current
+        }
+    }
+
     fun deletePlan(onDone: () -> Unit) {
         viewModelScope.launch {
             stopPolling()
@@ -107,7 +131,12 @@ class TrainingPlanViewModel(
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            TrainingPlanViewModel(PlanRepository(TokenDataStore(context))) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val tokenDataStore = TokenDataStore(context)
+            return TrainingPlanViewModel(
+                PlanRepository(tokenDataStore),
+                TrainingSetRepository(tokenDataStore)
+            ) as T
+        }
     }
 }
