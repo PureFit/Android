@@ -265,6 +265,9 @@ fun ProfileScreen(
                         TopRecordsSection(records = topRecords, colors = colors)
                     }
 
+                    // Cumulative muscle workload map
+                    MuscleWorkloadSection(state = workloadState, colors = colors)
+
                     // Weight + BMI
                     val bmi = profile.weightKg / ((profile.heightCm / 100.0) * (profile.heightCm / 100.0))
                     WeightBmiCard(weightKg = profile.weightKg, bmi = bmi, colors = colors)
@@ -969,7 +972,23 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
         }
         return
     }
-    if (state.muscleStats.isEmpty()) return
+    if (state.muscleStats.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(colors.card)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Пока нет выполненных тренировок",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
+        }
+        return
+    }
 
     val accent = if (colors.isDark) Lime else LimeDark
     var expanded by remember { mutableStateOf(false) }

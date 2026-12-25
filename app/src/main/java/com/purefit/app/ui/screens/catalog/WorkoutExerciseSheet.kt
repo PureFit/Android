@@ -69,6 +69,8 @@ fun WorkoutExerciseSheet(
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedSetIndex by remember { mutableIntStateOf(0) }
     var showReplace by remember { mutableStateOf(false) }
+    // Hoisted outside ModalBottomSheet so MuscleMapSheet renders in its own window above the sheet
+    var muscleMapData by remember { mutableStateOf<com.purefit.app.ui.components.MuscleMapData.Load?>(null) }
 
     // Per-circle edits: index → (reps, weightKg, durationSeconds)
     // Initialised from entry.intervals[i] if it exists, otherwise from entry global fields
@@ -196,7 +198,8 @@ fun WorkoutExerciseSheet(
                     detail = detail,
                     muscleSvg = muscleSvg,
                     svgLoading = svgLoading,
-                    colors = colors
+                    colors = colors,
+                    onShowMuscleMap = { data -> muscleMapData = data }
                 )
             }
 
@@ -247,6 +250,14 @@ fun WorkoutExerciseSheet(
             onDismiss = { showReplace = false },
             onAskTrainer = { showReplace = false; onNavigateToAI() },
             onFindInCatalog = { showReplace = false; onNavigateToCatalog() }
+        )
+    }
+
+    // ── Muscle map (outside ModalBottomSheet to render above it) ──────────────
+    muscleMapData?.let { data ->
+        com.purefit.app.ui.components.MuscleMapSheet(
+            data = data,
+            onDismiss = { muscleMapData = null }
         )
     }
 }
@@ -612,26 +623,10 @@ private fun MusclesTab(
     detail: ExerciseDetailsDto?,
     muscleSvg: String?,
     svgLoading: Boolean,
-    colors: AppColors
+    colors: AppColors,
+    onShowMuscleMap: (com.purefit.app.ui.components.MuscleMapData.Load) -> Unit = {}
 ) {
     if (detail == null) return
-
-    var showMuscleMap by remember { mutableStateOf(false) }
-
-    if (showMuscleMap && muscleSvg != null) {
-        val percentages = buildMap<String, Float> {
-            detail.primaryMuscles.forEach { put(it, 100f) }
-            detail.secondaryMuscles.forEach { putIfAbsent(it, 50f) }
-        }
-        com.purefit.app.ui.components.MuscleMapSheet(
-            data = com.purefit.app.ui.components.MuscleMapData.Load(
-                percentages = percentages,
-                subtitle = detail.nameRu ?: detail.name,
-                svg = muscleSvg
-            ),
-            onDismiss = { showMuscleMap = false }
-        )
-    }
 
     val primaryRu = detail.primaryMusclesRu.takeIf { it.isNotEmpty() } ?: detail.primaryMuscles
     val secondaryRu = detail.secondaryMusclesRu.takeIf { it.isNotEmpty() } ?: detail.secondaryMuscles
@@ -668,7 +663,21 @@ private fun MusclesTab(
                 .height(220.dp)
                 .clip(RoundedCornerShape(Radius.lg))
                 .background(colors.card)
-                .clickable { if (muscleSvg != null) showMuscleMap = true },
+                .clickable {
+                    if (muscleSvg != null) {
+                        val percentages = buildMap<String, Float> {
+                            detail.primaryMuscles.forEach { put(it, 100f) }
+                            detail.secondaryMuscles.forEach { putIfAbsent(it, 50f) }
+                        }
+                        onShowMuscleMap(
+                            com.purefit.app.ui.components.MuscleMapData.Load(
+                                percentages = percentages,
+                                subtitle = detail.nameRu ?: detail.name,
+                                svg = muscleSvg
+                            )
+                        )
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
             when {
