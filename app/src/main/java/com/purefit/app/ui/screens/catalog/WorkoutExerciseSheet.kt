@@ -23,12 +23,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -71,6 +80,41 @@ fun WorkoutExerciseSheet(
     var showReplace by remember { mutableStateOf(false) }
     // Hoisted outside ModalBottomSheet so MuscleMapSheet renders in its own window above the sheet
     var muscleMapData by remember { mutableStateOf<com.purefit.app.ui.components.MuscleMapData.Load?>(null) }
+
+    // ── Collapsing hero state ─────────────────────────────────────────────────
+    val density = LocalDensity.current
+    val maxHeroPx = with(density) { 220.dp.toPx() }
+    val minHeroPx = with(density) { 56.dp.toPx() }
+    var heroHeightPx by remember { mutableStateOf(maxHeroPx) }
+    val collapseFraction by remember { derivedStateOf {
+        1f - ((heroHeightPx - minHeroPx) / (maxHeroPx - minHeroPx)).coerceIn(0f, 1f)
+    } }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Consume upward scroll to collapse hero
+                if (available.y < 0f && heroHeightPx > minHeroPx) {
+                    val newH = (heroHeightPx + available.y).coerceAtLeast(minHeroPx)
+                    val consumed = newH - heroHeightPx
+                    heroHeightPx = newH
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Expand hero when scrolled back to top
+                if (available.y > 0f && heroHeightPx < maxHeroPx) {
+                    val newH = (heroHeightPx + available.y).coerceAtMost(maxHeroPx)
+                    val delta = newH - heroHeightPx
+                    heroHeightPx = newH
+                    return Offset(0f, delta)
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
     // Per-circle edits: index → (reps, weightKg, durationSeconds)
     // Initialised from entry.intervals[i] if it exists, otherwise from entry global fields
@@ -122,24 +166,59 @@ fun WorkoutExerciseSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .nestedScroll(nestedScrollConnection)
         ) {
-            // ── Hero (GIF on white rounded card) ─────────────────────────────
+            // ── Collapsing hero ───────────────────────────────────────────────
+            val heroHeight: Dp = with(density) { heroHeightPx.toDp() }
+            // Corner radius shrinks from Radius.sheet → 0 as hero collapses
+            val heroCornerRadius = Radius.sheet * (1f - collapseFraction)
+            // Background transitions White → #0C0E0A
+            val heroBgColor = lerp(Color.White, Color(0xFF0C0E0A), collapseFraction)
+            // GIF fades out in first 70% of collapse
+            val gifAlpha = (1f - collapseFraction / 0.7f).coerceIn(0f, 1f)
+            // Exercise name fades in after 60% collapse
+            val nameAlpha = ((collapseFraction - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            // Close icon: Black on white → onBackground on dark
+            val iconTint = lerp(Color.Black, colors.onBackground, collapseFraction)
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
-                    .background(Color.White)
+                    .height(heroHeight)
+                    .clip(RoundedCornerShape(topStart = heroCornerRadius, topEnd = heroCornerRadius))
+                    .background(heroBgColor)
             ) {
-                detail?.gifUrl?.let { url ->
-                    AsyncImage(
-                        model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(Dimens.base)
-                    )
+                // GIF — visible when mostly expanded
+                if (gifAlpha > 0f) {
+                    detail?.gifUrl?.let { url ->
+                        AsyncImage(
+                            model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(Dimens.base)
+                                .alpha(gifAlpha)
+                        )
+                    }
                 }
+                // Exercise name — visible when mostly collapsed
+                if (nameAlpha > 0f) {
+                    detail?.let { ex ->
+                        Text(
+                            text = ex.name,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onBackground.copy(alpha = nameAlpha),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 52.dp)
+                        )
+                    }
+                }
+                // Close button — always visible
                 Box(
                     modifier = Modifier
                         .padding(Dimens.base)
@@ -152,111 +231,117 @@ fun WorkoutExerciseSheet(
                     Icon(
                         Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = Color.Black,
+                        tint = iconTint,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            // ── Title + subtitle ─────────────────────────────────────────────
+            // ── Scrollable content ────────────────────────────────────────────
             Column(
                 modifier = Modifier
-                    .padding(horizontal = Dimens.screenH)
-                    .padding(top = Dimens.base, bottom = Dimens.md)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Lime, strokeWidth = 2.dp)
-                } else {
-                    val ex = detail
-                    if (ex != null) {
-                        Text(
-                            text = ex.name,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = colors.onBackground
-                        )
-                        val equip = ex.equipmentsRu.takeIf { it.isNotEmpty() } ?: ex.equipments
-                        val subtitle = listOfNotNull(
-                            ex.category.takeIf { it.isNotBlank() },
-                            equip.take(2).joinToString(", ").takeIf { it.isNotBlank() }
-                        ).joinToString(" · ")
-                        if (subtitle.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(subtitle, fontSize = 13.sp, color = colors.textSecondary)
+                // ── Title + subtitle ─────────────────────────────────────────
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = Dimens.screenH)
+                        .padding(top = Dimens.base, bottom = Dimens.md)
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Lime, strokeWidth = 2.dp)
+                    } else {
+                        val ex = detail
+                        if (ex != null) {
+                            Text(
+                                text = ex.name,
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = colors.onBackground
+                            )
+                            val equip = ex.equipmentsRu.takeIf { it.isNotEmpty() } ?: ex.equipments
+                            val subtitle = listOfNotNull(
+                                ex.category.takeIf { it.isNotBlank() },
+                                equip.take(2).joinToString(", ").takeIf { it.isNotBlank() }
+                            ).joinToString(" · ")
+                            if (subtitle.isNotBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(subtitle, fontSize = 13.sp, color = colors.textSecondary)
+                            }
                         }
                     }
                 }
-            }
 
-            // ── Pill tab selector ────────────────────────────────────────────
-            WorkoutExTabRow(selectedTab = selectedTab, onSelect = { selectedTab = it }, colors = colors)
+                // ── Pill tab selector ────────────────────────────────────────
+                WorkoutExTabRow(selectedTab = selectedTab, onSelect = { selectedTab = it }, colors = colors)
 
-            Spacer(Modifier.height(Dimens.base))
+                Spacer(Modifier.height(Dimens.base))
 
-            // ── Tab content ──────────────────────────────────────────────────
-            when (selectedTab) {
-                0 -> SetsTab(
-                    block = block,
-                    entry = entry,
-                    selectedSetIndex = selectedSetIndex,
-                    onSetSelect = { selectedSetIndex = it },
-                    circleEdits = circleEdits,
-                    onCircleEdit = { idx, reps, weight, duration ->
-                        circleEdits[idx] = Triple(reps, weight, duration)
-                    },
-                    cardioEdits = cardioEdits,
-                    onCardioEdit = { idx, distM, speedK ->
-                        cardioEdits[idx] = Pair(distM, speedK)
-                    },
-                    referenceSpeedKmh = detail?.exerciseTypes?.firstOrNull { it.referenceSpeedKmh != null }?.referenceSpeedKmh,
-                    colors = colors
-                )
-                1 -> TechniqueTab(detail = detail, colors = colors)
-                2 -> MusclesTab(
-                    detail = detail,
-                    muscleSvg = muscleSvg,
-                    svgLoading = svgLoading,
-                    colors = colors,
-                    onShowMuscleMap = { data -> muscleMapData = data }
-                )
-            }
-
-            Spacer(Modifier.height(Dimens.xl))
-
-            // ── Bottom buttons ───────────────────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Dimens.screenH)
-                    .padding(bottom = Dimens.base),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.md)
-            ) {
-                OutlinedButton(
-                    onClick = { showReplace = true },
-                    modifier = Modifier.height(52.dp),
-                    shape = RoundedCornerShape(Radius.button),
-                    border = BorderStroke(1.dp, colors.surfaceVariant),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
-                ) {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.exercise_replace), fontWeight = FontWeight.SemiBold)
+                // ── Tab content ──────────────────────────────────────────────
+                when (selectedTab) {
+                    0 -> SetsTab(
+                        block = block,
+                        entry = entry,
+                        selectedSetIndex = selectedSetIndex,
+                        onSetSelect = { selectedSetIndex = it },
+                        circleEdits = circleEdits,
+                        onCircleEdit = { idx, reps, weight, duration ->
+                            circleEdits[idx] = Triple(reps, weight, duration)
+                        },
+                        cardioEdits = cardioEdits,
+                        onCardioEdit = { idx, distM, speedK ->
+                            cardioEdits[idx] = Pair(distM, speedK)
+                        },
+                        referenceSpeedKmh = detail?.exerciseTypes?.firstOrNull { it.referenceSpeedKmh != null }?.referenceSpeedKmh,
+                        colors = colors
+                    )
+                    1 -> TechniqueTab(detail = detail, colors = colors)
+                    2 -> MusclesTab(
+                        detail = detail,
+                        muscleSvg = muscleSvg,
+                        svgLoading = svgLoading,
+                        colors = colors,
+                        onShowMuscleMap = { data -> muscleMapData = data }
+                    )
                 }
-                Button(
-                    onClick = {
-                        val intervals = (0 until block.setsCount).map { i ->
-                            val (r, w, d) = circleEdits[i] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
-                            val (distM, speedK) = cardioEdits[i] ?: Pair(entry.distanceMeters, entry.speedKmh)
-                            IntervalRequest(reps = r, weightKg = w, durationSeconds = d, distanceMeters = distM, speedKmh = speedK)
-                        }
-                        val first = circleEdits[0] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
-                        val (firstDistM, firstSpeedK) = cardioEdits[0] ?: Pair(entry.distanceMeters, entry.speedKmh)
-                        onSave(first.first, first.second, first.third, entry.restAfterCurrentEntrySeconds, intervals)
-                    },
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(Radius.button),
-                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF12160A))
+
+                Spacer(Modifier.height(Dimens.xl))
+
+                // ── Bottom buttons ───────────────────────────────────────────
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.screenH)
+                        .padding(bottom = Dimens.base),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.md)
                 ) {
-                    Text("Готово", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    OutlinedButton(
+                        onClick = { showReplace = true },
+                        modifier = Modifier.height(52.dp),
+                        shape = RoundedCornerShape(Radius.button),
+                        border = BorderStroke(1.dp, colors.surfaceVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground)
+                    ) {
+                        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.exercise_replace), fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = {
+                            val intervals = (0 until block.setsCount).map { i ->
+                                val (r, w, d) = circleEdits[i] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
+                                val (distM, speedK) = cardioEdits[i] ?: Pair(entry.distanceMeters, entry.speedKmh)
+                                IntervalRequest(reps = r, weightKg = w, durationSeconds = d, distanceMeters = distM, speedKmh = speedK)
+                            }
+                            val first = circleEdits[0] ?: Triple(entry.reps, entry.weightKg, entry.durationSeconds)
+                            onSave(first.first, first.second, first.third, entry.restAfterCurrentEntrySeconds, intervals)
+                        },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(Radius.button),
+                        colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF12160A))
+                    ) {
+                        Text("Готово", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
                 }
             }
         }
