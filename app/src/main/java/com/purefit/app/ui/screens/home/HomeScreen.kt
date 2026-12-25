@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -504,12 +506,22 @@ private fun TodayWorkoutCard(
             }
         }
 
-        // Exercise image — top right, multiply blend (white → transparent on lime)
+        // Exercise image — top right, multiply blend (white → transparent on lime).
+        // Use AnimatedContent with slide transition (not alpha/crossfade) to avoid white
+        // flash: BlendMode.Multiply + partial alpha = white artifact during Crossfade.
         if (readyImages.isNotEmpty()) {
             val safeIdx = cycleIdx.coerceIn(0, readyImages.size - 1)
-            androidx.compose.animation.Crossfade(
+            androidx.compose.animation.AnimatedContent(
                 targetState = safeIdx,
-                animationSpec = tween(700),
+                transitionSpec = {
+                    androidx.compose.animation.slideInVertically(
+                        animationSpec = tween(500),
+                        initialOffsetY = { it / 4 }
+                    ) togetherWith androidx.compose.animation.slideOutVertically(
+                        animationSpec = tween(400),
+                        targetOffsetY = { -it / 4 }
+                    )
+                },
                 label = "exercise_image",
                 modifier = Modifier
                     .align(Alignment.TopEnd)

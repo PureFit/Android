@@ -17,6 +17,7 @@ data class WorkoutEvent(
     val type: WorkoutEventType,
     val planTrainingId: String? = null,  // только для PLANNED (plan training id для reschedule)
     val trainingSetId: String? = null,   // только для PLANNED (set id для навигации)
+    val imageUrl: String? = null,        // обложка тренировочного набора
     val exerciseCount: Int = 0,
     val isCompleted: Boolean = false
 )

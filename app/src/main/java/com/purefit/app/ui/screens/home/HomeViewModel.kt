@@ -143,6 +143,7 @@ class HomeViewModel(
                             id = training.id,
                             title = training.trainingSet?.name ?: "Training ${training.trainingNumber}",
                             startTime = start,
+                            imageUrl = training.trainingSet?.imageUrl,
                             durationMinutes = try {
                                 val endDt = LocalDateTime.parse(
                                     training.endPlannedDate.trimEnd('Z'),

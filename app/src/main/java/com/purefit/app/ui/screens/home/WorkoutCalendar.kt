@@ -3,6 +3,7 @@ package com.purefit.app.ui.screens.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import coil.compose.AsyncImage
 import com.purefit.app.ui.theme.*
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -159,6 +162,11 @@ private fun ModeToggle(mode: CalendarMode, onModeChange: (CalendarMode) -> Unit)
 
 // ── Month view ────────────────────────────────────────────────────────────────
 
+private enum class DayStatus { FREE, PLANNED, TODAY_PLANNED, COMPLETED, MISSED }
+
+private val MISSED_BORDER = Color(0xFFFF9560)
+private val PLANNED_TILE  = Color(0xFF2B2F27)
+
 @Composable
 private fun MonthView(
     yearMonth: YearMonth,
@@ -169,9 +177,14 @@ private fun MonthView(
 ) {
     val colors = LocalAppColors.current
     val today = LocalDate.now()
-    val eventDates = remember(events) { events.map { it.startTime.toLocalDate() }.toSet() }
+
+    // Fresh grouping — no remember() so it always reflects current events list.
+    // Avoids stale cache when events load after MonthView first renders.
+    val eventsByDate: Map<LocalDate, List<WorkoutEvent>> =
+        events.groupBy { it.startTime.toLocalDate() }
 
     Column {
+        // ── Month navigation header ──────────────────────────────────────────
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -192,6 +205,7 @@ private fun MonthView(
 
         Spacer(Modifier.height(8.dp))
 
+        // ── Weekday headers ──────────────────────────────────────────────────
         Row(modifier = Modifier.fillMaxWidth()) {
             listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach { d ->
                 Text(
@@ -206,6 +220,7 @@ private fun MonthView(
 
         Spacer(Modifier.height(8.dp))
 
+        // ── Day grid ─────────────────────────────────────────────────────────
         val firstDayOfMonth = yearMonth.atDay(1)
         val startOffset = firstDayOfMonth.dayOfWeek.value - 1
         val daysInMonth = yearMonth.lengthOfMonth()
@@ -216,52 +231,109 @@ private fun MonthView(
                 repeat(7) { col ->
                     val dayNum = row * 7 + col - startOffset + 1
                     if (dayNum < 1 || dayNum > daysInMonth) {
-                        Box(modifier = Modifier.weight(1f).height(44.dp))
+                        Box(modifier = Modifier.weight(1f).height(48.dp))
                     } else {
                         val date = yearMonth.atDay(dayNum)
                         val isSelected = date == selectedDate
-                        val isToday = date == today
-                        val hasEvent = date in eventDates
+                        val dayEvents = eventsByDate[date] ?: emptyList()
+                        val plannedEvents = dayEvents.filter { it.type == WorkoutEventType.PLANNED }
+                        val status: DayStatus = when {
+                            plannedEvents.any { it.isCompleted }                              -> DayStatus.COMPLETED
+                            plannedEvents.isNotEmpty() && date == today                       -> DayStatus.TODAY_PLANNED
+                            plannedEvents.isNotEmpty() && date < today                        -> DayStatus.MISSED
+                            plannedEvents.isNotEmpty()                                        -> DayStatus.PLANNED
+                            else                                                              -> DayStatus.FREE
+                        }
+
+                        val tileColor = when (status) {
+                            DayStatus.COMPLETED     -> Lime
+                            DayStatus.TODAY_PLANNED -> Color.White
+                            DayStatus.PLANNED       -> PLANNED_TILE
+                            DayStatus.MISSED        -> PLANNED_TILE
+                            DayStatus.FREE          -> Color.Transparent
+                        }
+                        val numberColor = when (status) {
+                            DayStatus.COMPLETED     -> Color(0xFF12160A)
+                            DayStatus.TODAY_PLANNED -> Color(0xFF12160A)
+                            DayStatus.PLANNED       -> Color.White
+                            DayStatus.MISSED        -> MISSED_BORDER
+                            DayStatus.FREE          -> if (date == today) Lime else colors.onBackground
+                        }
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .height(48.dp)
                                 .padding(2.dp)
-                                .clip(CircleShape)
-                                .background(when {
-                                    isSelected -> Lime
-                                    isToday -> colors.surfaceVariant
-                                    else -> Color.Transparent
-                                })
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(tileColor)
+                                .then(
+                                    if (status == DayStatus.MISSED)
+                                        Modifier.border(1.5.dp, MISSED_BORDER, RoundedCornerShape(8.dp))
+                                    else Modifier
+                                )
+                                .then(
+                                    if (isSelected && status != DayStatus.FREE)
+                                        Modifier.border(2.dp, Lime, RoundedCornerShape(8.dp))
+                                    else if (isSelected)
+                                        Modifier.border(2.dp, colors.textSecondary, RoundedCornerShape(8.dp))
+                                    else Modifier
+                                )
                                 .clickable { onDateSelected(date) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = dayNum.toString(),
-                                    fontSize = 14.sp,
-                                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                                    color = when {
-                                        isSelected -> colors.background
-                                        isToday -> Lime
-                                        else -> colors.onBackground
-                                    }
-                                )
-                                if (hasEvent) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(4.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSelected) colors.background else Lime)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = dayNum.toString(),
+                                fontSize = 13.sp,
+                                fontWeight = if (status != DayStatus.FREE || date == today) FontWeight.Bold else FontWeight.Normal,
+                                color = numberColor
+                            )
                         }
                     }
                 }
             }
+            Spacer(Modifier.height(2.dp))
         }
+
+        Spacer(Modifier.height(10.dp))
+
+        // ── Legend ───────────────────────────────────────────────────────────
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LegendItem(color = Lime, label = "Выполнено", colors = colors)
+            LegendItem(color = Color.White, label = "Сегодня", colors = colors)
+            LegendItem(color = PLANNED_TILE, label = "План", colors = colors)
+            LegendItem(color = MISSED_BORDER, label = "Пропущено", colors = colors, isBorder = true)
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(
+    color: Color,
+    label: String,
+    colors: AppColors,
+    isBorder: Boolean = false
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(if (isBorder) Color(0xFF2B2F27) else color)
+                .then(if (isBorder) Modifier.border(1.dp, color, RoundedCornerShape(3.dp)) else Modifier)
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = colors.textHint
+        )
     }
 }
 
@@ -555,53 +627,99 @@ private fun WeekGridView(
 @Composable
 private fun DayEventList(date: LocalDate, events: List<WorkoutEvent>, onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> }) {
     val colors = LocalAppColors.current
-    val formatter = DateTimeFormatter.ofPattern("HH:mm")
+    val timeFmt = DateTimeFormatter.ofPattern("H:mm")
+    val today = LocalDate.now()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "Schedule · ${date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH))}",
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.textSecondary
-        )
         events.sortedBy { it.startTime }.forEach { event ->
-            val color = EVENT_COLORS[event.type] ?: Lime
+            val isPlanned = event.type == WorkoutEventType.PLANNED
+            val isPast = event.startTime.toLocalDate() < today && !event.isCompleted
+            val accentColor = when {
+                event.isCompleted -> Lime
+                isPast            -> MISSED_BORDER
+                else              -> EVENT_COLORS[event.type] ?: Lime
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(colors.card)
-                    .then(if (event.type == WorkoutEventType.PLANNED)
+                    .then(if (isPlanned)
                         Modifier.clickable { event.trainingSetId?.let { onTrainingClick(it, event.planTrainingId) } }
                     else Modifier)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Training image (gif / cover)
                 Box(
                     modifier = Modifier
-                        .width(4.dp)
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(color)
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = event.title, style = MaterialTheme.typography.titleSmall, color = colors.onBackground)
-                    Text(
-                        text = "${event.startTime.format(formatter)} · ${event.durationMinutes} min",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
+                        .width(80.dp)
+                        .height(80.dp)
+                        .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp))
+                        .background(colors.surfaceVariant)
+                ) {
+                    if (!event.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = event.imageUrl,
+                            contentDescription = event.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(accentColor.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                        }
+                    }
                 }
-                Box(
+
+                // Info column
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color.copy(alpha = 0.15f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .weight(1f)
+                        .height(80.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = event.type.name.lowercase().replace("_", " "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = color
+                        text = event.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = event.startTime.format(timeFmt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(3.dp)
+                                .clip(CircleShape)
+                                .background(colors.textHint)
+                        )
+                        Text(
+                            text = "${event.durationMinutes} мин",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                        if (event.isCompleted) {
+                            Spacer(Modifier.width(2.dp))
+                            Text("✓", fontSize = 10.sp, color = Lime, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
