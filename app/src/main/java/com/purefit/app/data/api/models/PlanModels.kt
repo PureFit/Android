@@ -144,6 +144,7 @@ data class WeekPlanDto(
     val id: String,
     val weekNumber: Int,
     val description: String,
+    val alias: String = "",
     val startDate: String,
     val endDate: String,
     val weekStatus: String,         // Active | Past | Future
@@ -207,7 +208,9 @@ data class RescheduleTrainingRequest(
 
 data class PlanTrainingSetRef(
     val id: String,
-    val name: String
+    val name: String,
+    val imageUrl: String? = null,
+    val exerciseCount: Int = 0
 )
 
 data class PlanTrainingDto(

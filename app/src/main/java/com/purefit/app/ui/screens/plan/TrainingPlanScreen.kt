@@ -18,12 +18,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,8 +52,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import kotlin.math.roundToInt
 import com.purefit.app.data.api.models.PlanDto
 import com.purefit.app.data.api.models.PlanTrainingDto
 import com.purefit.app.data.api.models.TrainingSessionDto
@@ -52,6 +69,7 @@ import com.purefit.app.data.repository.TrainingSetRepository
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LimeDark
 import com.purefit.app.ui.theme.LocalAppColors
+import com.purefit.app.ui.theme.SofiaSansFamily
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -140,15 +158,16 @@ private fun PlanGeneratingContent(
         // Заголовок
         Text(
             text = "Собираем план",
+            fontFamily = SofiaSansFamily,
+            fontWeight = FontWeight.ExtraBold,
             fontSize = 40.sp,
-            fontWeight = FontWeight.Black,
-            color = colors.onBackground,
-            lineHeight = 44.sp
+            lineHeight = 44.sp,
+            color = colors.onBackground
         )
         Spacer(Modifier.height(10.dp))
         Text(
             text = "Обычно меньше минуты. Экран можно закрыть.",
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary
         )
 
@@ -171,7 +190,7 @@ private fun PlanGeneratingContent(
 
         // Карточка с параметрами плана
         if (status != null) {
-            PlanParamsCard(status = status, colors = colors)
+            BuildingSummaryCard(dto = status)
         }
 
         Spacer(Modifier.weight(1f))
@@ -185,9 +204,8 @@ private fun PlanGeneratingContent(
         ) {
             Text(
                 text = "На главную",
-                color = colors.onBackground,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onBackground
             )
         }
     }
@@ -224,15 +242,14 @@ private fun WeekBarsChart(
             ) {
                 Text(
                     text = label,
+                    style = MaterialTheme.typography.labelLarge,
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
                 )
                 Text(
                     text = dateRange,
+                    style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF888888),
-                    fontSize = 12.sp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
                 )
             }
@@ -261,95 +278,6 @@ private fun PlaceholderBarsChart(colors: com.purefit.app.ui.theme.AppColors) {
     }
 }
 
-@Composable
-private fun PlanParamsCard(
-    status: com.purefit.app.data.api.models.PlanStatusDto,
-    colors: com.purefit.app.ui.theme.AppColors
-) {
-    // Определяем название цели
-    val planLabel = try {
-        com.purefit.app.data.api.models.PlanType.valueOf(status.planType).label
-    } catch (_: Exception) { status.planType }
-
-    val subTypeLabel = try {
-        com.purefit.app.data.api.models.PlanSubType.valueOf(status.planSubType).label
-    } catch (_: Exception) { status.planSubType }
-
-    // Извлекаем спорт из goalMetadata для Performance/Competitions
-    val titleText = if (status.planSubType == "Competitions" && !status.goalMetadata.isNullOrBlank()) {
-        runCatching {
-            org.json.JSONObject(status.goalMetadata).optString("sport")
-                .takeIf { it.isNotBlank() } ?: subTypeLabel
-        }.getOrDefault(subTypeLabel)
-    } else {
-        subTypeLabel
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1A1A1A)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Цель
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = titleText,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 17.sp,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = planLabel,
-                    fontSize = 12.sp,
-                    color = Color(0xFF888888),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            // Тренировки
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "${status.sessionsPerWeek} × ${status.sessionDurationMinutes}",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 17.sp,
-                    color = Color.White
-                )
-                Text(
-                    text = "мин/нед",
-                    fontSize = 12.sp,
-                    color = Color(0xFF888888)
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            // Длительность
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "${status.planDurationWeeks}",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 17.sp,
-                    color = Color.White
-                )
-                Text(
-                    text = "недель",
-                    fontSize = 12.sp,
-                    color = Color(0xFF888888)
-                )
-            }
-        }
-    }
-}
 
 // ─── Failed ───────────────────────────────────────────────────────────────────
 
@@ -455,11 +383,9 @@ private fun PlanActiveContent(
         .takeIf { it >= 0 } ?: (plan.weeks.lastIndex.coerceAtLeast(0))
     var selectedWeekIndex by remember { mutableStateOf(activeWeekIndex) }
     val selectedWeek = plan.weeks.getOrNull(selectedWeekIndex)
+    val isSelectedActive = selectedWeek?.weekStatus == "Active"
 
-    // All training dates for calendar
-    val allTrainings = remember(plan) {
-        plan.weeks.flatMap { it.planTrainings }
-    }
+    val allTrainings = remember(plan) { plan.weeks.flatMap { it.planTrainings } }
 
     if (resultData != null) {
         ModalBottomSheet(
@@ -494,9 +420,9 @@ private fun PlanActiveContent(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background),
-        contentPadding = PaddingValues(bottom = 40.dp)
+        contentPadding = PaddingValues(bottom = 100.dp)
     ) {
-        // ── Header ───────────────────────────────────────────────────────────────
+        // Header: title + date line
         item {
             PlanHeader(
                 plan = plan,
@@ -507,17 +433,19 @@ private fun PlanActiveContent(
             )
         }
 
-        // ── Phase/week cards ─────────────────────────────────────────────────────
+        // Week bars diagram
         item {
-            PhaseWeekCards(
+            Spacer(Modifier.height(8.dp))
+            PlanWeekBarsSection(
                 weeks = plan.weeks,
-                selectedIndex = selectedWeekIndex,
+                activeWeekIndex = activeWeekIndex,
+                selectedWeekIndex = selectedWeekIndex,
                 onSelect = { selectedWeekIndex = it }
             )
             Spacer(Modifier.height(20.dp))
         }
 
-        // ── Список / Месяц toggle ────────────────────────────────────────────────
+        // Week list header + toggle
         item {
             Row(
                 modifier = Modifier
@@ -526,18 +454,31 @@ private fun PlanActiveContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (showCalendar) currentMonthName(selectedWeek) else "Эта неделя",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onBackground
-                )
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    if (selectedWeek != null) {
+                        Text(
+                            text = if (showCalendar) currentMonthName(selectedWeek)
+                                   else weekFullName(selectedWeek),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onBackground
+                        )
+                        Text(
+                            text = if (isSelectedActive)
+                                "Неделя ${selectedWeekIndex + 1} из ${plan.weeks.size}, сейчас"
+                            else
+                                "Неделя ${selectedWeekIndex + 1} из ${plan.weeks.size}",
+                            fontSize = 13.sp,
+                            color = colors.textSecondary
+                        )
+                    }
+                }
                 ListMonthToggle(showCalendar = showCalendar, onToggle = { showCalendar = it })
             }
             Spacer(Modifier.height(12.dp))
         }
 
-        // ── Content ──────────────────────────────────────────────────────────────
+        // Content: list or calendar
         if (showCalendar) {
             item {
                 MonthCalendar(
@@ -556,8 +497,7 @@ private fun PlanActiveContent(
             }
         } else {
             if (selectedWeek != null) {
-                val sortedTrainings = selectedWeek.planTrainings
-                    .sortedBy { it.startPlannedDate }
+                val sortedTrainings = selectedWeek.planTrainings.sortedBy { it.startPlannedDate }
                 items(sortedTrainings, key = { it.id }) { training ->
                     PlanTrainingCard(
                         training = training,
@@ -601,9 +541,14 @@ private fun PlanActiveContent(
             }
         }
 
-        // ── New plan button ───────────────────────────────────────────────────────
+        // "О плане" section
+        if (!plan.description.isNullOrBlank()) {
+            item { AboutPlanSection(plan.description) }
+        }
+
+        // "Собрать новый план" button
         item {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -642,19 +587,19 @@ private fun PlanHeader(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = plan.name ?: "Мой план",
+                fontFamily = SofiaSansFamily,
+                fontWeight = FontWeight.ExtraBold,
                 fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 32.sp,
+                lineHeight = 30.sp,
                 color = colors.onBackground
             )
-            if (!plan.description.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
+            val dateLine = planDateLine(plan.weeks)
+            if (dateLine.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = plan.description,
+                    text = dateLine,
                     fontSize = 13.sp,
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = colors.textSecondary
                 )
             }
         }
@@ -689,77 +634,112 @@ private fun PlanHeader(
     }
 }
 
-// ─── Phase week cards ─────────────────────────────────────────────────────────
+// ─── Week bars diagram (plan screen) ─────────────────────────────────────────
 
 @Composable
-private fun PhaseWeekCards(
+private fun PlanWeekBarsSection(
     weeks: List<WeekPlanDto>,
-    selectedIndex: Int,
+    activeWeekIndex: Int,
+    selectedWeekIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    val colors = LocalAppColors.current
+    if (weeks.isEmpty()) return
 
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(weeks.size) { index ->
-            val week = weeks[index]
-            val isSelected = index == selectedIndex
-            val isActive = week.weekStatus == "Active"
-
-            // Cascade sizing: selected/active = largest
-            val cardHeight: Dp = when {
-                isSelected || isActive -> 92.dp
-                index == selectedIndex + 1 || index == activeIdx(weeks) + 1 -> 76.dp
-                index == selectedIndex + 2 || index == activeIdx(weeks) + 2 -> 68.dp
-                else -> 60.dp
+    if (weeks.size > 4) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            items(weeks.size) { index ->
+                PlanWeekBarColumn(
+                    week = weeks[index],
+                    isActive = index == activeWeekIndex,
+                    isSelected = index == selectedWeekIndex,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.width(76.dp)
+                )
             }
-
-            val bgColor = when {
-                isSelected -> Lime
-                else       -> colors.surfaceVariant
-            }
-            val textColor = when {
-                isSelected -> CardSelectedText
-                isActive   -> colors.onBackground
-                else       -> colors.textSecondary
-            }
-
-            Box(
-                modifier = Modifier
-                    .width(90.dp)
-                    .height(cardHeight)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(bgColor)
-                    .clickable { onSelect(index) }
-                    .padding(12.dp),
-                contentAlignment = Alignment.BottomStart
-            ) {
-                Column {
-                    Text(
-                        text = weekPhaseLabel(week.description),
-                        fontSize = if (isSelected) 15.sp else 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = weekDateRange(week.startDate, week.endDate),
-                        fontSize = 11.sp,
-                        color = if (isSelected) CardSelectedText.copy(alpha = 0.65f) else colors.textHint,
-                        maxLines = 1
-                    )
-                }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            weeks.forEachIndexed { index, week ->
+                PlanWeekBarColumn(
+                    week = week,
+                    isActive = index == activeWeekIndex,
+                    isSelected = index == selectedWeekIndex,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
-private fun activeIdx(weeks: List<WeekPlanDto>): Int =
-    weeks.indexOfFirst { it.weekStatus == "Active" }.takeIf { it >= 0 } ?: 0
+@Composable
+private fun PlanWeekBarColumn(
+    week: WeekPlanDto,
+    isActive: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAppColors.current
+
+    val barColor = when {
+        isActive   -> Lime
+        isSelected -> Color.White
+        else       -> Color(0xFF1C1F18)
+    }
+    val alias = week.alias.ifBlank { weekPhaseLabel(week.description) }
+    val dateRange = weekDateRange(week.startDate, week.endDate)
+    val barHeight = (week.loadPercent * 1.05f).roundToInt().dp.coerceAtLeast(40.dp)
+
+    Column(
+        modifier = modifier.clickable { onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "${week.loadPercent}%",
+            fontFamily = SofiaSansFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 20.sp,
+            color = if (isActive || isSelected) Lime else colors.onBackground
+        )
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(barHeight)
+                .clip(RoundedCornerShape(12.dp))
+                .background(barColor)
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = alias,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = dateRange,
+            fontSize = 11.sp,
+            color = Color(0xFFA5AB99),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
 
 /** "База — базовая подготовка" → "База" */
 private fun weekPhaseLabel(description: String): String {
@@ -767,7 +747,7 @@ private fun weekPhaseLabel(description: String): String {
     val beforeColon = trimmed.substringBefore(":").trim()
     val beforeDash = trimmed.substringBefore("—").substringBefore("-").trim()
     val candidate = if (beforeColon.length < beforeDash.length) beforeColon else beforeDash
-    return if (candidate.length in 2..10) candidate else trimmed.take(8)
+    return if (candidate.length in 2..12) candidate else trimmed.take(10)
 }
 
 /** "2026-12-21" + "2026-12-27" → "21–27" (или "28–3" если разные месяцы) */
@@ -833,18 +813,19 @@ private fun PlanTrainingCard(training: PlanTrainingDto, onClick: () -> Unit) {
     val colors = LocalAppColors.current
     val isDone = training.isCompleted
     val isToday = isToday(training.startPlannedDate)
+    val isSkipped = isPast(training.startPlannedDate) && !isDone && !isToday
 
     val bgColor = when {
-        isToday && !isDone -> CardSelected
+        isToday && !isDone -> Color(0xFFF2F4EC)
+        isDone             -> Color(0xFF171A14)
         else               -> colors.card
     }
     val onBg = when {
-        isToday && !isDone -> CardSelectedText
+        isToday && !isDone -> Color(0xFF12160A)
         else               -> colors.onBackground
     }
     val subColor = when {
-        isToday && !isDone -> CardSelectedText.copy(alpha = 0.6f)
-        isDone             -> colors.textSecondary
+        isToday && !isDone -> Color(0xFF12160A).copy(alpha = 0.6f)
         else               -> colors.textSecondary
     }
 
@@ -855,40 +836,95 @@ private fun PlanTrainingCard(training: PlanTrainingDto, onClick: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .background(bgColor)
             .clickable { onClick() }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Day number column
+        // Date column (40dp, Sofia Sans 32sp)
         DayColumn(isoDate = training.startPlannedDate, isDone = isDone, isToday = isToday, onBg = onBg)
 
+        Spacer(Modifier.width(12.dp))
+
+        // Training image 64×64dp
+        val imageUrl = training.trainingSet?.imageUrl
+        if (imageUrl != null) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.FitnessCenter,
+                    contentDescription = null,
+                    tint = colors.textHint,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.width(12.dp))
+
         // Info column
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = training.trainingSet?.name ?: "Тренировка ${training.trainingNumber}",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
                 color = onBg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Clip
             )
             Text(
                 text = when {
-                    isDone  -> doneSubtitle(training)
-                    isToday -> todaySubtitle(training)
-                    else    -> futureSubtitle(training)
+                    isDone    -> doneSubtitle(training)
+                    isToday   -> todaySubtitle(training)
+                    isSkipped -> "Пропущено"
+                    else      -> futureSubtitle(training)
                 },
                 fontSize = 13.sp,
-                color = subColor,
-                maxLines = 1
+                color = subColor
             )
         }
 
-        // Trailing icon
+        Spacer(Modifier.width(10.dp))
+
+        // Status indicator
         when {
-            isDone  -> Icon(Icons.Default.CheckCircle, null, tint = Lime, modifier = Modifier.size(20.dp))
-            isToday -> Icon(Icons.Default.PlayArrow, null, tint = CardSelectedText, modifier = Modifier.size(20.dp))
-            else    -> Icon(Icons.Default.PlayArrow, null, tint = colors.textHint, modifier = Modifier.size(16.dp))
+            isToday && !isDone -> Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Lime),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color(0xFF12160A),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            isDone -> Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                tint = Lime,
+                modifier = Modifier.size(22.dp)
+            )
+            else -> Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = null,
+                tint = colors.textHint,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }
@@ -898,16 +934,21 @@ private fun DayColumn(isoDate: String, isDone: Boolean, isToday: Boolean, onBg: 
     val colors = LocalAppColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(32.dp)
+        modifier = Modifier.width(40.dp)
     ) {
-        val dt = runCatching { LocalDateTime.parse(isoDate) }.getOrNull()
+        val dt = try {
+            java.time.OffsetDateTime.parse(isoDate).toLocalDateTime()
+        } catch (_: Exception) {
+            runCatching { LocalDateTime.parse(isoDate) }.getOrNull()
+        }
         if (dt != null) {
             Text(
                 text = dt.dayOfMonth.toString(),
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = SofiaSansFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 32.sp,
                 color = if (isDone) colors.textSecondary else onBg,
-                lineHeight = 26.sp
+                lineHeight = 34.sp
             )
             Text(
                 text = dt.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("ru")).lowercase(),
@@ -930,8 +971,63 @@ private fun todaySubtitle(training: PlanTrainingDto): String {
 
 private fun futureSubtitle(training: PlanTrainingDto): String {
     val mins = trainingDurationMins(training.startPlannedDate, training.endPlannedDate)
-    return if (mins != null) "$mins мин" else training.description.take(40)
+    val exercises = training.trainingSet?.exerciseCount ?: 0
+    return when {
+        mins != null && exercises > 0 -> "$mins мин, $exercises ${exerciseLabel(exercises)}"
+        mins != null                  -> "$mins мин"
+        else                          -> training.description.take(40)
+    }
 }
+
+private fun exerciseLabel(n: Int): String = when {
+    n % 10 == 1 && n % 100 != 11      -> "упражнение"
+    n % 10 in 2..4 && n % 100 !in 12..14 -> "упражнения"
+    else                               -> "упражнений"
+}
+
+private fun isPast(isoDate: String): Boolean {
+    return try {
+        val dt = try {
+            java.time.OffsetDateTime.parse(isoDate).toLocalDateTime()
+        } catch (_: Exception) {
+            LocalDateTime.parse(isoDate)
+        }
+        dt.toLocalDate() < LocalDate.now()
+    } catch (_: Exception) { false }
+}
+
+private fun planDateLine(weeks: List<WeekPlanDto>): String {
+    return try {
+        val start = LocalDate.parse(weeks.first().startDate.take(10))
+        val end   = LocalDate.parse(weeks.last().endDate.take(10))
+        val n     = weeks.size
+        "${start.dayOfMonth} ${monthNameGenitive(start.month)} – ${end.dayOfMonth} ${monthNameGenitive(end.month)}, ${weeksLabel(n)}"
+    } catch (_: Exception) { "" }
+}
+
+private fun monthNameGenitive(month: java.time.Month): String = when (month) {
+    java.time.Month.JANUARY   -> "января"
+    java.time.Month.FEBRUARY  -> "февраля"
+    java.time.Month.MARCH     -> "марта"
+    java.time.Month.APRIL     -> "апреля"
+    java.time.Month.MAY       -> "мая"
+    java.time.Month.JUNE      -> "июня"
+    java.time.Month.JULY      -> "июля"
+    java.time.Month.AUGUST    -> "августа"
+    java.time.Month.SEPTEMBER -> "сентября"
+    java.time.Month.OCTOBER   -> "октября"
+    java.time.Month.NOVEMBER  -> "ноября"
+    java.time.Month.DECEMBER  -> "декабря"
+}
+
+private fun weeksLabel(n: Int): String = when {
+    n % 10 == 1 && n % 100 != 11      -> "$n неделя"
+    n % 10 in 2..4 && n % 100 !in 12..14 -> "$n недели"
+    else                               -> "$n недель"
+}
+
+private fun weekFullName(week: WeekPlanDto): String =
+    week.alias.ifBlank { weekPhaseLabel(week.description) }
 
 private fun trainingDurationMins(startIso: String, endIso: String): Long? {
     return try {
@@ -949,6 +1045,33 @@ private fun isToday(isoDate: String): Boolean {
         val today = LocalDate.now()
         dt.toLocalDate() == today
     } catch (_: Exception) { false }
+}
+
+// ─── About plan section ───────────────────────────────────────────────────────
+
+@Composable
+private fun AboutPlanSection(description: String) {
+    val colors = LocalAppColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 16.dp)
+    ) {
+        Text(
+            text = "О плане",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = description,
+            fontSize = 15.sp,
+            color = Color(0xFFCDD2C2),
+            lineHeight = 22.sp
+        )
+    }
 }
 
 // ─── Month calendar ───────────────────────────────────────────────────────────
