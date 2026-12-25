@@ -42,7 +42,7 @@ object MuscleSvgMap {
         "gluteus minimus"             to MuscleInfo("Малая ягодичная", "Ягодицы", "glutes"),
         "deep hip external rotators"  to MuscleInfo("Ягодицы (глубокие)", "Ягодицы", "glutes"),
         // ── Hamstrings → Бёдра ─────────────────────────────────────────────────
-        "hamstrings"                  to MuscleInfo("Бицепс бедра", "Бёдра", "hamstrings"),
+        "hamstrings"                  to MuscleInfo("Задняя поверхность бедра", "Бёдра", "hamstrings"),
         "popliteus"                   to MuscleInfo("Подколенная", "Бёдра", "hamstrings"),
         // ── Lats → Спина ───────────────────────────────────────────────────────
         "latissimus dorsi"            to MuscleInfo("Широчайшие", "Спина", "lats"),

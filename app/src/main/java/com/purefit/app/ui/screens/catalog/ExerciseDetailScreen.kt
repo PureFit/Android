@@ -638,10 +638,12 @@ private fun MusclesTabContent(
             when {
                 svgLoading -> CircularProgressIndicator(color = Lime, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 muscleSvg != null -> {
+                    val primaryIdsJs2 = ex.primaryMuscles.mapNotNull { MuscleSvgMap.getSvgId(it) }.distinct().joinToString(",") { "'$it'" }
+                    val secondaryIdsJs2 = ex.secondaryMuscles.mapNotNull { MuscleSvgMap.getSvgId(it) }.distinct().joinToString(",") { "'$it'" }
                     AndroidView(
                         factory = { ctx ->
                             android.webkit.WebView(ctx).apply {
-                                settings.javaScriptEnabled = false
+                                settings.javaScriptEnabled = true
                                 settings.loadWithOverviewMode = true
                                 settings.useWideViewPort = true
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -652,9 +654,16 @@ private fun MusclesTabContent(
                         update = { webView ->
                             val darkSvg = muscleSvg.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"")
                             val html = """<!DOCTYPE html><html><head>
-                                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
-                                <style>html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
-                                </head><body>$darkSvg</body></html>""".trimIndent()
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<style>*{-webkit-user-select:none;}html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
+<script>
+function init(){
+  [$primaryIdsJs2].forEach(function(id){var e=document.getElementById(id);if(e)e.setAttribute('fill','#F2392E');});
+  [$secondaryIdsJs2].forEach(function(id){var e=document.getElementById(id);if(e)e.setAttribute('fill','#FF9A3D');});
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</head><body>$darkSvg</body></html>""".trimIndent()
                             webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                         },
                         modifier = Modifier.fillMaxSize()
@@ -680,7 +689,8 @@ private fun MusclesTabContent(
             }
         }
 
-        // Right: muscle list — role text in textSecondary (not Lime/orange)
+        // Right: muscle list — primary red, secondary orange
+        val isFlexibility = ex.category.lowercase() == "flexibility"
         Column(
             modifier = Modifier
                 .weight(0.42f)
@@ -688,38 +698,65 @@ private fun MusclesTabContent(
             verticalArrangement = Arrangement.spacedBy(Dimens.sm)
         ) {
             ex.primaryMuscles.forEach { muscle ->
-                MuscleRoleRow(muscle, "основная", colors)
+                MuscleRoleRow(
+                    name = MuscleSvgMap.getRuName(muscle),
+                    role = if (isFlexibility) "Растягивается" else "Основная",
+                    dotColor = Color(0xFFF2392E),
+                    labelColor = Color(0xFFFF8A7A),
+                    colors = colors
+                )
             }
             ex.secondaryMuscles.take(4).forEach { muscle ->
-                val role = if (ex.secondaryMuscles.size == 1) "помогает" else "помогают"
-                MuscleRoleRow(muscle, role, colors)
+                MuscleRoleRow(
+                    name = MuscleSvgMap.getRuName(muscle),
+                    role = "Помогает",
+                    dotColor = Color(0xFFFF9A3D),
+                    labelColor = Color(0xFFFFB470),
+                    colors = colors
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MuscleRoleRow(name: String, role: String, colors: AppColors) {
-    Column(
+private fun MuscleRoleRow(
+    name: String,
+    role: String,
+    dotColor: Color,
+    labelColor: Color,
+    colors: AppColors
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(colors.card)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            name.replaceFirstChar { it.uppercase() },
-            fontSize   = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color      = colors.onBackground,
-            maxLines   = 1,
-            overflow   = TextOverflow.Ellipsis
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor)
         )
-        Text(
-            role,
-            fontSize = 11.sp,
-            color    = colors.textSecondary
-        )
+        Column {
+            Text(
+                name,
+                fontSize   = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color      = colors.onBackground,
+                maxLines   = 1,
+                overflow   = TextOverflow.Ellipsis
+            )
+            Text(
+                role,
+                fontSize = 11.sp,
+                color    = labelColor
+            )
+        }
     }
 }
 

@@ -618,6 +618,11 @@ private fun TechniqueTab(detail: ExerciseDetailsDto?, colors: AppColors) {
 private fun muscleGroupName(name: String): String =
     if (name.contains('(')) name.substringBefore('(').trim() else name
 
+private val MuscleRolePrimary = Color(0xFFF2392E)
+private val MuscleRoleSecondary = Color(0xFFFF9A3D)
+private val MuscleRolePrimaryLabel = Color(0xFFFF8A7A)
+private val MuscleRoleSecondaryLabel = Color(0xFFFFB470)
+
 @Composable
 private fun MusclesTab(
     detail: ExerciseDetailsDto?,
@@ -628,26 +633,15 @@ private fun MusclesTab(
 ) {
     if (detail == null) return
 
-    val primaryRu = detail.primaryMusclesRu.takeIf { it.isNotEmpty() } ?: detail.primaryMuscles
-    val secondaryRu = detail.secondaryMusclesRu.takeIf { it.isNotEmpty() } ?: detail.secondaryMuscles
+    val isFlexibility = detail.category.lowercase() == "flexibility"
 
-    // Option A: if secondary is empty → primary shares 100%; otherwise primary 80%, secondary 20%
-    val hasSecondary = secondaryRu.isNotEmpty()
-    val primaryShare = if (hasSecondary) 80f else 100f
-    val secondaryShare = if (hasSecondary) 20f else 0f
-    val primaryPct = if (primaryRu.isEmpty()) 0f else primaryShare / primaryRu.size
-    val secondaryPct = if (secondaryRu.isEmpty()) 0f else secondaryShare / secondaryRu.size
+    // Always use MuscleSvgMap for Russian names (overrides backend translation)
+    val primaryRu = detail.primaryMuscles.map { MuscleSvgMap.getRuName(it) }
+    val secondaryRu = detail.secondaryMuscles.map { MuscleSvgMap.getRuName(it) }
 
-    // Group muscle heads: sum percentages for entries with the same base name
-    data class MuscleEntry(val name: String, val pct: Float, val isPrimary: Boolean)
-    val allMuscles = primaryRu.map { MuscleEntry(it, primaryPct, true) } +
-                     secondaryRu.map { MuscleEntry(it, secondaryPct, false) }
-    val grouped = allMuscles
-        .groupBy { muscleGroupName(it.name) }
-        .map { (groupName, entries) ->
-            MuscleEntry(groupName, entries.sumOf { it.pct.toDouble() }.toFloat(), entries.first().isPrimary)
-        }
-        .sortedByDescending { it.pct }
+    // SVG region IDs for coloring the preview
+    val primarySvgIds = detail.primaryMuscles.mapNotNull { MuscleSvgMap.getSvgId(it) }.distinct()
+    val secondarySvgIds = detail.secondaryMuscles.mapNotNull { MuscleSvgMap.getSvgId(it) }.distinct()
 
     Row(
         modifier = Modifier
@@ -656,7 +650,7 @@ private fun MusclesTab(
         horizontalArrangement = Arrangement.spacedBy(Dimens.base),
         verticalAlignment = Alignment.Top
     ) {
-        // Body SVG figure
+        // Body SVG figure — color primary red, secondary orange
         Box(
             modifier = Modifier
                 .width(140.dp)
@@ -683,10 +677,12 @@ private fun MusclesTab(
             when {
                 svgLoading -> CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Lime, strokeWidth = 2.dp)
                 muscleSvg != null -> {
+                    val primaryIdsJs = primarySvgIds.joinToString(",") { "'$it'" }
+                    val secondaryIdsJs = secondarySvgIds.joinToString(",") { "'$it'" }
                     AndroidView(
                         factory = { ctx ->
                             android.webkit.WebView(ctx).apply {
-                                settings.javaScriptEnabled = false
+                                settings.javaScriptEnabled = true
                                 settings.loadWithOverviewMode = true
                                 settings.useWideViewPort = true
                                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -697,9 +693,16 @@ private fun MusclesTab(
                         update = { wv ->
                             val dark = muscleSvg.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"")
                             val html = """<!DOCTYPE html><html><head>
-                                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
-                                <style>html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
-                                </head><body>$dark</body></html>""".trimIndent()
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<style>*{-webkit-user-select:none;}html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
+<script>
+function init(){
+  [$primaryIdsJs].forEach(function(id){var e=document.getElementById(id);if(e)e.setAttribute('fill','#F2392E');});
+  [$secondaryIdsJs].forEach(function(id){var e=document.getElementById(id);if(e)e.setAttribute('fill','#FF9A3D');});
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</head><body>$dark</body></html>""".trimIndent()
                             wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                         },
                         modifier = Modifier.fillMaxSize()
@@ -725,13 +728,28 @@ private fun MusclesTab(
             }
         }
 
-        // Muscle list
+        // Muscle list: primary first, then secondary. No fake percentages.
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(Dimens.md)
         ) {
-            grouped.forEach { entry ->
-                MuscleRow(name = entry.name, isPrimary = entry.isPrimary, pct = entry.pct, colors = colors)
+            primaryRu.forEach { name ->
+                MuscleRow(
+                    name = name,
+                    roleLabel = if (isFlexibility) "Растягивается" else "Основная",
+                    dotColor = MuscleRolePrimary,
+                    labelColor = MuscleRolePrimaryLabel,
+                    colors = colors
+                )
+            }
+            secondaryRu.forEach { name ->
+                MuscleRow(
+                    name = name,
+                    roleLabel = "Помогает",
+                    dotColor = MuscleRoleSecondary,
+                    labelColor = MuscleRoleSecondaryLabel,
+                    colors = colors
+                )
             }
         }
     }
@@ -740,54 +758,34 @@ private fun MusclesTab(
 @Composable
 private fun MuscleRow(
     name: String,
-    isPrimary: Boolean,
-    pct: Float,
+    roleLabel: String,
+    dotColor: Color,
+    labelColor: Color,
     colors: AppColors
 ) {
-    val barColor = if (isPrimary) Lime else MuscleMedium
-    val fraction = (pct / 100f).coerceIn(0f, 1f)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = Dimens.sm)) {
-                Text(
-                    text = name.replaceFirstChar { it.uppercase() },
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onBackground
-                )
-                Text(
-                    text = if (isPrimary) stringResource(R.string.exercise_primary_muscle)
-                           else stringResource(R.string.exercise_secondary_muscle),
-                    fontSize = 11.sp,
-                    color = colors.textSecondary
-                )
-            }
-            Text(
-                text = "${pct.toInt()}%",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = barColor,
-                softWrap = false
-            )
-        }
-        Spacer(Modifier.height(4.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Role dot
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(colors.surfaceVariant)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(barColor)
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name.replaceFirstChar { it.uppercase() },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onBackground
+            )
+            Text(
+                text = roleLabel,
+                fontSize = 11.sp,
+                color = labelColor
             )
         }
     }
