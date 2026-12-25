@@ -1321,58 +1321,35 @@ private fun SetValuesScreen(
                     lineHeight = 24.sp
                 )
                 val contextLabel = when (target) {
-                    is PlaceTarget.NewBlock -> "Новый блок"
+                    is PlaceTarget.NewBlock -> "Добавляем новым блоком"
                     is PlaceTarget.InBlock  -> "Блок «${blockName}», ${roundsLabel(blockSetsCount ?: 1)}"
                 }
-                val contextColor = if (isNewBlock) Lime else colors.textSecondary
                 Text(
                     text = contextLabel,
                     fontSize = 14.sp,
-                    color = contextColor,
+                    color = colors.textSecondary,
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
         }
 
-        // Toggle (if both modes available)
-        if (showToggle) {
-            Row(
+        // Block card — only for new blocks, shows "Подходы" only
+        if (isNewBlock) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    .border(1.5.dp, Color(0xFF59614C), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                listOf(ValuesMode.REPS to "Повторы и вес", ValuesMode.TIME to "Время").forEach { (m, label) ->
-                    val selected = mode == m
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) colors.surface else Color.Transparent)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { mode = m }
-                            .padding(vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) colors.onBackground else colors.textSecondary
-                        )
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Новый блок", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                    Text("для всего блока", fontSize = 12.sp, color = colors.textSecondary)
                 }
-            }
-        }
-
-        // Fields
-        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            // Sets (new block only)
-            if (isNewBlock) {
                 StepperRow(
                     label = "Подходы",
                     displayText = setsCount.toString(),
@@ -1389,6 +1366,62 @@ private fun SetValuesScreen(
                         editingField = null
                     }
                 )
+            }
+        }
+
+        // Exercise card — toggle, values, rest
+        val exerciseCardLabel = if (isNewBlock) "в каждом подходе" else "в каждом круге"
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF1F231B))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Упражнение", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                Text(exerciseCardLabel, fontSize = 12.sp, color = colors.textSecondary)
+            }
+
+            // Toggle (if both modes available)
+            if (showToggle) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceVariant)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    listOf(ValuesMode.REPS to "Повторы и вес", ValuesMode.TIME to "Время").forEach { (m, label) ->
+                        val selected = mode == m
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) colors.surface else Color.Transparent)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { mode = m }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) colors.onBackground else colors.textSecondary
+                            )
+                        }
+                    }
+                }
             }
 
             // Reps or Duration
@@ -1471,17 +1504,6 @@ private fun SetValuesScreen(
                     restSecs = editText.toIntOrNull()?.coerceIn(0, 600) ?: restSecs
                     editingField = null
                 }
-            )
-        }
-
-        // "Last time" info line — not available, skip per task spec (show nothing, not "Ещё не делали")
-
-        // Note for existing block: no sets field, explain rounds
-        if (!isNewBlock) {
-            Text(
-                text = "Кругов столько же, сколько у блока",
-                fontSize = 13.sp,
-                color = colors.textSecondary
             )
         }
 
