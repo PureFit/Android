@@ -1,6 +1,13 @@
 package com.purefit.app.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,14 +32,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +61,7 @@ import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.TrainingSetRepository
 import com.purefit.app.ui.theme.*
+import android.provider.Settings
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -730,14 +742,41 @@ private fun PickPlaceScreen(
     onPlaceSelected: (PlaceTarget) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    // Detect system reduced-motion setting
+    val reduceMotion = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
 
     // Track drop zone bounds for drag detection
     val dropZoneBounds = remember { mutableStateMapOf<PlaceTarget, Rect>() }
+
+    // Drag state
     var isDragging by remember { mutableStateOf(false) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    // Absolute drag position in root coords (finger position)
+    var dragAbsPos by remember { mutableStateOf(Offset.Zero) }
+    // Card's original rect in root coords (measured once)
     var cardBaseRect by remember { mutableStateOf(Rect.Zero) }
+    // Animated offset from base position (x, y)
+    val dragOffsetAnim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    // Card scale: 1.0 (rest) → 1.04 (lifted) → 0.85 (hovering over zone)
+    val cardScale by animateFloatAsState(
+        targetValue = when {
+            !isDragging -> 1f
+            else -> if (dragAbsPos != Offset.Zero) 1.04f else 1f
+        },
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "drag_scale"
+    )
     var hoveredTarget by remember { mutableStateOf<PlaceTarget?>(null) }
+    var prevHoveredTarget by remember { mutableStateOf<PlaceTarget?>(null) }
+
+    // List scroll area rect (for edge-scroll detection)
+    var listAreaRect by remember { mutableStateOf(Rect.Zero) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Header
@@ -748,7 +787,11 @@ private fun PickPlaceScreen(
             onBack = onBack
         )
 
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .onGloballyPositioned { coords -> listAreaRect = coords.boundsInRoot() }
+        ) {
             if (fullSet == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Lime, modifier = Modifier.size(32.dp))
@@ -791,7 +834,7 @@ private fun PickPlaceScreen(
                                     )
                                 }
 
-                                // Exercises (no drop zones between them — drag to reorder)
+                                // Exercises
                                 sortedEntries.forEach { entry ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -828,6 +871,8 @@ private fun PickPlaceScreen(
                                 DropZoneRow(
                                     label = blockLabel,
                                     isHovered = hoveredTarget == blockTarget,
+                                    isDragging = isDragging,
+                                    reduceMotion = reduceMotion,
                                     colors = colors,
                                     onGloballyPositioned = { rect -> dropZoneBounds[blockTarget] = rect },
                                     onClick = { onPlaceSelected(blockTarget) }
@@ -841,6 +886,8 @@ private fun PickPlaceScreen(
                             DropZoneRow(
                                 label = "Новый блок",
                                 isHovered = hoveredTarget == newBlockTarget,
+                                isDragging = isDragging,
+                                reduceMotion = reduceMotion,
                                 colors = colors,
                                 onGloballyPositioned = { rect -> dropZoneBounds[newBlockTarget] = rect },
                                 onClick = { onPlaceSelected(newBlockTarget) },
@@ -856,6 +903,8 @@ private fun PickPlaceScreen(
                             DropZoneRow(
                                 label = "Создать первый блок",
                                 isHovered = hoveredTarget == newBlockTarget,
+                                isDragging = isDragging,
+                                reduceMotion = reduceMotion,
                                 colors = colors,
                                 onGloballyPositioned = { rect -> dropZoneBounds[newBlockTarget] = rect },
                                 onClick = { onPlaceSelected(newBlockTarget) },
@@ -880,49 +929,107 @@ private fun PickPlaceScreen(
                 ) {
                     // Hint text
                     Text(
-                        text = "Перетащи в блок или нажми на пунктир",
+                        text = if (isDragging) "Отпусти в нужном месте" else "Перетащи в блок или нажми на пунктир",
                         fontSize = 13.sp,
                         color = Color(0xFFA5AB99),
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    // White exercise card
+                    // Ghost card (always present in tray; fades to pale when dragging)
+                    val trayAlpha by animateFloatAsState(
+                        targetValue = if (isDragging) 0.35f else 1f,
+                        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 180),
+                        label = "tray_alpha"
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .graphicsLayer { alpha = trayAlpha }
                             .onGloballyPositioned { coords ->
                                 cardBaseRect = coords.boundsInRoot()
                             }
-                            .offset { IntOffset(0, if (isDragging) dragOffsetY.roundToInt() else 0) }
-                            .shadow(if (isDragging) 16.dp else 0.dp, RoundedCornerShape(22.dp))
+                            .shadow(0.dp, RoundedCornerShape(22.dp))
                             .clip(RoundedCornerShape(22.dp))
                             .background(Color(0xFFF2F4EC))
                             .pointerInput(Unit) {
                                 detectDragGesturesAfterLongPress(
-                                    onDragStart = {
+                                    onDragStart = { startOffset ->
                                         isDragging = true
-                                        dragOffsetY = 0f
+                                        // Convert local start offset to root coordinates
+                                        dragAbsPos = Offset(
+                                            cardBaseRect.left + startOffset.x,
+                                            cardBaseRect.top + startOffset.y
+                                        )
+                                        scope.launch {
+                                            dragOffsetAnim.snapTo(Offset.Zero)
+                                        }
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     },
                                     onDrag = { _, amount ->
-                                        dragOffsetY += amount.y
-                                        val cardCenterY = cardBaseRect.center.y + dragOffsetY
-                                        hoveredTarget = dropZoneBounds.entries
-                                            .firstOrNull { cardCenterY in it.value.top..it.value.bottom }
+                                        dragAbsPos = dragAbsPos + amount
+                                        scope.launch {
+                                            dragOffsetAnim.snapTo(dragOffsetAnim.value + amount)
+                                        }
+
+                                        // Edge-scroll the list
+                                        val listTop = listAreaRect.top
+                                        val listBottom = listAreaRect.bottom
+                                        scope.launch {
+                                            when {
+                                                dragAbsPos.y < listTop + with(density) { 60.dp.toPx() } ->
+                                                    listState.scroll { scrollBy(-10f) }
+                                                dragAbsPos.y > listBottom - with(density) { 60.dp.toPx() } ->
+                                                    listState.scroll { scrollBy(10f) }
+                                            }
+                                        }
+
+                                        // Determine hovered drop zone by finger Y
+                                        val newHovered = dropZoneBounds.entries
+                                            .firstOrNull { dragAbsPos.y in it.value.top..it.value.bottom }
                                             ?.key
+                                        if (newHovered != prevHoveredTarget) {
+                                            prevHoveredTarget = newHovered
+                                            if (newHovered != null) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        }
+                                        hoveredTarget = newHovered
                                     },
                                     onDragEnd = {
                                         val target = hoveredTarget
                                         isDragging = false
-                                        dragOffsetY = 0f
                                         hoveredTarget = null
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (target != null) onPlaceSelected(target)
+                                        prevHoveredTarget = null
+                                        if (target != null) {
+                                            // Snap reset then navigate
+                                            scope.launch { dragOffsetAnim.snapTo(Offset.Zero) }
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onPlaceSelected(target)
+                                        } else {
+                                            // Spring return to original position
+                                            scope.launch {
+                                                dragOffsetAnim.animateTo(
+                                                    targetValue = Offset.Zero,
+                                                    animationSpec = if (reduceMotion) tween(0)
+                                                    else spring(
+                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                        stiffness = Spring.StiffnessMedium
+                                                    )
+                                                )
+                                            }
+                                        }
                                     },
                                     onDragCancel = {
                                         isDragging = false
-                                        dragOffsetY = 0f
                                         hoveredTarget = null
+                                        prevHoveredTarget = null
+                                        scope.launch {
+                                            dragOffsetAnim.animateTo(
+                                                Offset.Zero,
+                                                animationSpec = if (reduceMotion) tween(0)
+                                                else spring(dampingRatio = Spring.DampingRatioMediumBouncy)
+                                            )
+                                        }
                                     }
                                 )
                             }
@@ -952,7 +1059,6 @@ private fun PickPlaceScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     lineHeight = 19.sp
                                 )
-                                // Last performed: show placeholder (real history requires API call)
                                 Text(
                                     text = "Ещё не делали",
                                     fontSize = 13.sp,
@@ -969,6 +1075,81 @@ private fun PickPlaceScreen(
                     }
                 }
             }
+
+            // Floating drag card — absolutely positioned, follows finger
+            if (isDragging && fullSet != null) {
+                // Convert root coords back to this Box's local space
+                val boxLeft = listAreaRect.left
+                val boxTop = listAreaRect.top
+                val floatX = cardBaseRect.left - boxLeft + dragOffsetAnim.value.x
+                val floatY = cardBaseRect.top - boxTop + dragOffsetAnim.value.y
+
+                // Target scale: 0.85 when hovering a zone, 1.04 otherwise
+                val floatScale by animateFloatAsState(
+                    targetValue = if (hoveredTarget != null) 0.85f else 1.04f,
+                    animationSpec = if (reduceMotion) tween(0)
+                    else tween(durationMillis = 180),
+                    label = "float_scale"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .absoluteOffset { IntOffset(floatX.roundToInt(), floatY.roundToInt()) }
+                            .width(with(density) { cardBaseRect.width.toDp() })
+                            .shadow(18.dp, RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0xFFF2F4EC))
+                            .graphicsLayer {
+                                scaleX = floatScale
+                                scaleY = floatScale
+                                rotationZ = if (reduceMotion) 0f else 2f
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (exerciseGifUrl != null) {
+                                    AsyncImage(model = exerciseGifUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                } else {
+                                    Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(24.dp))
+                                }
+                            }
+                            if (hoveredTarget == null) {
+                                Text(
+                                    exerciseName,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF12160A),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            } else {
+                                // When hovering: collapsed — only GIF + name, no subtitle
+                                Text(
+                                    exerciseName,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF12160A),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -977,22 +1158,31 @@ private fun PickPlaceScreen(
 private fun DropZoneRow(
     label: String,
     isHovered: Boolean,
+    isDragging: Boolean,
+    reduceMotion: Boolean,
     colors: AppColors,
     onGloballyPositioned: (Rect) -> Unit,
     onClick: () -> Unit,
     isNewBlock: Boolean = false
 ) {
-    val borderColor = if (isHovered) Lime else Color(0xFF59614C)
+    val baseHeight = if (isNewBlock) 50.dp else 46.dp
+    val targetHeight = if (isHovered) baseHeight + 10.dp else baseHeight
+    val animatedHeight by animateDpAsState(
+        targetValue = targetHeight,
+        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 200),
+        label = "dropzone_height"
+    )
+
     val textColor = if (isNewBlock) Lime else Color(0xFFCDD2C2)
     val iconTint = if (isHovered || isNewBlock) Lime else Color(0xFF59614C)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isNewBlock) 50.dp else 46.dp)
+            .height(animatedHeight)
             .onGloballyPositioned { coords -> onGloballyPositioned(coords.boundsInRoot()) }
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isHovered) Lime.copy(alpha = 0.08f) else Color.Transparent)
+            .background(if (isHovered) Lime.copy(alpha = 0.12f) else Color.Transparent)
             .dashedBorder(
                 strokeWidth = 1.5.dp,
                 color = if (isHovered) Lime else Color(0xFF59614C),
