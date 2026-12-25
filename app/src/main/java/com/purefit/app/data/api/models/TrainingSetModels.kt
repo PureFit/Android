@@ -25,12 +25,15 @@ data class TrainingSetDto(
 data class SetPickerDto(
     val id: String,
     val name: String,
+    val imageUrl: String? = null,
+    val exerciseCount: Int = 0,
+    val estimatedDurationMinutes: Int = 0,
     val setBlocks: List<BlockPickerDto>
 )
 
 data class BlockPickerDto(
     val id: String,
-    val name: String,
+    val name: String?,
     val order: Int,
     val exercisesCount: Int = 0
 )
@@ -49,6 +52,7 @@ data class ExerciseEntryDto(
     val id: String,
     val exerciseId: String,
     val exerciseName: String?,
+    val exerciseImageUrl: String? = null,
     val exerciseTypeId: String,
     val order: Int,
     val reps: Int?,
@@ -127,7 +131,8 @@ data class UpdateEntryRequest(
     val weightKg: Float? = null,
     val speedKmh: Float? = null,
     val restAfterCurrentEntrySeconds: Int? = null,
-    val order: Int? = null
+    val order: Int? = null,
+    val intervals: List<IntervalRequest>? = null
 )
 
 data class AddExerciseEntryRequest(

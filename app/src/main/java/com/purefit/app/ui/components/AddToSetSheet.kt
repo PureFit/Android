@@ -1,78 +1,83 @@
 package com.purefit.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.purefit.app.R
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import com.purefit.app.R
 import com.purefit.app.data.api.models.*
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.TrainingSetRepository
-import com.purefit.app.ui.theme.AppColors
-import com.purefit.app.ui.theme.Lime
-import com.purefit.app.ui.theme.LocalAppColors
+import com.purefit.app.ui.theme.*
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 // ── State machine ─────────────────────────────────────────────────────────────
 
-private sealed class AddToSetStep {
-    object LoadingSets : AddToSetStep()
-    data class PickSet(val planSets: List<SetPickerDto>, val mineSets: List<SetPickerDto>) : AddToSetStep()
-    data class PickBlock(val set: SetPickerDto) : AddToSetStep()
-    data class ConfigEntry(
-        val setId: String,
-        val setName: String,
-        val targetBlockId: String?,   // null = create new block
-        val newBlockName: String = ""
-    ) : AddToSetStep()
-    object Adding : AddToSetStep()
-    data class Success(val setId: String) : AddToSetStep()
-    data class Err(val msg: String) : AddToSetStep()
+private sealed class Step {
+    object Loading : Step()
+    object PickSet : Step()
+    data class PickPlace(val set: SetPickerDto, val planDate: LocalDate?, val fullSet: TrainingSetDto? = null) : Step()
+    data class SetValues(val set: SetPickerDto, val fullSet: TrainingSetDto, val target: PlaceTarget, val planDate: LocalDate?) : Step()
+    data class Done(val set: SetPickerDto, val fullSet: TrainingSetDto, val newEntryId: String, val newBlockId: String?, val planDate: LocalDate?) : Step()
+    object Saving : Step()
+    data class Err(val msg: String, val onRetry: (() -> Unit)? = null) : Step()
 }
 
-// ── Interval state holder ─────────────────────────────────────────────────────
-
-private class IntervalEdit {
-    var reps by mutableStateOf("")
-    var duration by mutableStateOf("")
-    var distance by mutableStateOf("")
-    var weight by mutableStateOf("")
-    var speed by mutableStateOf("")
+private sealed class PlaceTarget {
+    // Add to existing block; insertAfterEntryId=null means append to end
+    data class InBlock(val blockId: String, val blockName: String?, val blockSetsCount: Int, val insertAfterEntryId: String?) : PlaceTarget()
+    // Create new block; afterBlockId=null means at very end
+    data class NewBlock(val afterBlockId: String?) : PlaceTarget()
 }
 
-// ── Public composable ─────────────────────────────────────────────────────────
+private enum class PickSetFilter { ALL, PLAN, MINE }
+private enum class ValuesMode { REPS, TIME }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// ── Public entry point ────────────────────────────────────────────────────────
+
 @Composable
 fun AddToSetSheet(
     exerciseId: String,
@@ -89,865 +94,1230 @@ fun AddToSetSheet(
     val planRepository = remember { PlanRepository(TokenDataStore(context)) }
     val scope = rememberCoroutineScope()
 
-    var step by remember { mutableStateOf<AddToSetStep>(AddToSetStep.LoadingSets) }
-    var loadedPlanSets by remember { mutableStateOf<List<SetPickerDto>>(emptyList()) }
-    var loadedMineSets by remember { mutableStateOf<List<SetPickerDto>>(emptyList()) }
+    var step by remember { mutableStateOf<Step>(Step.Loading) }
+    var planSets by remember { mutableStateOf(emptyList<SetPickerDto>()) }
+    var planDateBySetId by remember { mutableStateOf(emptyMap<String, LocalDate>()) }
+    var mineSets by remember { mutableStateOf(emptyList<SetPickerDto>()) }
+    var pickSetFilter by remember { mutableStateOf(PickSetFilter.ALL) }
 
     LaunchedEffect(Unit) {
         val plan = planRepository.getPlan()
-        val planSetIds = plan?.weeks
-            ?.flatMap { it.planTrainings }
-            ?.mapNotNull { it.trainingSet?.id }
-            ?.distinct() ?: emptyList()
+        val planTrainings = plan?.weeks?.flatMap { it.planTrainings } ?: emptyList()
+        val planSetIds = planTrainings.mapNotNull { it.trainingSet?.id }.distinct()
 
-        val planSets = if (planSetIds.isNotEmpty())
+        val loaded = if (planSetIds.isNotEmpty())
             repository.getPickerSets(ids = planSetIds) ?: emptyList()
         else emptyList()
 
-        val planSetIdSet = planSets.map { it.id }.toSet()
-        val mineSets = (repository.getPickerSets() ?: emptyList())
-            .filter { it.id !in planSetIdSet }
+        val today = LocalDate.now()
+        val dateMap = mutableMapOf<String, LocalDate>()
+        planTrainings.forEach { training ->
+            val sid = training.trainingSet?.id ?: return@forEach
+            try {
+                val date = LocalDateTime.parse(
+                    training.startPlannedDate.trimEnd('Z'),
+                    DateTimeFormatter.ISO_LOCAL_DATE_TIME
+                ).atOffset(ZoneOffset.UTC).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+                if (date >= today) {
+                    val ex = dateMap[sid]
+                    if (ex == null || date < ex) dateMap[sid] = date
+                }
+            } catch (_: Exception) {}
+        }
 
-        loadedPlanSets = planSets
-        loadedMineSets = mineSets
-        step = AddToSetStep.PickSet(planSets = planSets, mineSets = mineSets)
+        planSets = loaded.filter { dateMap.containsKey(it.id) }.sortedBy { dateMap[it.id] }
+        planDateBySetId = dateMap
+        val planIdSet = loaded.map { it.id }.toSet()
+        mineSets = (repository.getPickerSets() ?: emptyList()).filter { it.id !in planIdSet }
+        step = Step.PickSet
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .size(width = 40.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.surfaceVariant)
-            )
+    fun goBack() {
+        when (val s = step) {
+            is Step.PickPlace  -> step = Step.PickSet
+            is Step.SetValues  -> step = Step.PickPlace(s.set, s.planDate, s.fullSet)
+            is Step.Done       -> step = Step.PickSet
+            is Step.Err        -> step = Step.PickSet
+            else               -> onDismiss()
         }
+    }
+
+    Dialog(
+        onDismissRequest = { goBack() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 200.dp, max = 620.dp)
+                .fillMaxSize()
+                .background(colors.background)
+                .statusBarsPadding()
         ) {
-            when (val s = step) {
-                is AddToSetStep.LoadingSets -> CenteredLoader()
+            Crossfade(targetState = step, label = "add_step") { s ->
+                when (s) {
+                    Step.Loading, Step.Saving -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) { CircularProgressIndicator(color = Lime) }
 
-                is AddToSetStep.PickSet -> PickSetContent(
-                    planSets = s.planSets,
-                    mineSets = s.mineSets,
-                    colors = colors,
-                    onPick = { set -> step = AddToSetStep.PickBlock(set) }
-                )
-
-                is AddToSetStep.PickBlock -> PickBlockContent(
-                    set = s.set,
-                    colors = colors,
-                    onNewBlock = { step = AddToSetStep.ConfigEntry(s.set.id, s.set.name, null) },
-                    onPickBlock = { block -> step = AddToSetStep.ConfigEntry(s.set.id, s.set.name, block.id) },
-                    onBack = { step = AddToSetStep.PickSet(planSets = loadedPlanSets, mineSets = loadedMineSets) }
-                )
-
-                is AddToSetStep.ConfigEntry -> {
-                    ConfigEntryContent(
-                        setId = s.setId,
-                        setName = s.setName,
-                        targetBlockId = s.targetBlockId,
-                        newBlockName = s.newBlockName,
+                    Step.PickSet -> PickSetScreen(
+                        exerciseName = exerciseName,
+                        planSets = planSets,
+                        planDateBySetId = planDateBySetId,
+                        mineSets = mineSets,
+                        filter = pickSetFilter,
                         exerciseId = exerciseId,
+                        colors = colors,
+                        onFilterChange = { pickSetFilter = it },
+                        onSelect = { set ->
+                            val planDate = planDateBySetId[set.id]
+                            step = Step.PickPlace(set, planDate)
+                            scope.launch {
+                                val full = repository.getSetById(set.id)
+                                if (full != null) {
+                                    val cur = step
+                                    if (cur is Step.PickPlace && cur.set.id == set.id)
+                                        step = cur.copy(fullSet = full)
+                                }
+                            }
+                        },
+                        onCreateNew = {
+                            step = Step.Saving
+                            scope.launch {
+                                val created = repository.createSet(
+                                    CreateSetRequest(
+                                        name = exerciseName, description = "",
+                                        imageUrl = null, setAccessType = "Private",
+                                        trainingType = null, bodyPartFocus = null
+                                    )
+                                )
+                                if (!created) { step = Step.Err("Не удалось создать тренировку"); return@launch }
+                                val sets = repository.getPickerSets() ?: emptyList()
+                                val newSet = sets.firstOrNull { it.id !in (planSets + mineSets).map { s -> s.id } }
+                                    ?: sets.maxByOrNull { it.id }
+                                if (newSet == null) { step = Step.Err("Тренировка не найдена"); return@launch }
+                                mineSets = (mineSets + newSet).distinctBy { it.id }
+                                step = Step.PickPlace(newSet, null)
+                            }
+                        },
+                        onDismiss = onDismiss
+                    )
+
+                    is Step.PickPlace -> PickPlaceScreen(
+                        exerciseName = exerciseName,
+                        exerciseGifUrl = exerciseGifUrl,
+                        set = s.set,
+                        planDate = s.planDate,
+                        fullSet = s.fullSet,
+                        colors = colors,
+                        onBack = { goBack() },
+                        onPlaceSelected = { target ->
+                            val full = s.fullSet
+                            if (full != null) step = Step.SetValues(s.set, full, target, s.planDate)
+                        }
+                    )
+
+                    is Step.SetValues -> SetValuesScreen(
                         exerciseName = exerciseName,
                         exerciseGifUrl = exerciseGifUrl,
                         exerciseTypes = exerciseTypes,
                         allowsWeight = allowsWeight,
+                        set = s.set,
+                        fullSet = s.fullSet,
+                        target = s.target,
+                        planDate = s.planDate,
                         colors = colors,
-                        onBack = { step = AddToSetStep.PickSet(planSets = loadedPlanSets, mineSets = loadedMineSets) },
-                        onConfirm = { newBlockName, typeId, reps, duration, distance, weight, speed, rest, intervals ->
-                            step = AddToSetStep.Adding
-                            scope.launch {
-                                val blockId: String? = if (s.targetBlockId != null) {
-                                    s.targetBlockId
-                                } else {
-                                    val ok = repository.addBlock(
-                                        s.setId,
-                                        AddBlockRequest(
-                                            name = newBlockName.takeIf { it.isNotBlank() },
-                                            setsCount = 3,
-                                            restBetweenSetsSeconds = 90,
-                                            restAfterBlockSeconds = 120
-                                        )
-                                    )
-                                    if (!ok) { step = AddToSetStep.Err("Failed to create block"); return@launch }
-                                    val updated = repository.getSetById(s.setId)
-                                    updated?.setBlocks?.maxByOrNull { it.order }?.id
-                                }
-
-                                if (blockId == null) { step = AddToSetStep.Err("Block not found"); return@launch }
-
-                                val ok = repository.addEntry(
-                                    s.setId, blockId,
-                                    AddExerciseEntryRequest(
+                        isSaving = false,
+                        onBack = { goBack() },
+                        onConfirm = { typeId, reps, duration, weight, rest, sets ->
+                            fun doSave() {
+                                step = Step.Saving
+                                scope.launch {
+                                    val result = saveEntry(
+                                        repository = repository,
+                                        setId = s.set.id,
+                                        target = s.target,
                                         exerciseId = exerciseId,
                                         exerciseTypeId = typeId,
                                         reps = reps,
                                         durationSeconds = duration,
-                                        distanceMeters = distance,
                                         weightKg = weight,
-                                        speedKmh = speed,
-                                        restAfterCurrentEntrySeconds = rest,
-                                        intervals = intervals
+                                        restSeconds = rest,
+                                        newBlockSets = sets
                                     )
-                                )
-                                step = if (ok) AddToSetStep.Success(s.setId) else AddToSetStep.Err("Failed to add exercise")
+                                    if (result == null) {
+                                        step = Step.Err(
+                                            msg = "Не удалось добавить упражнение. Проверьте соединение.",
+                                            onRetry = { doSave() }
+                                        )
+                                    } else {
+                                        val updated = repository.getSetById(s.set.id)
+                                        if (updated != null) {
+                                            step = Step.Done(s.set, updated, result.entryId, result.blockId, s.planDate)
+                                        } else {
+                                            onDismiss()
+                                        }
+                                    }
+                                }
                             }
+                            doSave()
                         }
                     )
+
+                    is Step.Done -> DoneScreen(
+                        set = s.set,
+                        fullSet = s.fullSet,
+                        newEntryId = s.newEntryId,
+                        planDate = s.planDate,
+                        colors = colors,
+                        onBack = { goBack() },
+                        onRevert = {
+                            scope.launch {
+                                if (s.newBlockId != null) {
+                                    // Block was created for this exercise — delete the whole block (entries cascade)
+                                    repository.deleteBlock(s.set.id, s.newBlockId)
+                                } else {
+                                    // Added to existing block — find block id, then delete entry
+                                    val containingBlock = s.fullSet.setBlocks.firstOrNull { blk ->
+                                        blk.exerciseEntries.any { it.id == s.newEntryId }
+                                    }
+                                    if (containingBlock != null) {
+                                        repository.deleteEntry(s.set.id, containingBlock.id, s.newEntryId)
+                                    }
+                                }
+                                onDismiss()
+                            }
+                        },
+                        onEditValues = {
+                            // Go back to values screen for the same target
+                            val block = s.fullSet.setBlocks.firstOrNull { blk ->
+                                blk.exerciseEntries.any { it.id == s.newEntryId }
+                            }
+                            if (block != null) {
+                                val entry = block.exerciseEntries.firstOrNull { it.id == s.newEntryId }
+                                val prevEntry = block.exerciseEntries
+                                    .sortedBy { it.order }
+                                    .let { entries ->
+                                        val idx = entries.indexOfFirst { it.id == s.newEntryId }
+                                        if (idx > 0) entries[idx - 1] else null
+                                    }
+                                step = Step.SetValues(
+                                    s.set, s.fullSet,
+                                    PlaceTarget.InBlock(block.id, block.name, block.setsCount, prevEntry?.id),
+                                    s.planDate
+                                )
+                            }
+                        },
+                        onDone = onDismiss
+                    )
+
+                    is Step.Err -> Box(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(s.msg, fontSize = 15.sp, color = colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            if (s.onRetry != null) {
+                                Button(
+                                    onClick = { s.onRetry.invoke() },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF12160A))
+                                ) { Text("Повторить", fontWeight = FontWeight.SemiBold) }
+                            }
+                            TextButton(onClick = { step = Step.PickSet }) {
+                                Text("Выбрать другую тренировку", color = colors.textSecondary)
+                            }
+                        }
+                    }
                 }
-
-                is AddToSetStep.Adding -> CenteredLoader(stringResource(R.string.sheet_adding_exercise))
-
-                is AddToSetStep.Success -> SuccessContent(
-                    onDismiss = onDismiss,
-                    onGoToSet = if (onGoToSet != null) { { onGoToSet(s.setId) } } else null
-                )
-
-                is AddToSetStep.Err -> ErrContent(msg = s.msg, onDismiss = onDismiss)
             }
         }
     }
 }
 
-// ── Step: Pick set ────────────────────────────────────────────────────────────
+// ── Save logic ────────────────────────────────────────────────────────────────
+
+private data class SaveResult(val entryId: String, val blockId: String?)
+
+private suspend fun saveEntry(
+    repository: TrainingSetRepository,
+    setId: String,
+    target: PlaceTarget,
+    exerciseId: String,
+    exerciseTypeId: String,
+    reps: Int?,
+    durationSeconds: Int?,
+    weightKg: Float?,
+    restSeconds: Int,
+    newBlockSets: Int
+): SaveResult? {
+    val blockId: String
+    val createdBlockId: String?
+
+    when (target) {
+        is PlaceTarget.InBlock -> {
+            blockId = target.blockId
+            createdBlockId = null
+        }
+        is PlaceTarget.NewBlock -> {
+            // Create the new block at the end first
+            val ok = repository.addBlock(setId, AddBlockRequest(
+                name = null, setsCount = newBlockSets,
+                restBetweenSetsSeconds = 90, restAfterBlockSeconds = 120
+            ))
+            if (!ok) return null
+            val updatedSet = repository.getSetById(setId) ?: return null
+            val newBlock = updatedSet.setBlocks.maxByOrNull { it.order } ?: return null
+            blockId = newBlock.id
+            createdBlockId = newBlock.id
+
+            // If not at end, shift block orders
+            if (target.afterBlockId != null) {
+                val blocks = updatedSet.setBlocks.sortedBy { it.order }
+                val afterIdx = blocks.indexOfFirst { it.id == target.afterBlockId }
+                if (afterIdx >= 0) {
+                    // Build new order: blocks[0..afterIdx] + newBlock + blocks[afterIdx+1..]
+                    val reordered = mutableListOf<SetBlockDto>()
+                    blocks.forEach { b ->
+                        if (b.id != newBlock.id) {
+                            reordered.add(b)
+                            if (b.id == target.afterBlockId) reordered.add(newBlock)
+                        }
+                    }
+                    reordered.forEachIndexed { idx, b ->
+                        if (b.order != idx + 1)
+                            repository.updateBlock(setId, b.id, UpdateBlockRequest(order = idx + 1))
+                    }
+                }
+            }
+        }
+    }
+
+    // Add entry to the block (server appends to end)
+    val entryOk = repository.addEntry(setId, blockId, AddExerciseEntryRequest(
+        exerciseId = exerciseId,
+        exerciseTypeId = exerciseTypeId,
+        reps = reps,
+        durationSeconds = durationSeconds,
+        distanceMeters = null,
+        weightKg = weightKg,
+        speedKmh = null,
+        restAfterCurrentEntrySeconds = restSeconds,
+        intervals = emptyList()
+    ))
+    if (!entryOk) return null
+
+    // Reload block to get new entry id
+    val refreshed = repository.getSetById(setId) ?: return null
+    val block = refreshed.setBlocks.firstOrNull { it.id == blockId } ?: return null
+    val newEntry = block.exerciseEntries.maxByOrNull { it.order } ?: return null
+
+    // If placement is not at end, reorder entries within block
+    if (target is PlaceTarget.InBlock && target.insertAfterEntryId != null) {
+        val entries = block.exerciseEntries.sortedBy { it.order }
+        val reordered = mutableListOf<ExerciseEntryDto>()
+        entries.forEach { e ->
+            if (e.id != newEntry.id) {
+                reordered.add(e)
+                if (e.id == target.insertAfterEntryId) reordered.add(newEntry)
+            }
+        }
+        // If insertAfterEntryId == "START", put newEntry first
+        if (target.insertAfterEntryId == "START") {
+            reordered.clear()
+            reordered.add(newEntry)
+            entries.filter { it.id != newEntry.id }.forEach { reordered.add(it) }
+        }
+        if (reordered.size == entries.size) {
+            reordered.forEachIndexed { idx, e ->
+                if (e.order != idx + 1)
+                    repository.updateEntry(setId, blockId, e.id, UpdateEntryRequest(order = idx + 1))
+            }
+        }
+    }
+
+    return SaveResult(newEntry.id, createdBlockId)
+}
+
+// ── Screen 1: Pick set ────────────────────────────────────────────────────────
 
 @Composable
-private fun PickSetContent(
+private fun PickSetScreen(
+    exerciseName: String,
     planSets: List<SetPickerDto>,
+    planDateBySetId: Map<String, LocalDate>,
     mineSets: List<SetPickerDto>,
+    filter: PickSetFilter,
+    exerciseId: String,
     colors: AppColors,
-    onPick: (SetPickerDto) -> Unit
+    onFilterChange: (PickSetFilter) -> Unit,
+    onSelect: (SetPickerDto) -> Unit,
+    onCreateNew: () -> Unit,
+    onDismiss: () -> Unit
 ) {
-    // Default to Plan tab if there are plan sets, otherwise Mine
-    var selectedTab by remember { mutableIntStateOf(if (planSets.isNotEmpty()) 0 else 1) }
-    val isPlaneTab = selectedTab == 0
-
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        Text(stringResource(R.string.sheet_add_to_workout), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-        Spacer(Modifier.height(12.dp))
-
-        // Toggle
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.surfaceVariant)
-                .padding(3.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val tabLabels = listOf(stringResource(R.string.sheet_tab_plan), stringResource(R.string.sheet_tab_mine))
-        tabLabels.forEachIndexed { index, label ->
-                val selected = selectedTab == index
-                val bg by animateColorAsState(
-                    targetValue = if (selected) if (index == 0) Lime else colors.card else Color.Transparent,
-                    animationSpec = tween(180), label = "tab$index"
-                )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceVariant)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    ),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Default.ChevronLeft, contentDescription = "Закрыть", tint = colors.onBackground, modifier = Modifier.size(22.dp)) }
+            Column {
+                Text("Куда добавить?", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = colors.onBackground, lineHeight = 28.sp)
+                Text(exerciseName, fontSize = 14.sp, color = colors.textSecondary)
+            }
+        }
+
+        // Filter chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(PickSetFilter.ALL to "Все", PickSetFilter.PLAN to "Из плана", PickSetFilter.MINE to "Мои").forEach { (f, label) ->
+                val selected = filter == f
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(bg)
-                        .clickable { selectedTab = index }
-                        .padding(vertical = 10.dp),
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (selected) Color(0xFFF2F4EC) else colors.surfaceVariant)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onFilterChange(f) }
+                        .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        label,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected && index == 0) Color(0xFF1A1A1A) else if (selected) colors.onBackground else colors.textSecondary
-                    )
+                    Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (selected) Color(0xFF12160A) else colors.onBackground)
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        // List
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val showPlan = filter == PickSetFilter.ALL || filter == PickSetFilter.PLAN
+            val showMine = filter == PickSetFilter.ALL || filter == PickSetFilter.MINE
 
-        val currentList = if (isPlaneTab) planSets else mineSets
-        val accentColor = if (isPlaneTab) Lime else colors.textSecondary
-
-        if (currentList.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    if (isPlaneTab) stringResource(R.string.sheet_no_active_plan) else stringResource(R.string.sheet_no_workouts),
-                    fontSize = 13.sp, color = colors.textHint
-                )
-            }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(currentList, key = { "${if (isPlaneTab) "plan" else "mine"}_${it.id}" }) { set ->
-                    SetPickRow(set = set, accentColor = accentColor, colors = colors, onPick = onPick)
+            if (showPlan && planSets.isNotEmpty()) {
+                item(key = "plan_header") {
+                    Text("Из плана", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.onBackground,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
                 }
+                items(planSets, key = { "plan_${it.id}" }) { set ->
+                    val date = planDateBySetId[set.id]
+                    val alreadyHas = set.setBlocks.any { blk ->
+                        blk.exercisesCount > 0 // simplified: we don't know exact exercise ids in picker
+                    }
+                    PlanSetCard(set = set, date = date, colors = colors, onClick = { onSelect(set) })
+                }
+            }
+
+            if (showMine && mineSets.isNotEmpty()) {
+                item(key = "mine_header") {
+                    Text("Мои тренировки", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.onBackground,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                }
+                items(mineSets, key = { "mine_${it.id}" }) { set ->
+                    MineSetCard(set = set, colors = colors, onClick = { onSelect(set) })
+                }
+            }
+
+            item(key = "spacer") { Spacer(Modifier.height(4.dp)) }
+        }
+
+        // "Новая тренировка" button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp, top = 8.dp)
+                .height(58.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(colors.surfaceVariant)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onCreateNew
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = colors.onBackground, modifier = Modifier.size(20.dp))
+                Text("Новая тренировка", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
             }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String, colors: AppColors) {
-    Text(
-        title,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = colors.textHint,
-        modifier = Modifier.padding(bottom = 4.dp, top = 2.dp)
-    )
-}
-
-@Composable
-private fun SetPickRow(
-    set: SetPickerDto,
-    accentColor: Color,
-    colors: AppColors,
-    onPick: (SetPickerDto) -> Unit
-) {
+private fun PlanSetCard(set: SetPickerDto, date: LocalDate?, colors: AppColors, onClick: () -> Unit) {
+    val DAYS_RU = arrayOf("вс", "пн", "вт", "ср", "чт", "пт", "сб")
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(colors.card)
-            .clickable { onPick(set) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Date column
+        if (date != null) {
+            Column(
+                modifier = Modifier.width(40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    date.dayOfMonth.toString(),
+                    fontFamily = SofiaSansFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 32.sp,
+                    lineHeight = 30.sp,
+                    color = colors.onBackground
+                )
+                Text(
+                    DAYS_RU[date.dayOfWeek.value % 7],
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground
+                )
+            }
+        }
+        // Image
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White)
+        ) {
+            if (set.imageUrl != null) {
+                AsyncImage(
+                    model = set.imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        // Text
+        Column(modifier = Modifier.weight(1f)) {
+            Text(set.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 2, lineHeight = 20.sp)
+            SetMetaLine(set = set, colors = colors)
+        }
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun MineSetCard(set: SetPickerDto, colors: AppColors, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.card)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(accentColor.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp)) }
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White)
+        ) {
+            if (set.imageUrl != null) {
+                AsyncImage(
+                    model = set.imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
         Column(modifier = Modifier.weight(1f)) {
-            Text(set.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-            Text(pluralStringResource(R.plurals.plural_blocks, set.setBlocks.size, set.setBlocks.size), fontSize = 12.sp, color = colors.textSecondary)
+            Text(set.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 2, lineHeight = 20.sp)
+            SetMetaLine(set = set, colors = colors)
         }
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
     }
 }
 
-// ── Step: Pick block ──────────────────────────────────────────────────────────
+@Composable
+private fun SetMetaLine(set: SetPickerDto, colors: AppColors) {
+    val parts = buildList {
+        if (set.estimatedDurationMinutes > 0) add("${set.estimatedDurationMinutes} мин")
+        if (set.exerciseCount > 0) {
+            val n = set.exerciseCount
+            val word = when {
+                n % 10 == 1 && n % 100 != 11 -> "упражнение"
+                n % 10 in 2..4 && n % 100 !in 12..14 -> "упражнения"
+                else -> "упражнений"
+            }
+            add("$n $word")
+        }
+    }
+    if (parts.isNotEmpty()) {
+        Text(parts.joinToString(", "), fontSize = 14.sp, color = colors.textSecondary, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+// ── Screen 2: Pick place ──────────────────────────────────────────────────────
 
 @Composable
-private fun PickBlockContent(
+private fun PickPlaceScreen(
+    exerciseName: String,
+    exerciseGifUrl: String?,
     set: SetPickerDto,
+    planDate: LocalDate?,
+    fullSet: TrainingSetDto?,
     colors: AppColors,
-    onNewBlock: () -> Unit,
-    onPickBlock: (BlockPickerDto) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPlaceSelected: (PlaceTarget) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.sheet_button_back), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
-            }
-            Column {
-                Text(stringResource(R.string.sheet_choose_block), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-                Text(set.name, fontSize = 13.sp, color = colors.textSecondary)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
 
-        val sortedBlocks = set.setBlocks.sortedBy { it.order }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Lime.copy(alpha = 0.12f))
-                        .clickable(onClick = onNewBlock)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+    // Track drop zone bounds for drag detection
+    val dropZoneBounds = remember { mutableStateMapOf<PlaceTarget, Rect>() }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var cardBaseRect by remember { mutableStateOf(Rect.Zero) }
+    var hoveredTarget by remember { mutableStateOf<PlaceTarget?>(null) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Header
+        ScreenHeader(
+            title = set.name,
+            subtitle = planDate?.let { formatPlanDate(it) },
+            colors = colors,
+            onBack = onBack
+        )
+
+        Box(modifier = Modifier.weight(1f)) {
+            if (fullSet == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Lime, modifier = Modifier.size(32.dp))
+                }
+            } else {
+                val sortedBlocks = fullSet.setBlocks.sortedBy { it.order }
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 160.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Lime.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Add, contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp)) }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.sheet_new_block), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Lime)
-                        Text(stringResource(R.string.sheet_new_block_hint), fontSize = 12.sp, color = colors.textSecondary)
+                    sortedBlocks.forEachIndexed { blockIdx, block ->
+                        val sortedEntries = block.exerciseEntries.sortedBy { it.order }
+                        item(key = "block_${block.id}") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(colors.card)
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Block header
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        block.name ?: "Блок ${blockIdx + 1}",
+                                        fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.onBackground
+                                    )
+                                    Text(
+                                        roundsLabel(block.setsCount),
+                                        fontFamily = SofiaSansFamily, fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 22.sp, color = colors.onBackground
+                                    )
+                                }
+
+                                // Drop zone at start of block
+                                val startTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, "START")
+                                DropZoneRow(
+                                    label = "В начало",
+                                    isHovered = hoveredTarget == startTarget,
+                                    colors = colors,
+                                    onGloballyPositioned = { rect -> dropZoneBounds[startTarget] = rect },
+                                    onClick = { onPlaceSelected(startTarget) }
+                                )
+
+                                // Exercises with drop zones between them
+                                sortedEntries.forEachIndexed { entryIdx, entry ->
+                                    // Exercise row
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(52.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color.White)
+                                        ) {
+                                            if (entry.exerciseImageUrl != null) {
+                                                AsyncImage(
+                                                    model = entry.exerciseImageUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(entry.exerciseName ?: "—", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(entryMeta(entry), fontSize = 14.sp, color = colors.textSecondary)
+                                        }
+                                    }
+                                    // Drop zone after entry
+                                    val afterTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, entry.id)
+                                    DropZoneRow(
+                                        label = if (entryIdx == sortedEntries.lastIndex) "В конец блока" else "После этого",
+                                        isHovered = hoveredTarget == afterTarget,
+                                        colors = colors,
+                                        onGloballyPositioned = { rect -> dropZoneBounds[afterTarget] = rect },
+                                        onClick = { onPlaceSelected(afterTarget) }
+                                    )
+                                }
+
+                                // If block is empty: single drop zone
+                                if (sortedEntries.isEmpty()) {
+                                    val emptyTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, null)
+                                    DropZoneRow(
+                                        label = "В этот блок",
+                                        isHovered = hoveredTarget == emptyTarget,
+                                        colors = colors,
+                                        onGloballyPositioned = { rect -> dropZoneBounds[emptyTarget] = rect },
+                                        onClick = { onPlaceSelected(emptyTarget) }
+                                    )
+                                }
+                            }
+                        }
+
+                        // "Новый блок" after each existing block
+                        item(key = "new_block_after_${block.id}") {
+                            val newBlockTarget = PlaceTarget.NewBlock(afterBlockId = block.id)
+                            DropZoneRow(
+                                label = "Новый блок",
+                                isHovered = hoveredTarget == newBlockTarget,
+                                colors = colors,
+                                onGloballyPositioned = { rect -> dropZoneBounds[newBlockTarget] = rect },
+                                onClick = { onPlaceSelected(newBlockTarget) },
+                                isNewBlock = true
+                            )
+                        }
+                    }
+
+                    // If no blocks at all: single drop zone
+                    if (sortedBlocks.isEmpty()) {
+                        item(key = "empty_first_block") {
+                            val newBlockTarget = PlaceTarget.NewBlock(afterBlockId = null)
+                            DropZoneRow(
+                                label = "Создать первый блок",
+                                isHovered = hoveredTarget == newBlockTarget,
+                                colors = colors,
+                                onGloballyPositioned = { rect -> dropZoneBounds[newBlockTarget] = rect },
+                                onClick = { onPlaceSelected(newBlockTarget) },
+                                isNewBlock = true
+                            )
+                        }
                     }
                 }
             }
-            items(sortedBlocks, key = { it.id }) { block ->
-                Row(
+
+            // Floating exercise card (draggable)
+            if (fullSet != null) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.card)
-                        .clickable { onPickBlock(block) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp)
+                        .onGloballyPositioned { coords ->
+                            cardBaseRect = coords.boundsInRoot()
+                        }
+                        .offset { IntOffset(0, if (isDragging) dragOffsetY.roundToInt() else 0) }
+                        .shadow(if (isDragging) 16.dp else 4.dp, RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.surfaceVariant)
+                        .pointerInput(Unit) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    isDragging = true
+                                    dragOffsetY = 0f
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDrag = { _, amount ->
+                                    dragOffsetY += amount.y
+                                    val cardCenterY = cardBaseRect.center.y + dragOffsetY
+                                    hoveredTarget = dropZoneBounds.entries
+                                        .firstOrNull { cardCenterY in it.value.top..it.value.bottom }
+                                        ?.key
+                                },
+                                onDragEnd = {
+                                    val target = hoveredTarget
+                                    isDragging = false
+                                    dragOffsetY = 0f
+                                    hoveredTarget = null
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (target != null) onPlaceSelected(target)
+                                },
+                                onDragCancel = {
+                                    isDragging = false
+                                    dragOffsetY = 0f
+                                    hoveredTarget = null
+                                }
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Lime.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) { Text("${block.order}", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Lime) }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            block.name.takeIf { it.isNotBlank() } ?: stringResource(R.string.sheet_block_n, block.order),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.onBackground
-                        )
-                        Text(
-                            pluralStringResource(R.plurals.plural_exercises, block.exercisesCount, block.exercisesCount),
-                            fontSize = 12.sp,
-                            color = colors.textSecondary
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Default.DragHandle, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (exerciseGifUrl != null) {
+                                AsyncImage(model = exerciseGifUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        Text(exerciseName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("тяни", fontSize = 12.sp, color = colors.textSecondary)
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
                 }
             }
         }
     }
 }
 
-// ── Step: Configure entry ─────────────────────────────────────────────────────
+@Composable
+private fun DropZoneRow(
+    label: String,
+    isHovered: Boolean,
+    colors: AppColors,
+    onGloballyPositioned: (Rect) -> Unit,
+    onClick: () -> Unit,
+    isNewBlock: Boolean = false
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (isNewBlock) 50.dp else 46.dp)
+            .onGloballyPositioned { coords -> onGloballyPositioned(coords.boundsInRoot()) }
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isHovered) Lime.copy(alpha = 0.12f) else Color.Transparent)
+            .border(1.5.dp, if (isHovered) Lime else Color(0xFF59614C), RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Default.Add, contentDescription = null, tint = if (isHovered) Lime else Color(0xFF59614C), modifier = Modifier.size(18.dp))
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isHovered) Lime else Color(0xFF59614C))
+        }
+    }
+}
+
+// ── Screen 3: Set values ──────────────────────────────────────────────────────
 
 @Composable
-private fun ConfigEntryContent(
-    setId: String,
-    setName: String,
-    targetBlockId: String?,
-    newBlockName: String,
-    exerciseId: String,
+private fun SetValuesScreen(
     exerciseName: String,
     exerciseGifUrl: String?,
     exerciseTypes: List<ExerciseTypeDto>,
     allowsWeight: Boolean,
+    set: SetPickerDto,
+    fullSet: TrainingSetDto,
+    target: PlaceTarget,
+    planDate: LocalDate?,
     colors: AppColors,
+    isSaving: Boolean,
     onBack: () -> Unit,
-    onConfirm: (
-        newBlockName: String,
-        typeId: String,
-        reps: Int?,
-        duration: Int?,
-        distance: Float?,
-        weight: Float?,
-        speed: Float?,
-        rest: Int,
-        intervals: List<IntervalRequest>
-    ) -> Unit
+    onConfirm: (typeId: String, reps: Int?, duration: Int?, weight: Float?, rest: Int, sets: Int) -> Unit
 ) {
-    var blockName by remember { mutableStateOf(newBlockName) }
-    var selectedTypeIndex by remember { mutableIntStateOf(0) }
-    var reps by remember { mutableStateOf("12") }
-    var duration by remember { mutableStateOf("30") }
-    var distance by remember { mutableStateOf("") }
-    var weight by remember { mutableStateOf("") }
-    var speed by remember { mutableStateOf("") }
-    var rest by remember { mutableStateOf("60") }
-    var intervalMode by remember { mutableStateOf(false) }
-    val intervals = remember { mutableStateListOf<IntervalEdit>() }
+    val hasRepsType = exerciseTypes.any { it.measureCategory == "RepsBased" }
+    val hasTimeType = exerciseTypes.any { it.measureCategory == "DurationOnly" }
+    val showToggle = hasRepsType && hasTimeType
 
-    val selectedType = exerciseTypes.getOrNull(selectedTypeIndex)
-    val category = selectedType?.measureCategory ?: ""
+    var mode by remember {
+        mutableStateOf(if (hasRepsType) ValuesMode.REPS else ValuesMode.TIME)
+    }
 
-    Column(
+    var setsText by remember { mutableStateOf("3") }
+    var repsText by remember { mutableStateOf("10") }
+    var durationText by remember { mutableStateOf("30") }
+    var weightText by remember { mutableStateOf("") }
+    var restText by remember { mutableStateOf("60") }
+
+    val isNewBlock = target is PlaceTarget.NewBlock
+    val blockSetsCount = (target as? PlaceTarget.InBlock)?.blockSetsCount
+    val blockName = when (target) {
+        is PlaceTarget.InBlock -> target.blockName ?: "блок"
+        is PlaceTarget.NewBlock -> null
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = set.name, subtitle = planDate?.let { formatPlanDate(it) }, colors = colors, onBack = onBack)
+
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            // Context line
+            item(key = "context") {
+                val contextText = when (target) {
+                    is PlaceTarget.InBlock -> "В «${blockName}» · $blockSetsCount ${roundsLabel(blockSetsCount ?: 1)}"
+                    is PlaceTarget.NewBlock -> "Новый блок"
+                }
+                Text(contextText, fontSize = 14.sp, color = colors.textSecondary, modifier = Modifier.padding(bottom = 4.dp))
+            }
+
+            // Toggle (if both modes available)
+            if (showToggle) {
+                item(key = "toggle") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.card),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        listOf(ValuesMode.REPS to "Повторы и вес", ValuesMode.TIME to "Время").forEach { (m, label) ->
+                            val selected = mode == m
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(4.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) Lime else Color.Transparent)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { mode = m }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) Color(0xFF12160A) else colors.onBackground)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sets (new block only)
+            if (isNewBlock) {
+                item(key = "sets") {
+                    ValuesField(label = "Подходы", value = setsText, colors = colors, onValueChange = { setsText = it })
+                }
+            }
+
+            // Reps or Duration
+            if (mode == ValuesMode.REPS) {
+                item(key = "reps") {
+                    ValuesField(label = "Повторы", value = repsText, colors = colors, onValueChange = { repsText = it })
+                }
+            } else {
+                item(key = "duration") {
+                    ValuesField(label = "Секунды", value = durationText, colors = colors, onValueChange = { durationText = it })
+                }
+            }
+
+            // Weight (reps mode + allowsWeight)
+            if (mode == ValuesMode.REPS && allowsWeight) {
+                item(key = "weight") {
+                    ValuesField(label = "Вес, кг (необязательно)", value = weightText, colors = colors, isOptional = true, onValueChange = { weightText = it })
+                }
+            }
+
+            // Rest
+            item(key = "rest") {
+                ValuesField(label = "Отдых, сек", value = restText, colors = colors, onValueChange = { restText = it })
+            }
+        }
+
+        // Confirm button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp, top = 8.dp)
+                .height(58.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (isSaving) colors.surfaceVariant else Lime)
+                .clickable(
+                    enabled = !isSaving,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    val repsType = exerciseTypes.firstOrNull { it.measureCategory == "RepsBased" }
+                    val timeType = exerciseTypes.firstOrNull { it.measureCategory == "DurationOnly" }
+                    val typeId = when (mode) {
+                        ValuesMode.REPS -> repsType?.id ?: exerciseTypes.firstOrNull()?.id ?: ""
+                        ValuesMode.TIME -> timeType?.id ?: exerciseTypes.firstOrNull()?.id ?: ""
+                    }
+                    val reps = if (mode == ValuesMode.REPS) repsText.toIntOrNull()?.coerceAtLeast(1) ?: 10 else null
+                    val duration = if (mode == ValuesMode.TIME) durationText.toIntOrNull()?.coerceAtLeast(1) ?: 30 else null
+                    val weight = weightText.replace(",", ".").toFloatOrNull()?.takeIf { it > 0f }
+                    val rest = restText.toIntOrNull()?.coerceAtLeast(0) ?: 60
+                    val sets = setsText.toIntOrNull()?.coerceAtLeast(1) ?: 3
+                    onConfirm(typeId, reps, duration, weight, rest, sets)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSaving) {
+                CircularProgressIndicator(color = Lime, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else {
+                Text("Добавить", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF12160A))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValuesField(
+    label: String,
+    value: String,
+    colors: AppColors,
+    isOptional: Boolean = false,
+    onValueChange: (String) -> Unit
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.card)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // ── Header ──────────────────────────────────────────────────────────
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.sheet_button_back), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
-            }
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(colors.card)
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current).data(exerciseGifUrl).crossfade(true).build(),
-                        contentDescription = exerciseName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Text(
-                    exerciseName,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onBackground,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ── New block name (only when creating new block) ─────────────────
-        if (targetBlockId == null) {
-            OutlinedTextField(
-                value = blockName,
-                onValueChange = { blockName = it },
-                label = { Text(stringResource(R.string.sheet_block_name_optional), color = colors.textHint) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = sheetColors(colors)
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-
-        // ── Type selector ─────────────────────────────────────────────────
-        if (exerciseTypes.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(3.dp)
-            ) {
-                exerciseTypes.forEachIndexed { index, type ->
-                    val selected = selectedTypeIndex == index
-                    val bg by animateColorAsState(
-                        targetValue = if (selected) colors.card else Color.Transparent,
-                        animationSpec = tween(180), label = "type$index"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(bg)
-                            .clickable { selectedTypeIndex = index }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            type.name,
-                            color = if (selected) colors.onBackground else colors.textSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-        }
-
-        // ── Measurement fields ─────────────────────────────────────────────
-        if (!intervalMode) when (category) {
-            "RepsBased" -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = reps,
-                        onValueChange = { reps = it.filter { c -> c.isDigit() } },
-                        label = { Text(stringResource(R.string.sheet_field_reps), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = sheetColors(colors)
-                    )
-                    if (allowsWeight) {
-                        OutlinedTextField(
-                            value = weight,
-                            onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
-                            label = { Text(stringResource(R.string.sheet_field_weight_opt), color = colors.textHint) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = sheetColors(colors)
-                        )
-                    }
-                }
-            }
-            "DurationOnly" -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = duration,
-                        onValueChange = { duration = it.filter { c -> c.isDigit() } },
-                        label = { Text(stringResource(R.string.sheet_field_duration), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = sheetColors(colors)
-                    )
-                    if (allowsWeight) {
-                        OutlinedTextField(
-                            value = weight,
-                            onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
-                            label = { Text(stringResource(R.string.sheet_field_weight_opt), color = colors.textHint) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = sheetColors(colors)
-                        )
-                    }
-                }
-            }
-            "DistanceBased" -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = distance,
-                        onValueChange = { distance = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text(stringResource(R.string.sheet_field_distance), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = sheetColors(colors)
-                    )
-                    OutlinedTextField(
-                        value = duration,
-                        onValueChange = { duration = it.filter { c -> c.isDigit() } },
-                        label = { Text(stringResource(R.string.sheet_field_duration), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = sheetColors(colors)
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = speed,
-                    onValueChange = { speed = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text(stringResource(R.string.sheet_field_speed), color = colors.textHint) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = sheetColors(colors)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
+        Text(label, fontSize = 15.sp, color = if (isOptional) colors.textSecondary else colors.onBackground, modifier = Modifier.weight(1f))
         OutlinedTextField(
-            value = rest,
-            onValueChange = { rest = it.filter { c -> c.isDigit() } },
-            label = { Text(stringResource(R.string.sheet_field_rest), color = colors.textHint) },
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.width(100.dp),
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onBackground,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = sheetColors(colors)
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Lime,
+                unfocusedBorderColor = Color.Transparent,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent
+            ),
+            placeholder = {
+                Text("—", fontSize = 18.sp, color = colors.textHint,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
         )
+    }
+}
 
-        // ── Interval toggle ────────────────────────────────────────────────
-        Spacer(Modifier.height(16.dp))
+// ── Screen 4: Done ────────────────────────────────────────────────────────────
+
+@Composable
+private fun DoneScreen(
+    set: SetPickerDto,
+    fullSet: TrainingSetDto,
+    newEntryId: String,
+    planDate: LocalDate?,
+    colors: AppColors,
+    onBack: () -> Unit,
+    onRevert: () -> Unit,
+    onEditValues: () -> Unit,
+    onDone: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = set.name, subtitle = planDate?.let { formatPlanDate(it) }, colors = colors, onBack = onBack)
+
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp, ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            item(key = "added_label") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier.size(20.dp).clip(CircleShape).background(Lime),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF12160A), modifier = Modifier.size(12.dp)) }
+                    Text("Упражнение добавлено", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Lime)
+                }
+            }
+
+            fullSet.setBlocks.sortedBy { it.order }.forEachIndexed { blockIdx, block ->
+                item(key = "done_block_${block.id}") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(colors.card)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(block.name ?: "Блок ${blockIdx + 1}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                            Text(roundsLabel(block.setsCount), fontFamily = SofiaSansFamily, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = colors.onBackground)
+                        }
+
+                        block.exerciseEntries.sortedBy { it.order }.forEach { entry ->
+                            val isNew = entry.id == newEntryId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .let { if (isNew) it.border(2.dp, Lime, RoundedCornerShape(14.dp)) else it }
+                                    .background(if (isNew) Lime.copy(alpha = 0.08f) else Color.Transparent)
+                                    .padding(if (isNew) 8.dp else 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                                ) {
+                                    if (entry.exerciseImageUrl != null) {
+                                        AsyncImage(model = entry.exerciseImageUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.exerciseName ?: "—", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (isNew) Lime else colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(entryMeta(entry), fontSize = 14.sp, color = if (isNew) Lime.copy(alpha = 0.8f) else colors.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom actions
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.card)
-                .clickable {
-                    intervalMode = !intervalMode
-                    if (!intervalMode) intervals.clear()
-                }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.sheet_interval_mode), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onBackground)
-                Text(
-                    if (intervalMode) stringResource(R.string.sheet_interval_mode_on) else stringResource(R.string.sheet_interval_mode_off),
-                    fontSize = 12.sp,
-                    color = colors.textSecondary
-                )
-            }
-            Switch(
-                checked = intervalMode,
-                onCheckedChange = {
-                    intervalMode = it
-                    if (!it) intervals.clear()
-                },
-                colors = SwitchDefaults.colors(checkedThumbColor = colors.background, checkedTrackColor = Lime)
-            )
-        }
-
-        // ── Interval list ──────────────────────────────────────────────────
-        AnimatedVisibility(visible = intervalMode) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.height(8.dp))
-                intervals.forEachIndexed { idx, iv ->
-                    IntervalRow(
-                        index = idx,
-                        iv = iv,
-                        category = category,
-                        allowsWeight = allowsWeight,
-                        colors = colors,
-                        onRemove = { intervals.removeAt(idx) }
-                    )
-                }
-                // Add interval button
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Lime.copy(alpha = 0.1f))
-                        .clickable { intervals.add(IntervalEdit()) }
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = Lime, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.sheet_add_interval), fontSize = 13.sp, color = Lime, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // ── Buttons ────────────────────────────────────────────────────────
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
-                border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)
-            ) { Text(stringResource(R.string.sheet_button_back)) }
+                onClick = onRevert,
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, colors.surfaceVariant),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground),
+                modifier = Modifier.height(52.dp)
+            ) { Text("Вернуть", fontWeight = FontWeight.SemiBold) }
+
+            OutlinedButton(
+                onClick = onEditValues,
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, colors.surfaceVariant),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onBackground),
+                modifier = Modifier.height(52.dp)
+            ) { Text("Значения", fontWeight = FontWeight.SemiBold) }
 
             Button(
-                onClick = {
-                    if (selectedType == null) return@Button
-                    val ivList = intervals.map { iv ->
-                        IntervalRequest(
-                            reps = if (category == "RepsBased") iv.reps.toIntOrNull() else null,
-                            durationSeconds = if (category != "RepsBased") iv.duration.toIntOrNull() else null,
-                            distanceMeters = if (category == "DistanceBased") iv.distance.toFloatOrNull() else null,
-                            weightKg = iv.weight.toFloatOrNull(),
-                            speedKmh = if (category == "DistanceBased") iv.speed.toFloatOrNull() else null
-                        )
-                    }
-                    onConfirm(
-                        blockName,
-                        selectedType.id,
-                        if (category == "RepsBased") reps.toIntOrNull() ?: 12 else null,
-                        if (category != "RepsBased") duration.toIntOrNull() else null,
-                        if (category == "DistanceBased") distance.toFloatOrNull() else null,
-                        weight.toFloatOrNull(),
-                        if (category == "DistanceBased") speed.toFloatOrNull() else null,
-                        rest.toIntOrNull() ?: 60,
-                        ivList
-                    )
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background),
-                enabled = selectedType != null
-            ) { Text(stringResource(R.string.sheet_button_add), fontWeight = FontWeight.SemiBold) }
+                onClick = onDone,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF12160A)),
+                modifier = Modifier.weight(1f).height(52.dp)
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Готово", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
 
-// ── Interval row ──────────────────────────────────────────────────────────────
+// ── Shared helpers ────────────────────────────────────────────────────────────
 
 @Composable
-private fun IntervalRow(
-    index: Int,
-    iv: IntervalEdit,
-    category: String,
-    allowsWeight: Boolean,
-    colors: AppColors,
-    onRemove: () -> Unit
-) {
-    Column(
+private fun ScreenHeader(title: String, subtitle: String?, colors: AppColors, onBack: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.card)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.sheet_interval_n, index + 1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Default.Close, contentDescription = "Remove", tint = colors.textHint, modifier = Modifier.size(14.dp))
-            }
-        }
-        when (category) {
-            "RepsBased" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = iv.reps,
-                    onValueChange = { iv.reps = it.filter { c -> c.isDigit() } },
-                    label = { Text(stringResource(R.string.sheet_field_reps), color = colors.textHint) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = sheetColors(colors)
-                )
-                if (allowsWeight) {
-                    OutlinedTextField(
-                        value = iv.weight,
-                        onValueChange = { iv.weight = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text(stringResource(R.string.sheet_field_kg_opt), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = sheetColors(colors)
-                    )
-                }
-            }
-            "DurationOnly" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = iv.duration,
-                    onValueChange = { iv.duration = it.filter { c -> c.isDigit() } },
-                    label = { Text(stringResource(R.string.sheet_field_duration), color = colors.textHint) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = sheetColors(colors)
-                )
-                if (allowsWeight) {
-                    OutlinedTextField(
-                        value = iv.weight,
-                        onValueChange = { iv.weight = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text(stringResource(R.string.sheet_field_kg_opt), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = sheetColors(colors)
-                    )
-                }
-            }
-            "DistanceBased" -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = iv.distance,
-                        onValueChange = { iv.distance = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text(stringResource(R.string.sheet_field_dist_m), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = sheetColors(colors)
-                    )
-                    OutlinedTextField(
-                        value = iv.duration,
-                        onValueChange = { iv.duration = it.filter { c -> c.isDigit() } },
-                        label = { Text(stringResource(R.string.sheet_field_dur_sec), color = colors.textHint) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = sheetColors(colors)
-                    )
-                }
-                OutlinedTextField(
-                    value = iv.speed,
-                    onValueChange = { iv.speed = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text(stringResource(R.string.sheet_field_speed_opt), color = colors.textHint) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = sheetColors(colors)
-                )
-            }
-        }
-    }
-}
-
-// ── Utility composables ────────────────────────────────────────────────────────
-
-@Composable
-private fun CenteredLoader(text: String? = null) {
-    val colors = LocalAppColors.current
-    Box(
-        modifier = Modifier.fillMaxWidth().height(140.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CircularProgressIndicator(color = Lime)
-            if (text != null) Text(text, fontSize = 13.sp, color = colors.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun SuccessContent(onDismiss: () -> Unit, onGoToSet: (() -> Unit)?) {
-    val colors = LocalAppColors.current
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(vertical = 24.dp).padding(bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            modifier = Modifier.size(56.dp).clip(CircleShape).background(Lime.copy(alpha = 0.15f)),
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onBack
+                ),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Default.Check, contentDescription = null, tint = Lime, modifier = Modifier.size(28.dp)) }
-        Text(stringResource(R.string.sheet_exercise_added), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-        Text(stringResource(R.string.sheet_exercise_added_hint), fontSize = 13.sp, color = colors.textSecondary)
-        Spacer(Modifier.height(4.dp))
-        if (onGoToSet != null) {
-            Button(
-                onClick = { onDismiss(); onGoToSet() },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.sheet_go_to_workout), fontWeight = FontWeight.SemiBold) }
+        ) { Icon(Icons.Default.ChevronLeft, contentDescription = "Назад", tint = colors.onBackground, modifier = Modifier.size(22.dp)) }
+        Column {
+            Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = colors.onBackground, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = colors.textSecondary)
         }
-        OutlinedButton(
-            onClick = onDismiss,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.sheet_button_done)) }
     }
 }
 
-@Composable
-private fun ErrContent(msg: String, onDismiss: () -> Unit) {
-    val colors = LocalAppColors.current
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(msg, fontSize = 14.sp, color = colors.textSecondary)
-        Button(
-            onClick = onDismiss,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = colors.background)
-        ) { Text(stringResource(R.string.sheet_button_close)) }
+private fun formatPlanDate(date: LocalDate): String {
+    val MONTHS = arrayOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря")
+    val DAYS = arrayOf("воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота")
+    return "${DAYS[date.dayOfWeek.value % 7].replaceFirstChar { it.uppercase() }}, ${date.dayOfMonth} ${MONTHS[date.monthValue - 1]}, из плана"
+}
+
+private fun roundsLabel(count: Int): String {
+    return when {
+        count % 10 == 1 && count % 100 != 11 -> "$count круг"
+        count % 10 in 2..4 && count % 100 !in 12..14 -> "$count круга"
+        else -> "$count кругов"
     }
 }
 
-@Composable
-private fun sheetColors(colors: AppColors): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Lime.copy(alpha = 0.5f),
-    unfocusedBorderColor = colors.surfaceVariant,
-    focusedContainerColor = colors.surfaceVariant,
-    unfocusedContainerColor = colors.surfaceVariant,
-    focusedTextColor = colors.onBackground,
-    unfocusedTextColor = colors.onBackground,
-    cursorColor = Lime,
-    focusedLabelColor = Lime,
-    unfocusedLabelColor = colors.textHint
-)
+private fun entryMeta(entry: ExerciseEntryDto): String {
+    return when {
+        entry.durationSeconds != null -> "${entry.durationSeconds} сек"
+        entry.reps != null && entry.weightKg != null && entry.weightKg > 0 -> "${entry.reps} × ${entry.weightKg.toInt()} кг"
+        entry.reps != null -> "${entry.reps} повторов"
+        else -> "—"
+    }
+}
