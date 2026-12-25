@@ -246,6 +246,65 @@ class ProfileViewModel(
         _setupState.value = ProfileUiState.Idle
     }
 
+    /** Adds a weight entry to history and updates local profile state. */
+    fun updateWeight(weightKg: Double, onResult: (success: Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = repository.updateWeight(weightKg)
+            if (result is ProfileResult.Success) {
+                _profileState.value = _profileState.value.copy(
+                    profile = _profileState.value.profile?.copy(weightKg = weightKg)
+                )
+                onResult(true)
+            } else {
+                onResult(false)
+            }
+        }
+    }
+
+    /** Updates height by re-submitting profile with other fields unchanged. */
+    fun updateHeight(heightCm: Int, onResult: (success: Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val profile = _profileState.value.profile ?: return@launch
+            val result = repository.completeProfile(
+                sex = profile.sex,
+                fitnessLevel = profile.fitnessLevel,
+                weightKg = profile.weightKg,
+                heightCm = heightCm,
+                dateOfBirth = profile.dateOfBirth
+            )
+            if (result is ProfileResult.Success) {
+                _profileState.value = _profileState.value.copy(
+                    profile = profile.copy(heightCm = heightCm)
+                )
+                onResult(true)
+            } else {
+                onResult(false)
+            }
+        }
+    }
+
+    /** Updates fitness level by re-submitting profile with other fields unchanged. */
+    fun updateFitnessLevel(level: String, onResult: (success: Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val profile = _profileState.value.profile ?: return@launch
+            val result = repository.completeProfile(
+                sex = profile.sex,
+                fitnessLevel = level,
+                weightKg = profile.weightKg,
+                heightCm = profile.heightCm,
+                dateOfBirth = profile.dateOfBirth
+            )
+            if (result is ProfileResult.Success) {
+                _profileState.value = _profileState.value.copy(
+                    profile = profile.copy(fitnessLevel = level)
+                )
+                onResult(true)
+            } else {
+                onResult(false)
+            }
+        }
+    }
+
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
