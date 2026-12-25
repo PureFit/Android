@@ -109,7 +109,7 @@ private fun formatDateShort(isoDate: String): String = try {
     val day   = parts[2].trimStart('0')
     val month = MONTHS_RU[parts[1].toInt() - 1]
     "$day $month"
-} catch (_: Exception) { isoDate }
+} catch (_: Exception) { isoDate.orEmpty() }
 
 private fun barDateLabel(startDate: String, endDate: String): String = try {
     val s = startDate.split("-")[2].trimStart('0')
@@ -605,7 +605,7 @@ private fun BuildingPlaceholderBars() {
 
 @Composable
 fun BuildingSummaryCard(dto: PlanStatusDto, modifier: Modifier = Modifier) {
-    val goalLabel     = try { PlanType.valueOf(dto.planType).label } catch (_: Exception) { dto.planType }
+    val goalLabel     = try { PlanType.valueOf(dto.planType).label } catch (_: Exception) { dto.planType.orEmpty() }
     val sessionsLabel = "${dto.sessionsPerWeek} в неделю по ${dto.sessionDurationMinutes} минут"
     val durationLabel = weeksLabel(dto.planDurationWeeks)
 

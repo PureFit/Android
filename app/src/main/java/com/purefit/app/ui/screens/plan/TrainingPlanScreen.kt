@@ -227,8 +227,8 @@ private fun WeekBarsChart(
             val frac = week.loadPercent / maxLoad
             val label = week.alias?.ifBlank { "Нед. ${week.weekNumber}" } ?: "Нед. ${week.weekNumber}"
             val dateRange = run {
-                val start = week.startDate.substringAfterLast("-").trimStart('0').ifEmpty { "0" }
-                val endParts = week.endDate.split("-")
+                val start = week.startDate.orEmpty().substringAfterLast("-").trimStart('0').ifEmpty { "0" }
+                val endParts = week.endDate.orEmpty().split("-")
                 val end = endParts.getOrNull(2)?.trimStart('0')?.ifEmpty { "0" } ?: ""
                 "$start–$end"
             }
@@ -688,7 +688,7 @@ private fun PlanWeekBarColumn(
         isSelected -> Color.White
         else       -> Color(0xFF1C1F18)
     }
-    val alias = week.alias?.ifBlank { weekPhaseLabel(week.description) } ?: weekPhaseLabel(week.description)
+    val alias = week.alias?.ifBlank { weekPhaseLabel(week.description.orEmpty()) } ?: weekPhaseLabel(week.description.orEmpty())
     val dateRange = weekDateRange(week.startDate, week.endDate)
     val barHeight = (week.loadPercent * 1.05f).roundToInt().dp.coerceAtLeast(40.dp)
 
@@ -966,7 +966,7 @@ private fun futureSubtitle(training: PlanTrainingDto): String {
     return when {
         mins != null && exercises > 0 -> "$mins мин, $exercises ${exerciseLabel(exercises)}"
         mins != null                  -> "$mins мин"
-        else                          -> training.description.take(40)
+        else                          -> training.description.orEmpty().take(40)
     }
 }
 
@@ -1018,7 +1018,7 @@ private fun weeksLabel(n: Int): String = when {
 }
 
 private fun weekFullName(week: WeekPlanDto): String =
-    week.alias?.ifBlank { weekPhaseLabel(week.description) } ?: weekPhaseLabel(week.description)
+    week.alias?.ifBlank { weekPhaseLabel(week.description.orEmpty()) } ?: weekPhaseLabel(week.description.orEmpty())
 
 private fun trainingDurationMins(startIso: String, endIso: String): Long? {
     return try {
