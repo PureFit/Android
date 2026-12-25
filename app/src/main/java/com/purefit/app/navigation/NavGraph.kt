@@ -73,6 +73,7 @@ object Routes {
     const val ACHIEVEMENTS = "achievements"
     const val TRAINING_DETAIL = "training_set/{setId}?planTrainingId={planTrainingId}"
     const val WORKOUT_SESSION = "workout_session/{setId}?planTrainingId={planTrainingId}"
+    const val READY_CHECK = "ready_check/{setId}?planTrainingId={planTrainingId}"
     const val USER_PROFILE = "user_profile/{userId}"
     fun trainingDetail(setId: String, planTrainingId: String? = null) =
         if (planTrainingId != null) "training_set/$setId?planTrainingId=$planTrainingId"
@@ -80,6 +81,9 @@ object Routes {
     fun workoutSession(setId: String, planTrainingId: String? = null) =
         if (planTrainingId != null) "workout_session/$setId?planTrainingId=$planTrainingId"
         else "workout_session/$setId"
+    fun readyCheck(setId: String, planTrainingId: String? = null) =
+        if (planTrainingId != null) "ready_check/$setId?planTrainingId=$planTrainingId"
+        else "ready_check/$setId"
     fun userProfile(userId: String) = "user_profile/$userId"
 }
 
@@ -258,7 +262,7 @@ fun NavGraph() {
                         navController.navigate(Routes.trainingDetail(trainingId, planTrainingId))
                     },
                     onStartWorkout = { setId, planTrainingId ->
-                        navController.navigate(Routes.workoutSession(setId, planTrainingId))
+                        navController.navigate(Routes.readyCheck(setId, planTrainingId))
                     },
                     onViewUserProfile = { userId ->
                         navController.navigate(Routes.userProfile(userId))
@@ -289,7 +293,7 @@ fun NavGraph() {
                     sessionRefreshTrigger = sessionRefresh,
                     onBack = { navController.popBackStack() },
                     onStartWorkout = { id, ptId ->
-                        navController.navigate(Routes.workoutSession(id, ptId))
+                        navController.navigate(Routes.readyCheck(id, ptId))
                     },
                     onViewProfile = { userId ->
                         navController.navigate(Routes.userProfile(userId))
@@ -308,6 +312,27 @@ fun NavGraph() {
                     onTrainingClick = { setId, ptId ->
                         navController.navigate(Routes.trainingDetail(setId, ptId))
                     }
+                )
+            }
+
+            // ── Ready check (pre-workout muscle recovery warning) ──────────────────
+            composable(
+                route = Routes.READY_CHECK,
+                arguments = listOf(
+                    navArgument("setId") { type = NavType.StringType },
+                    navArgument("planTrainingId") { type = NavType.StringType; nullable = true; defaultValue = null }
+                )
+            ) { backStackEntry ->
+                val setId = backStackEntry.arguments?.getString("setId") ?: return@composable
+                val planTrainingId = backStackEntry.arguments?.getString("planTrainingId")
+                com.purefit.app.ui.screens.session.ReadyCheckScreen(
+                    setId = setId,
+                    onProceed = {
+                        navController.navigate(Routes.workoutSession(setId, planTrainingId)) {
+                            popUpTo(Routes.READY_CHECK) { inclusive = true }
+                        }
+                    },
+                    onBack = { navController.popBackStack() }
                 )
             }
 
