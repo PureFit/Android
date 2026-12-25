@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -711,7 +712,7 @@ private fun PickPlaceScreen(
         // Header
         ScreenHeader(
             title = set.name,
-            subtitle = planDate?.let { formatPlanDate(it) },
+            subtitle = planDate?.let { formatPlanDate(it) } ?: "Моя тренировка",
             colors = colors,
             onBack = onBack
         )
@@ -725,11 +726,14 @@ private fun PickPlaceScreen(
                 val sortedBlocks = fullSet.setBlocks.sortedBy { it.order }
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 160.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 180.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     sortedBlocks.forEachIndexed { blockIdx, block ->
                         val sortedEntries = block.exerciseEntries.sortedBy { it.order }
+                        // Single target per block: append to end (insertAfterEntryId = null means end)
+                        val blockTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, null)
+
                         item(key = "block_${block.id}") {
                             Column(
                                 modifier = Modifier
@@ -756,19 +760,8 @@ private fun PickPlaceScreen(
                                     )
                                 }
 
-                                // Drop zone at start of block
-                                val startTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, "START")
-                                DropZoneRow(
-                                    label = "В начало",
-                                    isHovered = hoveredTarget == startTarget,
-                                    colors = colors,
-                                    onGloballyPositioned = { rect -> dropZoneBounds[startTarget] = rect },
-                                    onClick = { onPlaceSelected(startTarget) }
-                                )
-
-                                // Exercises with drop zones between them
-                                sortedEntries.forEachIndexed { entryIdx, entry ->
-                                    // Exercise row
+                                // Exercises (no drop zones between them — drag to reorder)
+                                sortedEntries.forEach { entry ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -797,32 +790,21 @@ private fun PickPlaceScreen(
                                             Text(entryMeta(entry), fontSize = 14.sp, color = colors.textSecondary)
                                         }
                                     }
-                                    // Drop zone after entry
-                                    val afterTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, entry.id)
-                                    DropZoneRow(
-                                        label = if (entryIdx == sortedEntries.lastIndex) "В конец блока" else "После этого",
-                                        isHovered = hoveredTarget == afterTarget,
-                                        colors = colors,
-                                        onGloballyPositioned = { rect -> dropZoneBounds[afterTarget] = rect },
-                                        onClick = { onPlaceSelected(afterTarget) }
-                                    )
                                 }
 
-                                // If block is empty: single drop zone
-                                if (sortedEntries.isEmpty()) {
-                                    val emptyTarget = PlaceTarget.InBlock(block.id, block.name, block.setsCount, null)
-                                    DropZoneRow(
-                                        label = "В этот блок",
-                                        isHovered = hoveredTarget == emptyTarget,
-                                        colors = colors,
-                                        onGloballyPositioned = { rect -> dropZoneBounds[emptyTarget] = rect },
-                                        onClick = { onPlaceSelected(emptyTarget) }
-                                    )
-                                }
+                                // Single drop zone at the bottom of this block
+                                val blockLabel = "В блок «${block.name ?: "Блок ${blockIdx + 1}"}»"
+                                DropZoneRow(
+                                    label = blockLabel,
+                                    isHovered = hoveredTarget == blockTarget,
+                                    colors = colors,
+                                    onGloballyPositioned = { rect -> dropZoneBounds[blockTarget] = rect },
+                                    onClick = { onPlaceSelected(blockTarget) }
+                                )
                             }
                         }
 
-                        // "Новый блок" after each existing block
+                        // "Новый блок" after each existing block (lime style)
                         item(key = "new_block_after_${block.id}") {
                             val newBlockTarget = PlaceTarget.NewBlock(afterBlockId = block.id)
                             DropZoneRow(
@@ -853,65 +835,106 @@ private fun PickPlaceScreen(
                 }
             }
 
-            // Floating exercise card (draggable)
+            // Floating exercise panel (draggable) — dark panel full-width, top corners 28dp
             if (fullSet != null) {
-                Box(
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 24.dp)
-                        .onGloballyPositioned { coords ->
-                            cardBaseRect = coords.boundsInRoot()
-                        }
-                        .offset { IntOffset(0, if (isDragging) dragOffsetY.roundToInt() else 0) }
-                        .shadow(if (isDragging) 16.dp else 4.dp, RoundedCornerShape(18.dp))
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(colors.surfaceVariant)
-                        .pointerInput(Unit) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    isDragging = true
-                                    dragOffsetY = 0f
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                                onDrag = { _, amount ->
-                                    dragOffsetY += amount.y
-                                    val cardCenterY = cardBaseRect.center.y + dragOffsetY
-                                    hoveredTarget = dropZoneBounds.entries
-                                        .firstOrNull { cardCenterY in it.value.top..it.value.bottom }
-                                        ?.key
-                                },
-                                onDragEnd = {
-                                    val target = hoveredTarget
-                                    isDragging = false
-                                    dragOffsetY = 0f
-                                    hoveredTarget = null
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    if (target != null) onPlaceSelected(target)
-                                },
-                                onDragCancel = {
-                                    isDragging = false
-                                    dragOffsetY = 0f
-                                    hoveredTarget = null
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(Color(0xFF1F231B))
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Hint text
+                    Text(
+                        text = "Перетащи в блок или нажми на пунктир",
+                        fontSize = 13.sp,
+                        color = Color(0xFFA5AB99),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    // White exercise card
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                cardBaseRect = coords.boundsInRoot()
+                            }
+                            .offset { IntOffset(0, if (isDragging) dragOffsetY.roundToInt() else 0) }
+                            .shadow(if (isDragging) 16.dp else 0.dp, RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0xFFF2F4EC))
+                            .pointerInput(Unit) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        isDragging = true
+                                        dragOffsetY = 0f
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDrag = { _, amount ->
+                                        dragOffsetY += amount.y
+                                        val cardCenterY = cardBaseRect.center.y + dragOffsetY
+                                        hoveredTarget = dropZoneBounds.entries
+                                            .firstOrNull { cardCenterY in it.value.top..it.value.bottom }
+                                            ?.key
+                                    },
+                                    onDragEnd = {
+                                        val target = hoveredTarget
+                                        isDragging = false
+                                        dragOffsetY = 0f
+                                        hoveredTarget = null
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (target != null) onPlaceSelected(target)
+                                    },
+                                    onDragCancel = {
+                                        isDragging = false
+                                        dragOffsetY = 0f
+                                        hoveredTarget = null
+                                    }
+                                )
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (exerciseGifUrl != null) {
+                                    AsyncImage(model = exerciseGifUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                } else {
+                                    Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(24.dp))
                                 }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    exerciseName,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF12160A),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 19.sp
+                                )
+                                // Last performed: show placeholder (real history requires API call)
+                                Text(
+                                    text = "Ещё не делали",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF5A6150)
+                                )
+                            }
+                            Icon(
+                                Icons.Default.DragHandle,
+                                contentDescription = null,
+                                tint = Color(0xFF8E9882),
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Default.DragHandle, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color.White),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (exerciseGifUrl != null) {
-                                AsyncImage(model = exerciseGifUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                            } else {
-                                Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(24.dp))
-                            }
-                        }
-                        Text(exerciseName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text("тяни", fontSize = 12.sp, color = colors.textSecondary)
                     }
                 }
             }
@@ -928,14 +951,24 @@ private fun DropZoneRow(
     onClick: () -> Unit,
     isNewBlock: Boolean = false
 ) {
+    val borderColor = if (isHovered) Lime else Color(0xFF59614C)
+    val textColor = if (isNewBlock) Lime else Color(0xFFCDD2C2)
+    val iconTint = if (isHovered || isNewBlock) Lime else Color(0xFF59614C)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (isNewBlock) 50.dp else 46.dp)
             .onGloballyPositioned { coords -> onGloballyPositioned(coords.boundsInRoot()) }
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isHovered) Lime.copy(alpha = 0.12f) else Color.Transparent)
-            .border(1.5.dp, if (isHovered) Lime else Color(0xFF59614C), RoundedCornerShape(16.dp))
+            .background(if (isHovered) Lime.copy(alpha = 0.08f) else Color.Transparent)
+            .dashedBorder(
+                strokeWidth = 1.5.dp,
+                color = if (isHovered) Lime else Color(0xFF59614C),
+                cornerRadius = 16.dp,
+                dashLength = 6.dp,
+                gapLength = 4.dp
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -944,10 +977,40 @@ private fun DropZoneRow(
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Default.Add, contentDescription = null, tint = if (isHovered) Lime else Color(0xFF59614C), modifier = Modifier.size(18.dp))
-            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isHovered) Lime else Color(0xFF59614C))
+            Icon(Icons.Default.Add, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isHovered) Lime else textColor)
         }
     }
+}
+
+/** Dashed border Modifier using Canvas draw. */
+private fun Modifier.dashedBorder(
+    strokeWidth: androidx.compose.ui.unit.Dp,
+    color: Color,
+    cornerRadius: androidx.compose.ui.unit.Dp,
+    dashLength: androidx.compose.ui.unit.Dp = 6.dp,
+    gapLength: androidx.compose.ui.unit.Dp = 4.dp
+): Modifier = this.drawBehind {
+    val stroke = strokeWidth.toPx()
+    val radius = cornerRadius.toPx()
+    val dash = dashLength.toPx()
+    val gap = gapLength.toPx()
+    val paint = androidx.compose.ui.graphics.Paint().also { p ->
+        p.isAntiAlias = true
+        p.color = color
+        p.style = androidx.compose.ui.graphics.PaintingStyle.Stroke
+        p.strokeWidth = stroke
+        p.pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dash, gap), 0f)
+    }
+    drawContext.canvas.drawRoundRect(
+        left = stroke / 2,
+        top = stroke / 2,
+        right = size.width - stroke / 2,
+        bottom = size.height - stroke / 2,
+        radiusX = radius,
+        radiusY = radius,
+        paint = paint
+    )
 }
 
 // ── Screen 3: Set values ──────────────────────────────────────────────────────
@@ -1299,7 +1362,7 @@ private fun ScreenHeader(title: String, subtitle: String?, colors: AppColors, on
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Default.ChevronLeft, contentDescription = "Назад", tint = colors.onBackground, modifier = Modifier.size(22.dp)) }
         Column {
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = colors.onBackground, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = colors.onBackground, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = colors.textSecondary)
         }
     }
