@@ -280,6 +280,7 @@
     <string name="player_continue_btn">Продолжить</string>
     <string name="player_finish_workout">Завершить тренировку</string>
     <string name="player_of_label">из</string>
+    <string name="home_done_today">Сделано сегодня</string>
 
     <!-- Session History Screen -->
     <string name="history_title">История тренировок</string>

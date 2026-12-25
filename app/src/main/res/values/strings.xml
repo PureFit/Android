@@ -85,6 +85,7 @@
     <string name="home_weight_unit">kg</string>
     <string name="home_today_workout">Today\'s workout</string>
     <string name="home_start_workout">Начать</string>
+    <string name="home_done_today">Сделано сегодня</string>
     <string name="home_view_composition">Состав</string>
     <string name="home_no_workout_today">Rest day</string>
     <string name="home_schedule_workout">Schedule workout</string>

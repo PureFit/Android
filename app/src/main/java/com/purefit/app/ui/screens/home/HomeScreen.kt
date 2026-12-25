@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Person
@@ -36,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -198,10 +200,14 @@ fun HomeScreen(
             visible = visible,
             enter = fadeIn(tween(400, 100)) + expandVertically(tween(400, 100))
         ) {
+            val nextPlannedEvent = remember(events, today) {
+                events.firstOrNull { it.startTime.toLocalDate().isAfter(today) && it.type == WorkoutEventType.PLANNED }
+            }
             TodayWorkoutCard(
                 event = todayEvent,
                 exerciseImages = todayExerciseImages,
                 showCreatePlan = showCreatePlan,
+                nextEvent = if (todayEvent?.isCompleted == true) nextPlannedEvent else null,
                 onStart = { todayEvent?.let { onTrainingClick(it.trainingSetId ?: return@let, it.planTrainingId) } },
                 onDetails = { todayEvent?.let { onTrainingClick(it.trainingSetId ?: return@let, it.planTrainingId) } },
                 onCreatePlan = onCreatePlan
@@ -398,6 +404,7 @@ private fun TodayWorkoutCard(
     event: WorkoutEvent?,
     exerciseImages: List<String> = emptyList(),
     showCreatePlan: Boolean,
+    nextEvent: WorkoutEvent? = null,
     onStart: () -> Unit,
     onDetails: () -> Unit,
     onCreatePlan: () -> Unit
@@ -457,6 +464,91 @@ private fun TodayWorkoutCard(
                         Text(stringResource(R.string.home_schedule_workout))
                     }
                 }
+            }
+        }
+        return
+    }
+
+    // ── Done state ───────────────────────────────────────────────────────────────
+    if (event.isCompleted) {
+        val colors = LocalAppColors.current
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Radius.cardLg))
+                .background(colors.card)
+                .clickable(onClick = onDetails)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier.size(32.dp)
+                        .clip(CircleShape)
+                        .background(Lime.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = null,
+                        tint = Lime,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    stringResource(R.string.home_done_today),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Lime
+                )
+            }
+            Text(
+                event.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val metaDone = buildString {
+                append("${event.durationMinutes} мин")
+                if (event.exerciseCount > 0) append(" · ${event.exerciseCount} упражнений")
+            }
+            Text(metaDone, fontSize = 13.sp, color = colors.textSecondary)
+
+            if (nextEvent != null) {
+                val timeFmt2 = DateTimeFormatter.ofPattern("d MMM, H:mm", java.util.Locale("ru"))
+                HorizontalDivider(color = colors.surfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        nextEvent.trainingSetId?.let { onStart() }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Дальше · ${nextEvent.startTime.format(timeFmt2)}",
+                        fontSize = 12.sp,
+                        color = colors.textSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        nextEvent.title,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(2f)
+                    )
+                }
+            } else {
+                HorizontalDivider(color = colors.surfaceVariant)
+                Text(
+                    "Дальше тренировок нет",
+                    fontSize = 13.sp,
+                    color = colors.textSecondary
+                )
             }
         }
         return
