@@ -25,6 +25,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -519,11 +522,15 @@ private fun TodayWorkoutCard(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                            blendMode = BlendMode.Multiply
+                        }
                 )
             }
         }
 
-        // Content
+        // Content — left column does not overlap the image area
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -536,15 +543,10 @@ private fun TodayWorkoutCard(
                 fontWeight = FontWeight.Bold,
                 color = textColor
             )
-            Text(
+            // Auto-sizing title: starts at 50sp, steps down to 28sp, max 3 lines, no word-break
+            WorkoutCardTitle(
                 text = event.title,
-                fontFamily = SofiaSansFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 50.sp,
-                lineHeight = 44.sp,
-                letterSpacing = (-0.01).sp,
-                color = textColor,
-                modifier = Modifier.widthIn(max = 185.dp)
+                color = textColor
             )
             Text(
                 text = metaText,
@@ -583,6 +585,45 @@ private fun TodayWorkoutCard(
             }
         }
     }
+}
+
+// ── Workout card title with auto font-size ────────────────────────────────────
+
+/**
+ * Title for the main workout card.
+ * Uses Sofia Sans Extra Condensed, starts at 50sp and steps down to 28sp
+ * until the text fits in 3 lines with no word-break (whole words only).
+ */
+@Composable
+private fun WorkoutCardTitle(text: String, color: Color) {
+    val fontSizeSteps = listOf(50.sp, 42.sp, 36.sp, 30.sp, 28.sp)
+    var fontSize by remember(text) { mutableStateOf(fontSizeSteps.first()) }
+    var readyToRender by remember(text) { mutableStateOf(false) }
+
+    Text(
+        text = text,
+        fontFamily = SofiaSansFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = fontSize,
+        lineHeight = (fontSize.value * 0.88f).sp,
+        letterSpacing = (-0.01).sp,
+        color = if (readyToRender) color else Color.Transparent,
+        maxLines = 3,
+        softWrap = true,
+        modifier = Modifier.widthIn(max = 185.dp),
+        onTextLayout = { result ->
+            if (result.hasVisualOverflow) {
+                val idx = fontSizeSteps.indexOf(fontSize)
+                if (idx < fontSizeSteps.lastIndex) {
+                    fontSize = fontSizeSteps[idx + 1]
+                } else {
+                    readyToRender = true
+                }
+            } else {
+                readyToRender = true
+            }
+        }
+    )
 }
 
 // ── Free time window card ─────────────────────────────────────────────────────
