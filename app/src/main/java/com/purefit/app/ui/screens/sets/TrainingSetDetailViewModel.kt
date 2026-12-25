@@ -8,11 +8,14 @@ import com.purefit.app.data.api.models.*
 import com.purefit.app.data.api.models.UpdateTrainingSetRequest
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.ExerciseRepository
+import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.SessionRepository
 import com.purefit.app.data.repository.TrainingSetRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+data class PlanContextInfo(val planName: String, val weekNumber: Int, val totalWeeks: Int)
 
 class TrainingSetDetailViewModel(
     private val setRepository: TrainingSetRepository,
@@ -63,6 +66,21 @@ class TrainingSetDetailViewModel(
     private val _hasActiveSession = MutableStateFlow(false)
     val hasActiveSession: StateFlow<Boolean> = _hasActiveSession
 
+    private val _planContext = MutableStateFlow<PlanContextInfo?>(null)
+    val planContext: StateFlow<PlanContextInfo?> = _planContext
+
+    fun loadPlanContext(planTrainingId: String) {
+        viewModelScope.launch {
+            val plan = PlanRepository(tokenDataStore).getPlan() ?: return@launch
+            val week = plan.weeks.find { w -> w.planTrainings.any { it.id == planTrainingId } } ?: return@launch
+            _planContext.value = PlanContextInfo(
+                planName = plan.name ?: "",
+                weekNumber = week.weekNumber,
+                totalWeeks = plan.weeksDuration
+            )
+        }
+    }
+
     init {
         viewModelScope.launch {
             _currentUserId.value = tokenDataStore.getUserId()
@@ -93,36 +111,44 @@ class TrainingSetDetailViewModel(
     }
 
     private fun resolveExerciseDetails(set: TrainingSetDto) {
-        // Ordered IDs across all blocks (block order → entry order) for image fallback
         val orderedIds = set.setBlocks.sortedBy { it.order }
             .flatMap { it.exerciseEntries.sortedBy { it.order }.map { e -> e.exerciseId } }
+
+        // Names and images already arrive in the set response — no extra API calls needed
+        val names = mutableMapOf<String, String>()
+        val images = mutableMapOf<String, String>()
+        set.setBlocks.forEach { block ->
+            block.exerciseEntries.forEach { entry ->
+                entry.exerciseName?.let { names[entry.exerciseId] = it }
+                entry.exerciseImageUrl?.takeIf { it.isNotBlank() }?.let { images[entry.exerciseId] = it }
+            }
+        }
+        _exerciseNames.value = names
+        _exerciseImages.value = images
+        if (set.imageUrl.isNullOrBlank()) {
+            _firstExerciseImageUrl.value = orderedIds.firstNotNullOfOrNull { images[it] }
+        }
+
+        // Load full exercise details in parallel (only needed for edit sheet)
         val ids = orderedIds.distinct()
         viewModelScope.launch {
-            val names = mutableMapOf<String, String>()
-            val images = mutableMapOf<String, String>()
             val muscles = mutableMapOf<String, List<String>>()
             val bodyParts = mutableMapOf<String, List<String>>()
             val detailsMap = mutableMapOf<String, ExerciseDetailsDto>()
-            ids.forEach { id ->
-                val details = exerciseRepository.getExerciseById(id)
-                if (details != null) {
-                    names[id] = details.name
-                    val img = details.gifUrl?.takeIf { it.isNotBlank() }
-                    if (img != null) images[id] = img
+            ids.map { id ->
+                kotlinx.coroutines.async {
+                    exerciseRepository.getExerciseById(id)?.let { id to it }
+                }
+            }.forEach { deferred ->
+                deferred.await()?.let { (id, details) ->
                     muscles[id] = details.primaryMuscles
                     bodyParts[id] = details.bodyParts
                     detailsMap[id] = details
                 }
             }
-            _exerciseNames.value = names
-            _exerciseImages.value = images
             _musclesByExercise.value = muscles
             _bodyPartsByExercise.value = bodyParts
             _exerciseDetailsMap.value = detailsMap
-            // First exercise image: walk ordered list until we find one with an image
-            if (set.imageUrl.isNullOrBlank()) {
-                _firstExerciseImageUrl.value = orderedIds.firstNotNullOfOrNull { images[it] }
-            }
         }
     }
 
@@ -293,6 +319,19 @@ class TrainingSetDetailViewModel(
     fun deleteEntry(setId: String, blockId: String, entryId: String) {
         viewModelScope.launch {
             setRepository.deleteEntry(setId, blockId, entryId)
+            loadSet(setId)
+        }
+    }
+
+    fun voteSet(setId: String, isLike: Boolean) {
+        viewModelScope.launch {
+            val current = _set.value ?: return@launch
+            val alreadyVoted = current.userVote == if (isLike) "Like" else "Dislike"
+            if (alreadyVoted) {
+                setRepository.unvoteSet(setId)
+            } else {
+                setRepository.voteSet(setId, isLike)
+            }
             loadSet(setId)
         }
     }
