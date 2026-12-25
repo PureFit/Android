@@ -778,15 +778,18 @@ private fun PickPlaceScreen(
                                             modifier = Modifier
                                                 .size(52.dp)
                                                 .clip(RoundedCornerShape(12.dp))
-                                                .background(Color.White)
+                                                .background(colors.surfaceVariant),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            if (entry.exerciseImageUrl != null) {
+                                            if (!entry.exerciseImageUrl.isNullOrBlank()) {
                                                 AsyncImage(
                                                     model = entry.exerciseImageUrl,
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Fit,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
+                                            } else {
+                                                Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(22.dp))
                                             }
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
@@ -1213,10 +1216,13 @@ private fun DoneScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Box(
-                                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    if (entry.exerciseImageUrl != null) {
+                                    if (!entry.exerciseImageUrl.isNullOrBlank()) {
                                         AsyncImage(model = entry.exerciseImageUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                    } else {
+                                        Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(22.dp))
                                     }
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
