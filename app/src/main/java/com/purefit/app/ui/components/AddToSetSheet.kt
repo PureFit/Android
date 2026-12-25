@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -33,6 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -153,7 +156,12 @@ fun AddToSetSheet(
                 .background(colors.background)
                 .statusBarsPadding()
         ) {
-            Crossfade(targetState = step, label = "add_step") { s ->
+            // Base layer: always show the main step content (minus SetValues which overlays PickPlace)
+            val baseStep = when (val s = step) {
+                is Step.SetValues -> Step.PickPlace(s.set, s.planDate, s.fullSet)
+                else -> step
+            }
+            Crossfade(targetState = baseStep, label = "add_step") { s ->
                 when (s) {
                     Step.Loading, Step.Saving -> Box(
                         modifier = Modifier.fillMaxSize(),
@@ -217,53 +225,6 @@ fun AddToSetSheet(
                         }
                     )
 
-                    is Step.SetValues -> SetValuesScreen(
-                        exerciseName = exerciseName,
-                        exerciseGifUrl = exerciseGifUrl,
-                        exerciseTypes = exerciseTypes,
-                        allowsWeight = allowsWeight,
-                        set = s.set,
-                        fullSet = s.fullSet,
-                        target = s.target,
-                        planDate = s.planDate,
-                        colors = colors,
-                        isSaving = false,
-                        onBack = { goBack() },
-                        onConfirm = { typeId, reps, duration, weight, rest, sets ->
-                            fun doSave() {
-                                step = Step.Saving
-                                scope.launch {
-                                    val result = saveEntry(
-                                        repository = repository,
-                                        setId = s.set.id,
-                                        target = s.target,
-                                        exerciseId = exerciseId,
-                                        exerciseTypeId = typeId,
-                                        reps = reps,
-                                        durationSeconds = duration,
-                                        weightKg = weight,
-                                        restSeconds = rest,
-                                        newBlockSets = sets
-                                    )
-                                    if (result == null) {
-                                        step = Step.Err(
-                                            msg = "Не удалось добавить упражнение. Проверьте соединение.",
-                                            onRetry = { doSave() }
-                                        )
-                                    } else {
-                                        val updated = repository.getSetById(s.set.id)
-                                        if (updated != null) {
-                                            step = Step.Done(s.set, updated, result.entryId, result.blockId, s.planDate)
-                                        } else {
-                                            onDismiss()
-                                        }
-                                    }
-                                }
-                            }
-                            doSave()
-                        }
-                    )
-
                     is Step.Done -> DoneScreen(
                         set = s.set,
                         fullSet = s.fullSet,
@@ -294,7 +255,6 @@ fun AddToSetSheet(
                                 blk.exerciseEntries.any { it.id == s.newEntryId }
                             }
                             if (block != null) {
-                                val entry = block.exerciseEntries.firstOrNull { it.id == s.newEntryId }
                                 val prevEntry = block.exerciseEntries
                                     .sortedBy { it.order }
                                     .let { entries ->
@@ -329,6 +289,77 @@ fun AddToSetSheet(
                             }
                         }
                     }
+
+                    // SetValues is handled as overlay below — this branch won't be reached
+                    // but needed for exhaustive when
+                    is Step.SetValues -> Unit
+                }
+            }
+
+            // Overlay layer: SetValues sheet slides over PickPlace
+            val sv = step as? Step.SetValues
+            if (sv != null) {
+                // Scrim
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xB2040503))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { goBack() }
+                )
+                // Bottom sheet panel
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    SetValuesScreen(
+                        exerciseName = exerciseName,
+                        exerciseGifUrl = exerciseGifUrl,
+                        exerciseTypes = exerciseTypes,
+                        allowsWeight = allowsWeight,
+                        set = sv.set,
+                        fullSet = sv.fullSet,
+                        target = sv.target,
+                        planDate = sv.planDate,
+                        colors = colors,
+                        isSaving = false,
+                        onBack = { goBack() },
+                        onConfirm = { typeId, reps, duration, weight, rest, sets ->
+                            fun doSave() {
+                                step = Step.Saving
+                                scope.launch {
+                                    val result = saveEntry(
+                                        repository = repository,
+                                        setId = sv.set.id,
+                                        target = sv.target,
+                                        exerciseId = exerciseId,
+                                        exerciseTypeId = typeId,
+                                        reps = reps,
+                                        durationSeconds = duration,
+                                        weightKg = weight,
+                                        restSeconds = rest,
+                                        newBlockSets = sets
+                                    )
+                                    if (result == null) {
+                                        step = Step.Err(
+                                            msg = "Не удалось добавить упражнение. Проверьте соединение.",
+                                            onRetry = { doSave() }
+                                        )
+                                    } else {
+                                        val updated = repository.getSetById(sv.set.id)
+                                        if (updated != null) {
+                                            step = Step.Done(sv.set, updated, result.entryId, result.blockId, sv.planDate)
+                                        } else {
+                                            onDismiss()
+                                        }
+                                    }
+                                }
+                            }
+                            doSave()
+                        }
+                    )
                 }
             }
         }
@@ -1015,6 +1046,17 @@ private fun Modifier.dashedBorder(
 
 // ── Screen 3: Set values ──────────────────────────────────────────────────────
 
+private fun formatRestSeconds(seconds: Int): String {
+    if (seconds <= 0) return "0 с"
+    val mins = seconds / 60
+    val secs = seconds % 60
+    return when {
+        mins > 0 && secs > 0 -> "$mins мин $secs с"
+        mins > 0              -> "$mins мин"
+        else                  -> "$seconds с"
+    }
+}
+
 @Composable
 private fun SetValuesScreen(
     exerciseName: String,
@@ -1038,11 +1080,15 @@ private fun SetValuesScreen(
         mutableStateOf(if (hasRepsType) ValuesMode.REPS else ValuesMode.TIME)
     }
 
-    var setsText by remember { mutableStateOf("3") }
-    var repsText by remember { mutableStateOf("10") }
-    var durationText by remember { mutableStateOf("30") }
-    var weightText by remember { mutableStateOf("") }
-    var restText by remember { mutableStateOf("60") }
+    var setsCount by remember { mutableIntStateOf(3) }
+    var repsCount by remember { mutableIntStateOf(10) }
+    var durationSecs by remember { mutableIntStateOf(30) }
+    var weightKgVal by remember { mutableFloatStateOf(0f) }
+    var restSecs by remember { mutableIntStateOf(60) }
+
+    // Track which field is in manual-text-entry mode
+    var editingField by remember { mutableStateOf<String?>(null) }
+    var editText by remember { mutableStateOf("") }
 
     val isNewBlock = target is PlaceTarget.NewBlock
     val blockSetsCount = (target as? PlaceTarget.InBlock)?.blockSetsCount
@@ -1051,93 +1097,209 @@ private fun SetValuesScreen(
         is PlaceTarget.NewBlock -> null
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = set.name, subtitle = planDate?.let { formatPlanDate(it) }, colors = colors, onBack = onBack)
-
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+    // Bottom sheet panel
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+            .background(colors.surface)
+            .padding(horizontal = 20.dp)
+            .padding(top = 20.dp, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header: GIF + exercise name + context label
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // Context line
-            item(key = "context") {
-                val contextText = when (target) {
-                    is PlaceTarget.InBlock -> "В «${blockName}» · $blockSetsCount ${roundsLabel(blockSetsCount ?: 1)}"
+            AsyncImage(
+                model = exerciseGifUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White),
+                contentScale = ContentScale.Fit
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = exerciseName,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.onBackground,
+                    lineHeight = 24.sp
+                )
+                val contextLabel = when (target) {
                     is PlaceTarget.NewBlock -> "Новый блок"
+                    is PlaceTarget.InBlock  -> "Блок «${blockName}», ${roundsLabel(blockSetsCount ?: 1)}"
                 }
-                Text(contextText, fontSize = 14.sp, color = colors.textSecondary, modifier = Modifier.padding(bottom = 4.dp))
+                val contextColor = if (isNewBlock) Lime else colors.textSecondary
+                Text(
+                    text = contextLabel,
+                    fontSize = 14.sp,
+                    color = contextColor,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
             }
+        }
 
-            // Toggle (if both modes available)
-            if (showToggle) {
-                item(key = "toggle") {
-                    Row(
+        // Toggle (if both modes available)
+        if (showToggle) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                listOf(ValuesMode.REPS to "Повторы и вес", ValuesMode.TIME to "Время").forEach { (m, label) ->
+                    val selected = mode == m
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.card),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) colors.surface else Color.Transparent)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { mode = m }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        listOf(ValuesMode.REPS to "Повторы и вес", ValuesMode.TIME to "Время").forEach { (m, label) ->
-                            val selected = mode == m
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(4.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) Lime else Color.Transparent)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { mode = m }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color(0xFF12160A) else colors.onBackground)
-                            }
-                        }
+                        Text(
+                            label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) colors.onBackground else colors.textSecondary
+                        )
                     }
                 }
             }
+        }
 
+        // Fields
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             // Sets (new block only)
             if (isNewBlock) {
-                item(key = "sets") {
-                    ValuesField(label = "Подходы", value = setsText, colors = colors, onValueChange = { setsText = it })
-                }
+                StepperRow(
+                    label = "Подходы",
+                    displayText = setsCount.toString(),
+                    fieldKey = "sets",
+                    editingField = editingField,
+                    editText = editText,
+                    colors = colors,
+                    onDecrement = { setsCount = (setsCount - 1).coerceAtLeast(1) },
+                    onIncrement = { setsCount = (setsCount + 1).coerceAtMost(12) },
+                    onStartEdit = { editingField = "sets"; editText = setsCount.toString() },
+                    onEditTextChange = { editText = it },
+                    onCommitEdit = {
+                        setsCount = editText.toIntOrNull()?.coerceIn(1, 12) ?: setsCount
+                        editingField = null
+                    }
+                )
             }
 
             // Reps or Duration
             if (mode == ValuesMode.REPS) {
-                item(key = "reps") {
-                    ValuesField(label = "Повторы", value = repsText, colors = colors, onValueChange = { repsText = it })
-                }
+                StepperRow(
+                    label = "Повторы",
+                    displayText = repsCount.toString(),
+                    fieldKey = "reps",
+                    editingField = editingField,
+                    editText = editText,
+                    colors = colors,
+                    onDecrement = { repsCount = (repsCount - 1).coerceAtLeast(1) },
+                    onIncrement = { repsCount = (repsCount + 1).coerceAtMost(999) },
+                    onStartEdit = { editingField = "reps"; editText = repsCount.toString() },
+                    onEditTextChange = { editText = it },
+                    onCommitEdit = {
+                        repsCount = editText.toIntOrNull()?.coerceIn(1, 999) ?: repsCount
+                        editingField = null
+                    }
+                )
             } else {
-                item(key = "duration") {
-                    ValuesField(label = "Секунды", value = durationText, colors = colors, onValueChange = { durationText = it })
-                }
+                StepperRow(
+                    label = "Время",
+                    displayText = formatRestSeconds(durationSecs),
+                    fieldKey = "duration",
+                    editingField = editingField,
+                    editText = editText,
+                    colors = colors,
+                    onDecrement = { durationSecs = (durationSecs - 5).coerceAtLeast(5) },
+                    onIncrement = { durationSecs = (durationSecs + 5).coerceAtMost(3600) },
+                    onStartEdit = { editingField = "duration"; editText = durationSecs.toString() },
+                    onEditTextChange = { editText = it },
+                    onCommitEdit = {
+                        durationSecs = editText.toIntOrNull()?.coerceIn(5, 3600) ?: durationSecs
+                        editingField = null
+                    }
+                )
             }
 
             // Weight (reps mode + allowsWeight)
             if (mode == ValuesMode.REPS && allowsWeight) {
-                item(key = "weight") {
-                    ValuesField(label = "Вес, кг (необязательно)", value = weightText, colors = colors, isOptional = true, onValueChange = { weightText = it })
-                }
+                val weightDisplay = if (weightKgVal > 0f) {
+                    val w = weightKgVal
+                    if (w == w.toLong().toFloat()) "${w.toLong()} кг" else "$w кг"
+                } else "— кг"
+                StepperRow(
+                    label = "Вес",
+                    displayText = weightDisplay,
+                    fieldKey = "weight",
+                    editingField = editingField,
+                    editText = editText,
+                    colors = colors,
+                    onDecrement = { weightKgVal = (weightKgVal - 2.5f).coerceAtLeast(0f) },
+                    onIncrement = { weightKgVal = (weightKgVal + 2.5f).coerceAtMost(400f) },
+                    onStartEdit = {
+                        editingField = "weight"
+                        editText = if (weightKgVal > 0f) weightKgVal.toString() else ""
+                    },
+                    onEditTextChange = { editText = it },
+                    onCommitEdit = {
+                        weightKgVal = editText.replace(",", ".").toFloatOrNull()?.coerceIn(0f, 400f) ?: weightKgVal
+                        editingField = null
+                    }
+                )
             }
 
             // Rest
-            item(key = "rest") {
-                ValuesField(label = "Отдых, сек", value = restText, colors = colors, onValueChange = { restText = it })
-            }
+            StepperRow(
+                label = "Отдых после",
+                displayText = formatRestSeconds(restSecs),
+                fieldKey = "rest",
+                editingField = editingField,
+                editText = editText,
+                colors = colors,
+                onDecrement = { restSecs = (restSecs - 15).coerceAtLeast(0) },
+                onIncrement = { restSecs = (restSecs + 15).coerceAtMost(600) },
+                onStartEdit = { editingField = "rest"; editText = restSecs.toString() },
+                onEditTextChange = { editText = it },
+                onCommitEdit = {
+                    restSecs = editText.toIntOrNull()?.coerceIn(0, 600) ?: restSecs
+                    editingField = null
+                }
+            )
+        }
+
+        // "Last time" info line — not available, skip per task spec (show nothing, not "Ещё не делали")
+
+        // Note for existing block: no sets field, explain rounds
+        if (!isNewBlock) {
+            Text(
+                text = "Кругов столько же, сколько у блока",
+                fontSize = 13.sp,
+                color = colors.textSecondary
+            )
         }
 
         // Confirm button
+        val buttonLabel = if (isNewBlock) "Создать блок" else "Добавить в блок"
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 26.dp, top = 8.dp)
                 .height(58.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(if (isSaving) colors.surfaceVariant else Lime)
@@ -1152,66 +1314,120 @@ private fun SetValuesScreen(
                         ValuesMode.REPS -> repsType?.id ?: exerciseTypes.firstOrNull()?.id ?: ""
                         ValuesMode.TIME -> timeType?.id ?: exerciseTypes.firstOrNull()?.id ?: ""
                     }
-                    val reps = if (mode == ValuesMode.REPS) repsText.toIntOrNull()?.coerceAtLeast(1) ?: 10 else null
-                    val duration = if (mode == ValuesMode.TIME) durationText.toIntOrNull()?.coerceAtLeast(1) ?: 30 else null
-                    val weight = weightText.replace(",", ".").toFloatOrNull()?.takeIf { it > 0f }
-                    val rest = restText.toIntOrNull()?.coerceAtLeast(0) ?: 60
-                    val sets = setsText.toIntOrNull()?.coerceAtLeast(1) ?: 3
-                    onConfirm(typeId, reps, duration, weight, rest, sets)
+                    val reps = if (mode == ValuesMode.REPS) repsCount else null
+                    val duration = if (mode == ValuesMode.TIME) durationSecs else null
+                    val weight = if (mode == ValuesMode.REPS && allowsWeight && weightKgVal > 0f) weightKgVal else null
+                    onConfirm(typeId, reps, duration, weight, restSecs, setsCount)
                 },
             contentAlignment = Alignment.Center
         ) {
             if (isSaving) {
                 CircularProgressIndicator(color = Lime, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
-                Text("Добавить", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF12160A))
+                Text(buttonLabel, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF12160A))
             }
         }
     }
 }
 
 @Composable
-private fun ValuesField(
+private fun StepperRow(
     label: String,
-    value: String,
+    displayText: String,
+    fieldKey: String,
+    editingField: String?,
+    editText: String,
     colors: AppColors,
-    isOptional: Boolean = false,
-    onValueChange: (String) -> Unit
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+    onStartEdit: () -> Unit,
+    onEditTextChange: (String) -> Unit,
+    onCommitEdit: () -> Unit
 ) {
+    val isEditing = editingField == fieldKey
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.card)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .height(60.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, fontSize = 15.sp, color = if (isOptional) colors.textSecondary else colors.onBackground, modifier = Modifier.weight(1f))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.width(100.dp),
-            textStyle = androidx.compose.ui.text.TextStyle(
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End
-            ),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Lime,
-                unfocusedBorderColor = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent
-            ),
-            placeholder = {
-                Text("—", fontSize = 18.sp, color = colors.textHint,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
-            }
+        Text(
+            text = label,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onBackground,
+            modifier = Modifier.weight(1f)
         )
+        // Minus button
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(colors.cardButton)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onDecrement() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Remove, contentDescription = "Меньше", tint = colors.onBackground, modifier = Modifier.size(20.dp))
+        }
+        // Value (tappable → text input)
+        Box(
+            modifier = Modifier
+                .width(94.dp)
+                .height(48.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onStartEdit() },
+            contentAlignment = Alignment.Center
+        ) {
+            if (isEditing) {
+                BasicTextField(
+                    value = editText,
+                    onValueChange = onEditTextChange,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onCommitEdit() }),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontFamily = SofiaSansFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 28.sp,
+                        color = colors.onBackground,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { inner() }
+                    }
+                )
+            } else {
+                Text(
+                    text = displayText,
+                    fontFamily = SofiaSansFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 28.sp,
+                    color = colors.onBackground,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1
+                )
+            }
+        }
+        // Plus button
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(colors.cardButton)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onIncrement() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Больше", tint = colors.onBackground, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
