@@ -14,9 +14,11 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class TokenDataStore(private val context: Context) {
 
     companion object {
-        private val ACCESS_TOKEN_KEY = stringPreferencesKey("access_token")
-        private val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
-        private val USERNAME_KEY = stringPreferencesKey("username")
+        private val ACCESS_TOKEN_KEY    = stringPreferencesKey("access_token")
+        private val REFRESH_TOKEN_KEY   = stringPreferencesKey("refresh_token")
+        private val USERNAME_KEY        = stringPreferencesKey("username")
+        private val PLAN_READY_SHOWN    = stringPreferencesKey("plan_ready_shown")
+        private val PLAN_REQUEST_JSON   = stringPreferencesKey("plan_request_json")
     }
 
     suspend fun saveTokens(accessToken: String, refreshToken: String, username: String) {
@@ -60,4 +62,20 @@ class TokenDataStore(private val context: Context) {
     suspend fun clearTokens() {
         context.dataStore.edit { it.clear() }
     }
+
+    // ── Plan building state ────────────────────────────────────────────────────
+
+    suspend fun savePlanReadyShown(shown: Boolean) {
+        context.dataStore.edit { it[PLAN_READY_SHOWN] = shown.toString() }
+    }
+
+    suspend fun getPlanReadyShown(): Boolean =
+        context.dataStore.data.map { it[PLAN_READY_SHOWN] == "true" }.first()
+
+    suspend fun savePlanRequestJson(json: String) {
+        context.dataStore.edit { it[PLAN_REQUEST_JSON] = json }
+    }
+
+    suspend fun getPlanRequestJson(): String? =
+        context.dataStore.data.map { it[PLAN_REQUEST_JSON] }.first()
 }

@@ -2,30 +2,27 @@ package com.purefit.app.ui.screens.auth
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,10 +32,7 @@ import com.purefit.app.ui.components.PureFitButton
 import com.purefit.app.ui.components.PureFitTextField
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
-import androidx.compose.ui.res.stringResource
-import com.purefit.app.R
 import com.purefit.app.ui.theme.LocalAppColors
-import kotlinx.coroutines.delay
 
 @Composable
 fun LoginScreen(
@@ -57,9 +51,6 @@ fun LoginScreen(
     var passwordError by remember { mutableStateOf<String?>(null) }
     var serverError by remember { mutableStateOf<String?>(null) }
 
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(100); visible = true }
-
     val googleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -67,11 +58,8 @@ fun LoginScreen(
             val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
                 .getResult(ApiException::class.java)
             val idToken = account.idToken
-            if (idToken != null) {
-                viewModel.googleLogin(idToken)
-            } else {
-                serverError = context.getString(R.string.login_google_failed)
-            }
+            if (idToken != null) viewModel.googleLogin(idToken)
+            else serverError = "Не удалось получить токен Google"
         } catch (e: ApiException) {
             serverError = "Google sign-in failed (${e.statusCode})"
         }
@@ -89,114 +77,146 @@ fun LoginScreen(
         }
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize().background(colors.background).imePadding()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
     ) {
+        // ── Лайм-шапка ──────────────────────────────────────────────────────────
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                .background(Lime)
+                .statusBarsPadding()
+                .height(300.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.FitnessCenter,
+                contentDescription = null,
+                tint = Color.Black.copy(alpha = 0.15f),
+                modifier = Modifier
+                    .size(180.dp)
+                    .align(Alignment.Center)
+                    .offset(y = (-16).dp)
+            )
+            Text(
+                text = "С возвращением",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 36.sp,
+                    color = Color.Black
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 24.dp, bottom = 24.dp)
+            )
+        }
+
+        // ── Форма ────────────────────────────────────────────────────────────────
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp)
-                .navigationBarsPadding()
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600)) + slideInVertically(tween(600)) { -40 }
+            Spacer(Modifier.height(24.dp))
+
+            // Email
+            Text(
+                text = "Почта",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onBackground
+            )
+            PureFitTextField(
+                value = email,
+                onValueChange = { email = it; emailError = null; serverError = null },
+                label = "",
+                isError = emailError != null,
+                errorMessage = emailError,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            // Password header row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = buildAnnotatedString {
-                            append(stringResource(R.string.login_welcome_plain))
-                            withStyle(SpanStyle(color = Lime)) { append(stringResource(R.string.login_welcome_accent)) }
-                        },
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = colors.onBackground
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.login_tagline),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary
-                    )
-                }
+                Text(
+                    text = "Пароль",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onBackground
+                )
+                Text(
+                    text = "Забыли пароль?",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Lime,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            PureFitTextField(
+                value = password,
+                onValueChange = { password = it; passwordError = null; serverError = null },
+                label = "",
+                isPassword = true,
+                isError = passwordError != null,
+                errorMessage = passwordError
+            )
+
+            if (serverError != null) {
+                Text(serverError!!, color = Error, style = MaterialTheme.typography.bodySmall)
             }
 
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(16.dp))
 
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600, 100)) + slideInVertically(tween(600, 100)) { 40 }
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    PureFitTextField(
-                        value = email,
-                        onValueChange = { email = it; emailError = null; serverError = null },
-                        label = stringResource(R.string.login_email_label),
-                        isError = emailError != null,
-                        errorMessage = emailError,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                    )
-                    PureFitTextField(
-                        value = password,
-                        onValueChange = { password = it; passwordError = null; serverError = null },
-                        label = stringResource(R.string.login_password_label),
-                        isPassword = true,
-                        isError = passwordError != null,
-                        errorMessage = passwordError
-                    )
-                    if (serverError != null) {
-                        Text(serverError!!, color = Error, style = MaterialTheme.typography.bodySmall)
+            // Войти
+            PureFitButton(
+                text = "Войти",
+                isLoading = uiState is AuthUiState.Loading,
+                enabled = email.isNotEmpty() && password.isNotEmpty() && uiState !is AuthUiState.Loading,
+                onClick = {
+                    emailError = if (!email.contains("@")) "Неверный формат почты" else null
+                    passwordError = if (password.length < 8) "Не меньше 8 символов" else null
+                    if (emailError == null && passwordError == null) viewModel.login(email, password)
+                }
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Войти через Google
+            GoogleSignInButton(
+                isLoading = uiState is AuthUiState.Loading,
+                onClick = {
+                    buildGoogleSignInClient(context).signOut().addOnCompleteListener {
+                        googleLauncher.launch(getSignInIntent(context))
                     }
                 }
-            }
+            )
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
 
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600, 200)) + slideInVertically(tween(600, 200)) { 40 }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    PureFitButton(
-                        text = stringResource(R.string.login_button),
-                        isLoading = uiState is AuthUiState.Loading,
-                        enabled = email.isNotEmpty() && password.isNotEmpty() && uiState !is AuthUiState.Loading,
-                        onClick = {
-                            emailError = if (!email.contains("@")) context.getString(R.string.login_invalid_email) else null
-                            passwordError = if (password.length < 6) context.getString(R.string.login_min_password) else null
-                            if (emailError == null && passwordError == null) viewModel.login(email, password)
-                        }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    OrDivider()
-
-                    Spacer(Modifier.height(16.dp))
-
-                    GoogleSignInButton(
-                        isLoading = uiState is AuthUiState.Loading,
-                        onClick = {
-                            buildGoogleSignInClient(context).signOut().addOnCompleteListener {
-                                googleLauncher.launch(getSignInIntent(context))
-                            }
-                        }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(R.string.login_no_account) + " ", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = onNavigateToRegister) {
-                            Text(stringResource(R.string.login_sign_up), color = Lime)
-                        }
-                    }
-                }
+                Text("Нет аккаунта? ", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Создать",
+                    color = Lime,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(onClick = onNavigateToRegister)
+                )
             }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -208,8 +228,7 @@ internal fun GoogleSignInButton(isLoading: Boolean = false, onClick: () -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(colors.surfaceVariant)
-            .border(1.dp, colors.textHint, RoundedCornerShape(14.dp))
+            .background(Color(0xFFF5F5F0))
             .clickable(enabled = !isLoading, onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
@@ -218,17 +237,17 @@ internal fun GoogleSignInButton(isLoading: Boolean = false, onClick: () -> Unit)
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Google "G" logo as text (no image dependency needed)
+            // Google G (цветные буквы)
             Text(
                 text = "G",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Lime
+                color = Color(0xFF4285F4)
             )
             Text(
-                text = stringResource(R.string.login_google_button),
+                text = "Войти через Google",
                 style = MaterialTheme.typography.titleSmall,
-                color = colors.onBackground,
+                color = Color.Black,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -244,7 +263,7 @@ internal fun OrDivider() {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.weight(1f).height(1.dp).background(colors.textHint.copy(alpha = 0.3f)))
-        Text(stringResource(R.string.login_divider_or), style = MaterialTheme.typography.bodySmall, color = colors.textHint)
+        Text("или", style = MaterialTheme.typography.bodySmall, color = colors.textHint)
         Box(Modifier.weight(1f).height(1.dp).background(colors.textHint.copy(alpha = 0.3f)))
     }
 }

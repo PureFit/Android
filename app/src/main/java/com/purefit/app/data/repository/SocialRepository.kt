@@ -4,6 +4,7 @@ import com.purefit.app.data.api.ApiClient
 import com.purefit.app.data.api.models.FriendDto
 import com.purefit.app.data.api.models.FriendRequestDto
 import com.purefit.app.data.api.models.SentFriendRequestDto
+import com.purefit.app.data.api.models.FriendActivityDto
 import com.purefit.app.data.api.models.LeaderboardEntryDto
 import com.purefit.app.data.api.models.UserPublicProfileDto
 import com.purefit.app.data.api.models.UserSearchResultDto
@@ -68,6 +69,11 @@ class SocialRepository(private val tokenDataStore: TokenDataStore) {
 
     suspend fun searchUsers(username: String): List<UserSearchResultDto> = try {
         val r = ApiClient.socialApi.searchUsers(bearer(), username)
+        if (r.isSuccessful) r.body()?.data ?: emptyList() else emptyList()
+    } catch (e: Exception) { emptyList() }
+
+    suspend fun getFeed(): List<FriendActivityDto> = try {
+        val r = ApiClient.socialApi.getFeed(bearer())
         if (r.isSuccessful) r.body()?.data ?: emptyList() else emptyList()
     } catch (e: Exception) { emptyList() }
 

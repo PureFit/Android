@@ -26,9 +26,11 @@ data class SessionHistoryResponse(
 
 data class WorkloadStatDto(
     val name: String,
-    val category: String,       // "Muscle" | "BodyPart"
-    val percent: Float,         // normalized 0–100 within category
+    val category: String,           // "Muscle" | "BodyPart"
+    val percent: Float,             // normalized 0–100 within category
     val rawVolume: Float = 0f,
     val sessionCount: Int,
-    val lastUpdatedAt: String
+    val lastUpdatedAt: String,
+    val recoveryHoursMin: Int = 48, // per-muscle recovery window from DB
+    val recoveryHoursMax: Int = 72
 )

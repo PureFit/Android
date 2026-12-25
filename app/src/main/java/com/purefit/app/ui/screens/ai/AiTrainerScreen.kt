@@ -5,13 +5,17 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,15 +24,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.purefit.app.data.api.models.ChatMessage
+import com.purefit.app.data.api.models.ExerciseSuggestion
+import com.purefit.app.data.api.models.ReplaceAction
+import com.purefit.app.data.api.models.SuggestAction
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.launch
@@ -42,6 +53,8 @@ fun AiTrainerScreen() {
     val messages by vm.messages.collectAsState()
     val isTyping by vm.isTyping.collectAsState()
     val error by vm.error.collectAsState()
+    val actionState by vm.actionState.collectAsState()
+    val pendingActionMsgId by vm.pendingActionMsgId.collectAsState()
 
     val colors = LocalAppColors.current
     val listState = rememberLazyListState()
@@ -144,7 +157,20 @@ fun AiTrainerScreen() {
                         initialOffsetY = { it / 3 }
                     )
                 ) {
-                    MessageBubble(msg)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MessageBubble(msg)
+                        if (msg.action != null && msg.id == pendingActionMsgId) {
+                            ReplaceActionCard(
+                                action = msg.action,
+                                actionState = actionState,
+                                onConfirm = { vm.confirmReplacement(msg.action) },
+                                onDismiss = { vm.dismissAction() }
+                            )
+                        }
+                        if (msg.suggestAction != null && msg.suggestAction.exercises.isNotEmpty()) {
+                            SuggestExercisesCard(suggestAction = msg.suggestAction)
+                        }
+                    }
                 }
             }
 
@@ -201,6 +227,282 @@ fun AiTrainerScreen() {
     }
 }
 
+// ── Suggest exercises card ────────────────────────────────────────────────────
+
+@Composable
+private fun SuggestExercisesCard(suggestAction: SuggestAction) {
+    val colors = LocalAppColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 38.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(end = 4.dp)
+        ) {
+            items(suggestAction.exercises, key = { it.exerciseId }) { exercise ->
+                ExerciseSuggestionCard(exercise = exercise)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseSuggestionCard(exercise: ExerciseSuggestion) {
+    val colors = LocalAppColors.current
+    Column(
+        modifier = Modifier
+            .width(130.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.card)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // GIF / placeholder
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!exercise.gifUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(exercise.gifUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = exercise.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = (exercise.nameRu ?: exercise.name).firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textSecondary
+                )
+            }
+        }
+
+        // Name
+        Text(
+            text = exercise.nameRu ?: exercise.name,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 16.sp
+        )
+
+        // Muscle tags
+        val tags = (exercise.primaryMuscles.take(2) + exercise.bodyParts.take(1))
+            .distinct()
+            .take(2)
+        if (tags.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                tags.forEach { tag ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Lime.copy(alpha = 0.12f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = tag.take(8),
+                            fontSize = 9.sp,
+                            color = Lime,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // Equipment
+        if (exercise.equipment.isNotEmpty()) {
+            Text(
+                text = exercise.equipment.first(),
+                fontSize = 10.sp,
+                color = colors.textHint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// ── Replace action card ───────────────────────────────────────────────────────
+
+@Composable
+private fun ReplaceActionCard(
+    action: ReplaceAction,
+    actionState: ActionState,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalAppColors.current
+    val isDone = actionState == ActionState.DONE
+    val isApplying = actionState == ActionState.APPLYING
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 38.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.card)
+            .padding(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Header
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.SwapHoriz,
+                    contentDescription = null,
+                    tint = Lime,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Замена упражнения",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Lime
+                )
+            }
+
+            // From → To
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // "From" label
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Убрать", fontSize = 10.sp, color = colors.textHint)
+                    Text(
+                        action.fromName,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    Icons.Default.SwapHoriz,
+                    contentDescription = null,
+                    tint = colors.textHint,
+                    modifier = Modifier.size(16.dp)
+                )
+                // "To" with optional GIF
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!action.toGifUrl.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.surfaceVariant)
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(action.toGifUrl)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = action.toName,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    Column {
+                        Text("Добавить", fontSize = 10.sp, color = colors.textHint)
+                        Text(
+                            action.toName,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // Weight info
+            val weightLine = buildString {
+                append("${action.setsCount} подх. × ${action.reps} повт.")
+                action.weightKg?.let { append(" · ${it.toInt()} кг") }
+            }
+            Text(weightLine, fontSize = 12.sp, color = colors.textSecondary)
+
+            if (!action.weightNote.isNullOrBlank()) {
+                Text(action.weightNote, fontSize = 12.sp, color = colors.textHint, lineHeight = 16.sp)
+            }
+
+            // Buttons
+            if (!isDone) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Dismiss
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surfaceVariant)
+                            .clickable(enabled = !isApplying) { onDismiss() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                    }
+
+                    // Confirm
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isApplying) colors.surfaceVariant else Lime)
+                            .clickable(enabled = !isApplying) { onConfirm() }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isApplying) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Lime,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Text("Заменить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = Lime, modifier = Modifier.size(16.dp))
+                    Text("Упражнение заменено", fontSize = 13.sp, color = Lime, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
 // ── Message bubble ────────────────────────────────────────────────────────────
 
 @Composable
@@ -242,12 +544,19 @@ private fun MessageBubble(msg: ChatMessage) {
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Text(
-                text = msg.content,
-                color = if (isUser) Color.Black else colors.onBackground,
-                fontSize = 15.sp,
-                lineHeight = 22.sp
-            )
+            if (isUser) {
+                Text(
+                    text = msg.content,
+                    color = Color.Black,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp
+                )
+            } else {
+                MarkdownText(
+                    text = msg.content,
+                    color = colors.onBackground
+                )
+            }
         }
 
         if (isUser) {
@@ -255,6 +564,193 @@ private fun MessageBubble(msg: ChatMessage) {
             Spacer(Modifier.size(30.dp)) // align with AI avatar
         }
     }
+}
+
+// ── Markdown renderer ─────────────────────────────────────────────────────────
+
+@Composable
+private fun MarkdownText(text: String, color: Color) {
+    val colors = LocalAppColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        var inCodeBlock = false
+        val codeBlockLines = mutableListOf<String>()
+
+        fun flushCodeBlock() {
+            if (codeBlockLines.isNotEmpty()) {
+                val code = codeBlockLines.joinToString("\n")
+                codeBlockLines.clear()
+                // rendered below via remembered state trick — just emit as Text
+            }
+        }
+
+        val lines = text.lines()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+
+            if (line.trimStart().startsWith("```")) {
+                if (!inCodeBlock) {
+                    inCodeBlock = true
+                    i++
+                    continue
+                } else {
+                    val code = codeBlockLines.joinToString("\n")
+                    codeBlockLines.clear()
+                    inCodeBlock = false
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF1E1E1E))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = code,
+                            color = Color(0xFFCDCDCD),
+                            fontSize = 13.sp,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            lineHeight = 20.sp
+                        )
+                    }
+                    i++
+                    continue
+                }
+            }
+
+            if (inCodeBlock) {
+                codeBlockLines.add(line)
+                i++
+                continue
+            }
+
+            // Table row — render monospace
+            if (line.trimStart().startsWith("|")) {
+                if (line.replace("|", "").replace("-", "").replace(":", "").isBlank()) {
+                    i++
+                    continue // skip separator row
+                }
+                Text(
+                    text = line,
+                    color = color,
+                    fontSize = 13.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    lineHeight = 20.sp
+                )
+                i++
+                continue
+            }
+
+            // Headers
+            val headerMatch = Regex("^(#{1,3})\\s+(.*)").find(line)
+            if (headerMatch != null) {
+                val level = headerMatch.groupValues[1].length
+                val headerText = headerMatch.groupValues[2]
+                Text(
+                    text = parseInline(headerText),
+                    color = color,
+                    fontSize = when (level) { 1 -> 18.sp; 2 -> 16.sp; else -> 15.sp },
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 24.sp
+                )
+                i++
+                continue
+            }
+
+            // Bullet list
+            val bulletMatch = Regex("^[\\s]*[-*+]\\s+(.*)").find(line)
+            if (bulletMatch != null) {
+                Row {
+                    Text("• ", color = color, fontSize = 15.sp)
+                    Text(
+                        text = parseInline(bulletMatch.groupValues[1]),
+                        color = color,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp
+                    )
+                }
+                i++
+                continue
+            }
+
+            // Numbered list
+            val numberedMatch = Regex("^[\\s]*(\\d+)\\.\\s+(.*)").find(line)
+            if (numberedMatch != null) {
+                Row {
+                    Text("${numberedMatch.groupValues[1]}. ", color = color, fontSize = 15.sp)
+                    Text(
+                        text = parseInline(numberedMatch.groupValues[2]),
+                        color = color,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp
+                    )
+                }
+                i++
+                continue
+            }
+
+            // Empty line → small spacer
+            if (line.isBlank()) {
+                Spacer(Modifier.height(4.dp))
+                i++
+                continue
+            }
+
+            // Regular paragraph
+            Text(
+                text = parseInline(line),
+                color = color,
+                fontSize = 15.sp,
+                lineHeight = 22.sp
+            )
+            i++
+        }
+    }
+}
+
+private fun parseInline(text: String): androidx.compose.ui.text.AnnotatedString {
+    val builder = androidx.compose.ui.text.AnnotatedString.Builder()
+    var i = 0
+    while (i < text.length) {
+        when {
+            // Bold **text** or __text__
+            (text.startsWith("**", i) || text.startsWith("__", i)) -> {
+                val marker = text.substring(i, i + 2)
+                val end = text.indexOf(marker, i + 2)
+                if (end != -1) {
+                    builder.pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+                    builder.append(text.substring(i + 2, end))
+                    builder.pop()
+                    i = end + 2
+                } else { builder.append(text[i]); i++ }
+            }
+            // Italic *text* or _text_
+            (text[i] == '*' || text[i] == '_') -> {
+                val marker = text[i].toString()
+                val end = text.indexOf(marker, i + 1)
+                if (end != -1 && end > i + 1) {
+                    builder.pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+                    builder.append(text.substring(i + 1, end))
+                    builder.pop()
+                    i = end + 1
+                } else { builder.append(text[i]); i++ }
+            }
+            // Inline code `text`
+            text[i] == '`' -> {
+                val end = text.indexOf('`', i + 1)
+                if (end != -1) {
+                    builder.pushStyle(androidx.compose.ui.text.SpanStyle(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        background = Color(0x22FFFFFF)
+                    ))
+                    builder.append(text.substring(i + 1, end))
+                    builder.pop()
+                    i = end + 1
+                } else { builder.append(text[i]); i++ }
+            }
+            else -> { builder.append(text[i]); i++ }
+        }
+    }
+    return builder.toAnnotatedString()
 }
 
 // ── Typing indicator ──────────────────────────────────────────────────────────

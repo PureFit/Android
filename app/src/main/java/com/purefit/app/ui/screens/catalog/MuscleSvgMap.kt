@@ -1,78 +1,94 @@
 package com.purefit.app.ui.screens.catalog
 
+data class MuscleInfo(val ruName: String, val group: String, val svgId: String)
+
 /**
- * Maps API muscle names (case-insensitive) to SVG element IDs.
+ * Single source of truth: API muscle name (lowercase) → Russian name, group, SVG region ID.
  * Mirrors MuscleSvgMapping.cs on the backend.
+ *
+ * 10 display groups: Грудь, Спина, Плечи, Бицепс, Трицепс, Предплечья, Пресс, Ягодицы, Бёдра, Икры
  */
 object MuscleSvgMap {
 
-    private val map: Map<String, String> = mapOf(
-        // Adductors
-        "adductor longus"            to "adductors",
-        "adductor brevis"            to "adductors",
-        "adductor magnus"            to "adductors",
-        "gracilis"                   to "adductors",
-        "pectineus"                  to "adductors",
-        // Abductors
-        "tensor fasciae latae"       to "abductors",
-        // Biceps
-        "biceps brachii"             to "biceps",
-        "brachialis"                 to "biceps",
-        // Forearms
-        "brachioradialis"            to "forearms",
-        "wrist extensors"            to "forearms",
-        "wrist flexors"              to "forearms",
-        // Calves
-        "gastrocnemius"              to "calves",
-        "soleus"                     to "calves",
-        // Chest
-        "pectoralis major clavicular head" to "chest",
-        "pectoralis major sternal head"    to "chest",
-        // Delts
-        "anterior deltoid"           to "frontDelts",
-        "lateral deltoid"            to "sideDelts",
-        "posterior deltoid"          to "rearDelts",
-        // Glutes
-        "gluteus maximus"            to "glutes",
-        "gluteus medius"             to "glutes",
-        "gluteus minimus"            to "glutes",
-        "deep hip external rotators" to "glutes",
-        // Hamstrings
-        "hamstrings"                 to "hamstrings",
-        "popliteus"                  to "hamstrings",
-        // Lats
-        "latissimus dorsi"           to "lats",
-        "teres major"                to "lats",
-        // Lower back
-        "erector spinae"             to "lowerBack",
-        // Neck
-        "sternocleidomastoid"        to "neck",
-        "levator scapulae"           to "neck",
-        "splenius"                   to "neck",
-        // Abs
-        "rectus abdominis"           to "abs",
-        "transversus abdominis"      to "abs",
-        "iliopsoas"                  to "abs",
-        // Obliques
-        "obliques"                   to "obliques",
-        "serratus anterior"          to "obliques",
-        "serratus ante"              to "obliques",
-        // Quads
-        "quadriceps"                 to "quads",
-        "sartorius"                  to "quads",
-        // Rotator cuffs
-        "infraspinatus"              to "rotatorCuffs",
-        "subscapularis"              to "rotatorCuffs",
-        "teres minor"                to "rotatorCuffs",
-        // Shins
-        "tibialis anterior"          to "shins",
-        // Traps
-        "trapezius upper fibers"     to "traps",
-        "trapezius middle fibers"    to "traps",
-        "trapezius lower fibers"     to "traps",
-        // Triceps
-        "triceps brachii"            to "triceps",
+    private val entries: Map<String, MuscleInfo> = mapOf(
+        // ── Adductors → Бёдра ──────────────────────────────────────────────────
+        "adductor longus"             to MuscleInfo("Приводящие", "Бёдра", "adductors"),
+        "adductor brevis"             to MuscleInfo("Приводящие", "Бёдра", "adductors"),
+        "adductor magnus"             to MuscleInfo("Приводящие", "Бёдра", "adductors"),
+        "gracilis"                    to MuscleInfo("Приводящие", "Бёдра", "adductors"),
+        "pectineus"                   to MuscleInfo("Приводящие", "Бёдра", "adductors"),
+        // ── Abductors → Бёдра ──────────────────────────────────────────────────
+        "tensor fasciae latae"        to MuscleInfo("Отводящие", "Бёдра", "abductors"),
+        // ── Biceps ─────────────────────────────────────────────────────────────
+        "biceps brachii"              to MuscleInfo("Бицепс", "Бицепс", "biceps"),
+        "brachialis"                  to MuscleInfo("Плечевая", "Бицепс", "biceps"),
+        // ── Forearms ───────────────────────────────────────────────────────────
+        "brachioradialis"             to MuscleInfo("Плечелучевая", "Предплечья", "forearms"),
+        "wrist extensors"             to MuscleInfo("Разгибатели запястья", "Предплечья", "forearms"),
+        "wrist flexors"               to MuscleInfo("Сгибатели запястья", "Предплечья", "forearms"),
+        // ── Calves → Икры ──────────────────────────────────────────────────────
+        "gastrocnemius"               to MuscleInfo("Икроножная", "Икры", "calves"),
+        "soleus"                      to MuscleInfo("Камбаловидная", "Икры", "calves"),
+        // ── Chest ──────────────────────────────────────────────────────────────
+        "pectoralis major clavicular head" to MuscleInfo("Грудь (верх)", "Грудь", "chest"),
+        "pectoralis major sternal head"    to MuscleInfo("Грудь (низ)", "Грудь", "chest"),
+        // ── Delts → Плечи ──────────────────────────────────────────────────────
+        "anterior deltoid"            to MuscleInfo("Передние дельты", "Плечи", "frontDelts"),
+        "lateral deltoid"             to MuscleInfo("Средние дельты", "Плечи", "sideDelts"),
+        "posterior deltoid"           to MuscleInfo("Задние дельты", "Плечи", "rearDelts"),
+        // ── Glutes ─────────────────────────────────────────────────────────────
+        "gluteus maximus"             to MuscleInfo("Большая ягодичная", "Ягодицы", "glutes"),
+        "gluteus medius"              to MuscleInfo("Средняя ягодичная", "Ягодицы", "glutes"),
+        "gluteus minimus"             to MuscleInfo("Малая ягодичная", "Ягодицы", "glutes"),
+        "deep hip external rotators"  to MuscleInfo("Ягодицы (глубокие)", "Ягодицы", "glutes"),
+        // ── Hamstrings → Бёдра ─────────────────────────────────────────────────
+        "hamstrings"                  to MuscleInfo("Бицепс бедра", "Бёдра", "hamstrings"),
+        "popliteus"                   to MuscleInfo("Подколенная", "Бёдра", "hamstrings"),
+        // ── Lats → Спина ───────────────────────────────────────────────────────
+        "latissimus dorsi"            to MuscleInfo("Широчайшие", "Спина", "lats"),
+        "teres major"                 to MuscleInfo("Большая круглая", "Спина", "lats"),
+        // ── Lower back → Спина ─────────────────────────────────────────────────
+        "erector spinae"              to MuscleInfo("Разгибатели спины", "Спина", "lowerBack"),
+        // ── Neck → Спина ───────────────────────────────────────────────────────
+        "sternocleidomastoid"         to MuscleInfo("Грудино-ключично-сосцевидная", "Спина", "neck"),
+        "levator scapulae"            to MuscleInfo("Поднимающая лопатку", "Спина", "neck"),
+        "splenius"                    to MuscleInfo("Ременная", "Спина", "neck"),
+        // ── Abs → Пресс ────────────────────────────────────────────────────────
+        "rectus abdominis"            to MuscleInfo("Прямая брюшная", "Пресс", "abs"),
+        "transversus abdominis"       to MuscleInfo("Поперечная брюшная", "Пресс", "abs"),
+        "iliopsoas"                   to MuscleInfo("Подвздошно-поясничная", "Пресс", "abs"),
+        // ── Obliques → Пресс ───────────────────────────────────────────────────
+        "obliques"                    to MuscleInfo("Косые", "Пресс", "obliques"),
+        "serratus anterior"           to MuscleInfo("Зубчатая", "Пресс", "obliques"),
+        "serratus ante"               to MuscleInfo("Зубчатая", "Пресс", "obliques"),
+        // ── Quads → Бёдра ──────────────────────────────────────────────────────
+        "quadriceps"                  to MuscleInfo("Квадрицепс", "Бёдра", "quads"),
+        "sartorius"                   to MuscleInfo("Портняжная", "Бёдра", "quads"),
+        // ── Rotator cuffs → Спина ──────────────────────────────────────────────
+        "infraspinatus"               to MuscleInfo("Подостная", "Спина", "rotatorCuffs"),
+        "subscapularis"               to MuscleInfo("Подлопаточная", "Спина", "rotatorCuffs"),
+        "teres minor"                 to MuscleInfo("Малая круглая", "Спина", "rotatorCuffs"),
+        // ── Shins → Икры ───────────────────────────────────────────────────────
+        "tibialis anterior"           to MuscleInfo("Передняя большеберцовая", "Икры", "shins"),
+        // ── Traps → Спина ──────────────────────────────────────────────────────
+        "trapezius upper fibers"      to MuscleInfo("Трапеция (верх)", "Спина", "traps"),
+        "trapezius middle fibers"     to MuscleInfo("Трапеция (середина)", "Спина", "traps"),
+        "trapezius lower fibers"      to MuscleInfo("Трапеция (низ)", "Спина", "traps"),
+        // ── Triceps ────────────────────────────────────────────────────────────
+        "triceps brachii"             to MuscleInfo("Трицепс", "Трицепс", "triceps"),
     )
 
-    fun getSvgId(muscleName: String): String? = map[muscleName.lowercase().trim()]
+    private fun lookup(name: String): MuscleInfo? = entries[name.lowercase().trim()]
+
+    /** SVG region ID, e.g. "glutes", "biceps". Null if not found. */
+    fun getSvgId(muscleName: String): String? = lookup(muscleName)?.svgId
+
+    /** Russian display name. Falls back to capitalised input. */
+    fun getRuName(muscleName: String): String =
+        lookup(muscleName)?.ruName ?: muscleName.replaceFirstChar { it.uppercase() }
+
+    /** One of 10 display groups: Грудь, Спина, Плечи, Бицепс, Трицепс,
+     *  Предплечья, Пресс, Ягодицы, Бёдра, Икры. Falls back to "Прочее". */
+    fun getGroup(muscleName: String): String =
+        lookup(muscleName)?.group ?: "Прочее"
 }

@@ -69,7 +69,7 @@
     <string name="setup_level_elite_desc">Competitive athlete</string>
 
     <!-- Home Screen -->
-    <string name="home_greeting_start">Hey,</string>
+    <string name="home_greeting_start">Привет,</string>
     <string name="home_ready_to_train">Ready to train today?</string>
     <string name="home_plan_failed">Plan generation failed</string>
     <string name="home_plan_failed_hint">Tap to dismiss and try again</string>
@@ -83,6 +83,19 @@
     <string name="home_streak_unit">days</string>
     <string name="home_weight_label">Weight</string>
     <string name="home_weight_unit">kg</string>
+    <string name="home_today_workout">Today\'s workout</string>
+    <string name="home_start_workout">Начать</string>
+    <string name="home_view_composition">Состав</string>
+    <string name="home_no_workout_today">Rest day</string>
+    <string name="home_schedule_workout">Schedule workout</string>
+    <string name="home_free_window">Free %1$s–%2$s</string>
+    <string name="home_free_window_fits">Workout fits completely</string>
+    <string name="home_recovery_title">Recovery</string>
+    <string name="home_recovery_stub">Will appear after your first workout</string>
+    <string name="home_recovery_note">Estimated by load</string>
+    <string name="home_show_calendar">Calendar</string>
+    <string name="home_exercises_count">%d exercises</string>
+    <string name="home_sets_count">%d sets</string>
 
     <!-- Profile Screen -->
     <string name="profile_logout_title">Log out?</string>
@@ -127,12 +140,12 @@
     <string name="achievements_locked">Locked</string>
 
     <!-- Main Screen (tabs) -->
-    <string name="main_tab_home">Today</string>
-    <string name="main_tab_catalog">Catalog</string>
-    <string name="main_tab_ai">AI</string>
-    <string name="main_tab_social">Social</string>
+    <string name="main_tab_home">Сегодня</string>
+    <string name="main_tab_catalog">Каталог</string>
+    <string name="main_tab_ai">Тренер</string>
+    <string name="main_tab_social">Друзья</string>
     <string name="main_tab_profile">Profile</string>
-    <string name="main_tab_plan">Plan</string>
+    <string name="main_tab_plan">План</string>
     <string name="main_achievement_unlocked">Achievement Unlocked!</string>
 
     <!-- Sets Screen -->
@@ -246,6 +259,28 @@
     <string name="session_complete_sets">Sets</string>
     <string name="session_complete_finish">Finish</string>
     <string name="session_next_interval">NEXT INTERVAL</string>
+
+    <!-- Workout Player (redesign) -->
+    <string name="player_set_done">Set Done</string>
+    <string name="player_rest_label">Rest</string>
+    <string name="player_rest_and_prep">Rest and Prepare</string>
+    <string name="player_work_label">Work</string>
+    <string name="player_pause_label">Pause</string>
+    <string name="player_done_label">Done</string>
+    <string name="player_then_work">Then %d seconds of work</string>
+    <string name="player_start_now">Start Now</string>
+    <string name="player_skip_rest">Skip Rest</string>
+    <string name="player_set_recorded">Set %1$d of %2$d recorded</string>
+    <string name="player_round_done">Round %1$d of %2$d done</string>
+    <string name="player_next_label">Next</string>
+    <string name="player_weight_kg">Weight, kg</string>
+    <string name="player_reps_label">Reps</string>
+    <string name="player_finish_early">Finish</string>
+    <string name="player_to_rest">To Rest</string>
+    <string name="player_recorded">Recorded %1$d sec of %2$d</string>
+    <string name="player_round_label">Round</string>
+    <string name="player_continue_btn">Continue</string>
+    <string name="player_finish_workout">Finish Workout</string>
 
     <!-- Session History Screen -->
     <string name="history_title">Workout History</string>
@@ -397,9 +432,26 @@
     <string name="exercise_primary">Primary</string>
     <string name="exercise_secondary">Secondary</string>
     <string name="exercise_equipment">Equipment</string>
+    <string name="exercise_tab_sets">Sets</string>
     <string name="exercise_tab_technique">Technique</string>
     <string name="exercise_tab_muscles">Muscles</string>
     <string name="exercise_tab_history">History</string>
+    <string name="exercise_sets_context">%1$s, %2$d sets</string>
+    <string name="exercise_sets_context_circles">%1$s, %2$d circles</string>
+    <string name="exercise_rest_between">Rest %s</string>
+    <string name="exercise_set_label">Set %d</string>
+    <string name="exercise_circle_label">Circle %d</string>
+    <string name="exercise_weight_kg">Weight, kg</string>
+    <string name="exercise_reps">Reps</string>
+    <string name="exercise_time">Time</string>
+    <string name="exercise_last_time">Last time</string>
+    <string name="exercise_last_time_none">—</string>
+    <string name="exercise_replace">Replace</string>
+    <string name="exercise_replace_title">Replace with?</string>
+    <string name="exercise_ask_trainer">Ask Trainer</string>
+    <string name="exercise_find_in_catalog">Find in Catalog</string>
+    <string name="exercise_primary_muscle">основная</string>
+    <string name="exercise_secondary_muscle">помогает</string>
     <string name="exercise_no_history">No history yet</string>
     <string name="exercise_no_history_hint">Complete a workout with this exercise to see your progress here</string>
     <string name="exercise_step_of">%1$d / %2$d</string>
@@ -480,6 +532,29 @@
     <string name="progress_recent">Recent entries</string>
     <string name="progress_weight_label">Weight (kg)</string>
     <string name="progress_invalid_weight">Enter a valid weight (30–300)</string>
+
+    <!-- Workout Detail Redesign -->
+    <string name="workout_edit_btn">Edit</string>
+    <string name="workout_cancel_btn">Cancel</string>
+    <string name="workout_done_btn">Done</string>
+    <string name="workout_new_block">+ New block</string>
+    <string name="workout_add_exercise_btn">+ Exercise</string>
+    <string name="workout_start">Start workout</string>
+    <string name="workout_continue">Continue workout</string>
+    <string name="workout_rest_between_rounds">Rest between rounds</string>
+    <string name="workout_rest_next_block">Until next block</string>
+    <string name="workout_block_deleted">Block «%s» deleted</string>
+    <string name="workout_undo">Undo</string>
+    <string name="workout_stat_min">мин</string>
+    <string name="workout_stat_exercises">упражнений</string>
+    <string name="workout_stat_sets">кругов</string>
+    <string name="workout_plan_week">week %1$d of %2$d</string>
+    <string name="workout_author_private">By %s. Visible only to you.</string>
+    <string name="workout_author_public">By %s</string>
+    <string name="workout_muscles_title">Muscles</string>
+    <string name="workout_round_1">round</string>
+    <string name="workout_rounds_2_4">rounds</string>
+    <string name="workout_rounds_5plus">rounds</string>
 
     <!-- Common -->
     <string name="common_cancel">Cancel</string>

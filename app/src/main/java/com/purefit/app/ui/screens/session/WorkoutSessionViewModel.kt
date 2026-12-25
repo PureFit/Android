@@ -5,9 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.purefit.app.data.api.models.ExerciseEntryDto
+import com.purefit.app.data.api.models.ExerciseRecordSummaryDto
+import com.purefit.app.data.api.models.SaveExerciseRecordItem
+import com.purefit.app.data.api.models.SaveExerciseRecordsRequest
 import com.purefit.app.data.api.models.SetBlockDto
 import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.local.TokenDataStore
+import com.purefit.app.data.repository.ExerciseRecordRepository
 import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.SessionRepository
 import com.purefit.app.data.repository.TrainingSetRepository
@@ -40,6 +44,37 @@ sealed class WorkoutStep {
     ) : WorkoutStep()
 }
 
+// ── Interval sub-phase ────────────────────────────────────────────────────────
+
+sealed class IntervalSubPhase {
+    data class Prep(
+        val secondsLeft: Int,
+        val totalSeconds: Int,
+        val workSeconds: Int
+    ) : IntervalSubPhase()
+
+    data class Work(
+        val secondsLeft: Int,
+        val totalSeconds: Int,
+        val isPaused: Boolean
+    ) : IntervalSubPhase()
+
+    data class WorkDone(
+        val elapsedSeconds: Int,
+        val totalSeconds: Int
+    ) : IntervalSubPhase()
+}
+
+// ── Completed exercise result ─────────────────────────────────────────────────
+
+data class ExerciseStepResult(
+    val exerciseId: String,
+    val exerciseName: String,
+    val weightKg: Float?,
+    val reps: Int?,
+    val durationSeconds: Int?
+)
+
 // ── Session phase ─────────────────────────────────────────────────────────────
 
 sealed class SessionPhase {
@@ -55,12 +90,16 @@ sealed class SessionPhase {
         val restSecondsLeft: Int,
         val elapsedSeconds: Int,
         val isPaused: Boolean,
-        val showOverview: Boolean
+        val showOverview: Boolean,
+        val intervalSubPhase: IntervalSubPhase? = null
     ) : SessionPhase()
     data class Summary(
         val durationSeconds: Int,
         val blocksCompleted: Int,
-        val setsCompleted: Int
+        val setsCompleted: Int,
+        val totalWeightKg: Float,
+        val exerciseResults: List<ExerciseStepResult>,
+        val recordSummaries: List<ExerciseRecordSummaryDto>
     ) : SessionPhase()
 }
 
@@ -71,7 +110,8 @@ class WorkoutSessionViewModel(
     private val planTrainingId: String?,
     private val setRepository: TrainingSetRepository,
     private val exerciseRepository: ExerciseRepository,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val recordRepository: ExerciseRecordRepository
 ) : ViewModel() {
 
     private val _phase = MutableStateFlow<SessionPhase>(SessionPhase.Loading)
@@ -93,9 +133,13 @@ class WorkoutSessionViewModel(
     private var blocksCompleted = 0
     private var sessionStartMs = 0L
 
+    private val exerciseResults = mutableListOf<ExerciseStepResult>()
+
     private var elapsedJob: Job? = null
     private var restJob: Job? = null
     private var countdownJob: Job? = null
+    private var intervalPrepJob: Job? = null
+    private var intervalWorkJob: Job? = null
 
     init {
         loadAndStart()
@@ -110,16 +154,13 @@ class WorkoutSessionViewModel(
             trainingSet = set
             steps = buildSteps(set)
 
-            // Names come from the DTO directly — no extra API call needed
             val entries = set.setBlocks.flatMap { it.exerciseEntries }
             _exerciseNames.value = entries
                 .filter { !it.exerciseName.isNullOrBlank() }
                 .associate { it.exerciseId to it.exerciseName!! }
 
-            // Load GIFs in parallel in the background
             viewModelScope.launch { loadImages(entries.map { it.exerciseId }.distinct()) }
 
-            // Check for an existing InProgress session to resume
             val existing = sessionRepository.getActiveBySet(setId)
             if (existing != null) {
                 sessionId = existing.id
@@ -128,7 +169,6 @@ class WorkoutSessionViewModel(
                 return@launch
             }
 
-            // Start fresh session on backend
             val session = sessionRepository.startSession(setId, planTrainingId)
             sessionId = session?.id
             sessionStartMs = System.currentTimeMillis()
@@ -143,7 +183,6 @@ class WorkoutSessionViewModel(
 
     fun startFresh() {
         viewModelScope.launch {
-            // Abandon existing session and start a new one
             sessionId?.let { sessionRepository.abandonSession(it) }
             val session = sessionRepository.startSession(setId, planTrainingId)
             sessionId = session?.id
@@ -174,7 +213,7 @@ class WorkoutSessionViewModel(
                 _phase.value = SessionPhase.Countdown(i)
                 delay(900)
             }
-            _phase.value = SessionPhase.Countdown(0) // "GO!"
+            _phase.value = SessionPhase.Countdown(0)
             delay(600)
             beginStep(targetIndex)
         }
@@ -193,10 +232,19 @@ class WorkoutSessionViewModel(
         when (step) {
             is WorkoutStep.Exercise -> {
                 restJob?.cancel()
-                _phase.value = activeState()
-                startElapsedTimer()
+                if (step.entry.durationSeconds != null) {
+                    // Timed exercise — start PREP phase first
+                    _phase.value = activeState()
+                    startElapsedTimer()
+                    startIntervalPrepTimer(step.entry.durationSeconds)
+                } else {
+                    _phase.value = activeState()
+                    startElapsedTimer()
+                }
             }
             is WorkoutStep.Rest -> {
+                intervalPrepJob?.cancel()
+                intervalWorkJob?.cancel()
                 restSecondsLeft = step.totalSeconds
                 _phase.value = activeState()
                 startElapsedTimer()
@@ -205,7 +253,85 @@ class WorkoutSessionViewModel(
         }
     }
 
-    fun nextStep() {
+    private fun startIntervalPrepTimer(workSeconds: Int) {
+        val prepTotal = 20
+        intervalPrepJob?.cancel()
+        intervalPrepJob = viewModelScope.launch {
+            var secondsLeft = prepTotal
+            val base = _phase.value as? SessionPhase.Active ?: return@launch
+            _phase.value = base.copy(
+                intervalSubPhase = IntervalSubPhase.Prep(secondsLeft, prepTotal, workSeconds)
+            )
+            while (secondsLeft > 0) {
+                delay(1000)
+                val current = _phase.value as? SessionPhase.Active ?: break
+                if (current.isPaused) break
+                secondsLeft--
+                _phase.value = current.copy(
+                    intervalSubPhase = IntervalSubPhase.Prep(secondsLeft, prepTotal, workSeconds)
+                )
+            }
+            if (secondsLeft == 0) {
+                startIntervalWorkTimer(workSeconds, workSeconds)
+            }
+        }
+    }
+
+    private fun startIntervalWorkTimer(secondsLeft: Int, totalSeconds: Int) {
+        intervalWorkJob?.cancel()
+        intervalWorkJob = viewModelScope.launch {
+            var sLeft = secondsLeft
+            val base = _phase.value as? SessionPhase.Active ?: return@launch
+            _phase.value = base.copy(
+                intervalSubPhase = IntervalSubPhase.Work(sLeft, totalSeconds, false)
+            )
+            while (sLeft > 0) {
+                delay(1000)
+                val current = _phase.value as? SessionPhase.Active ?: break
+                val sub = current.intervalSubPhase as? IntervalSubPhase.Work ?: break
+                if (sub.isPaused) break
+                sLeft--
+                _phase.value = current.copy(
+                    intervalSubPhase = IntervalSubPhase.Work(sLeft, totalSeconds, false)
+                )
+            }
+            if (sLeft == 0) {
+                val current = _phase.value as? SessionPhase.Active ?: return@launch
+                _phase.value = current.copy(
+                    intervalSubPhase = IntervalSubPhase.WorkDone(
+                        elapsedSeconds = totalSeconds,
+                        totalSeconds = totalSeconds
+                    )
+                )
+            }
+        }
+    }
+
+    fun startIntervalNow() {
+        intervalPrepJob?.cancel()
+        val current = _phase.value as? SessionPhase.Active ?: return
+        val prep = current.intervalSubPhase as? IntervalSubPhase.Prep ?: return
+        startIntervalWorkTimer(prep.workSeconds, prep.workSeconds)
+    }
+
+    fun pauseInterval() {
+        intervalWorkJob?.cancel()
+        val current = _phase.value as? SessionPhase.Active ?: return
+        val sub = current.intervalSubPhase as? IntervalSubPhase.Work ?: return
+        _phase.value = current.copy(intervalSubPhase = sub.copy(isPaused = true))
+    }
+
+    fun resumeInterval() {
+        val current = _phase.value as? SessionPhase.Active ?: return
+        val sub = current.intervalSubPhase as? IntervalSubPhase.Work ?: return
+        if (!sub.isPaused) return
+        _phase.value = current.copy(intervalSubPhase = sub.copy(isPaused = false))
+        startIntervalWorkTimer(sub.secondsLeft, sub.totalSeconds)
+    }
+
+    fun nextStep(weightKg: Float? = null, reps: Int? = null, durationSeconds: Int? = null) {
+        intervalPrepJob?.cancel()
+        intervalWorkJob?.cancel()
         setsCompleted++
         val step = steps.getOrNull(currentStepIndex)
         if (step is WorkoutStep.Exercise) {
@@ -214,13 +340,27 @@ class WorkoutSessionViewModel(
                 (nextStep is WorkoutStep.Exercise && nextStep.blockIndex != step.blockIndex)) {
                 blocksCompleted++
             }
+            // Record the actual performed values
+            val name = _exerciseNames.value[step.entry.exerciseId] ?: ""
+            exerciseResults.add(ExerciseStepResult(
+                exerciseId = step.entry.exerciseId,
+                exerciseName = name,
+                weightKg = weightKg ?: step.entry.weightKg,
+                reps = reps ?: step.entry.reps,
+                durationSeconds = durationSeconds ?: step.entry.durationSeconds
+            ))
         }
         val nextIndex = currentStepIndex + 1
-        // Persist progress in the background
         sessionId?.let { id ->
             viewModelScope.launch { sessionRepository.saveProgress(id, nextIndex) }
         }
         beginStep(nextIndex)
+    }
+
+    fun adjustRest(delta: Int) {
+        restSecondsLeft = (restSecondsLeft + delta).coerceAtLeast(0)
+        val current = _phase.value as? SessionPhase.Active ?: return
+        _phase.value = current.copy(restSecondsLeft = restSecondsLeft)
     }
 
     /** Save progress and exit — session stays InProgress, user can resume later */
@@ -228,6 +368,8 @@ class WorkoutSessionViewModel(
         elapsedJob?.cancel()
         restJob?.cancel()
         countdownJob?.cancel()
+        intervalPrepJob?.cancel()
+        intervalWorkJob?.cancel()
         viewModelScope.launch {
             sessionId?.let { sessionRepository.saveProgress(it, currentStepIndex) }
             onDone()
@@ -238,17 +380,26 @@ class WorkoutSessionViewModel(
     fun completeEarly() {
         elapsedJob?.cancel()
         restJob?.cancel()
+        intervalPrepJob?.cancel()
+        intervalWorkJob?.cancel()
         val actualSeconds = if (sessionStartMs > 0)
             ((System.currentTimeMillis() - sessionStartMs) / 1000).toInt()
         else elapsedSeconds
-        val snapshot = SessionPhase.Summary(
-            durationSeconds = actualSeconds,
-            blocksCompleted = blocksCompleted,
-            setsCompleted = setsCompleted
-        )
+        val totalWeight = exerciseResults.sumOf { r ->
+            ((r.weightKg ?: 0f) * (r.reps ?: 1)).toDouble()
+        }.toFloat()
+        val results = exerciseResults.toList()
         viewModelScope.launch {
             sessionId?.let { sessionRepository.finishSession(it) }
-            _phase.value = snapshot
+            val records = postExerciseRecords(results, sessionId)
+            _phase.value = SessionPhase.Summary(
+                durationSeconds = actualSeconds,
+                blocksCompleted = blocksCompleted,
+                setsCompleted = setsCompleted,
+                totalWeightKg = totalWeight,
+                exerciseResults = results,
+                recordSummaries = records
+            )
         }
     }
 
@@ -259,6 +410,8 @@ class WorkoutSessionViewModel(
 
     fun skipCurrentExercise() {
         restJob?.cancel()
+        intervalPrepJob?.cancel()
+        intervalWorkJob?.cancel()
         setsCompleted++
         val step = steps.getOrNull(currentStepIndex)
         if (step is WorkoutStep.Exercise) {
@@ -305,6 +458,8 @@ class WorkoutSessionViewModel(
         elapsedJob?.cancel()
         restJob?.cancel()
         countdownJob?.cancel()
+        intervalPrepJob?.cancel()
+        intervalWorkJob?.cancel()
         viewModelScope.launch {
             sessionId?.let { sessionRepository.abandonSession(it) }
         }
@@ -318,15 +473,40 @@ class WorkoutSessionViewModel(
         val actualSeconds = if (sessionStartMs > 0)
             ((System.currentTimeMillis() - sessionStartMs) / 1000).toInt()
         else elapsedSeconds
-        val snapshot = SessionPhase.Summary(
-            durationSeconds = actualSeconds,
-            blocksCompleted = blocksCompleted,
-            setsCompleted = setsCompleted
-        )
+        val totalWeight = exerciseResults.sumOf { r ->
+            ((r.weightKg ?: 0f) * (r.reps ?: 1)).toDouble()
+        }.toFloat()
+        val results = exerciseResults.toList()
         viewModelScope.launch {
             sessionId?.let { sessionRepository.finishSession(it) }
-            _phase.value = snapshot
+            val records = postExerciseRecords(results, sessionId)
+            _phase.value = SessionPhase.Summary(
+                durationSeconds = actualSeconds,
+                blocksCompleted = blocksCompleted,
+                setsCompleted = setsCompleted,
+                totalWeightKg = totalWeight,
+                exerciseResults = results,
+                recordSummaries = records
+            )
         }
+    }
+
+    private suspend fun postExerciseRecords(
+        results: List<ExerciseStepResult>,
+        currentSessionId: String?
+    ): List<ExerciseRecordSummaryDto> {
+        if (results.isEmpty()) return emptyList()
+        val items = results.map { r ->
+            SaveExerciseRecordItem(
+                exerciseId = r.exerciseId,
+                weightKg = r.weightKg,
+                reps = r.reps,
+                durationSeconds = r.durationSeconds
+            )
+        }
+        return recordRepository.saveBatch(
+            SaveExerciseRecordsRequest(items, currentSessionId)
+        ) ?: emptyList()
     }
 
     // ── Timers ────────────────────────────────────────────────────────────────
@@ -375,7 +555,8 @@ class WorkoutSessionViewModel(
             restSecondsLeft = restSecondsLeft,
             elapsedSeconds = elapsedSeconds,
             isPaused = false,
-            showOverview = false
+            showOverview = false,
+            intervalSubPhase = null
         )
     }
 
@@ -413,7 +594,7 @@ class WorkoutSessionViewModel(
                                 steps.add(WorkoutStep.Rest(
                                     totalSeconds = entry.restAfterCurrentEntrySeconds,
                                     type = RestType.BetweenEntries,
-                                    nextLabel = next.exerciseId // resolved in UI via exerciseNames
+                                    nextLabel = next.exerciseId
                                 ))
                             }
                             isLastEntry && !isLastSet && block.restBetweenSetsSeconds > 0 -> {
@@ -451,7 +632,8 @@ class WorkoutSessionViewModel(
                 setId, planTrainingId,
                 TrainingSetRepository(token),
                 ExerciseRepository(token),
-                SessionRepository(token)
+                SessionRepository(token),
+                ExerciseRecordRepository(token)
             ) as T
         }
     }

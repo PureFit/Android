@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.outlined.OpenInFull
 import com.purefit.app.R
 import com.purefit.app.data.api.models.AchievementDto
 import com.purefit.app.data.api.models.ProfileDto
@@ -71,7 +73,8 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     onLogout: () -> Unit = {},
     onViewAchievements: () -> Unit = {},
-    onViewHistory: () -> Unit = {}
+    onViewHistory: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory(context))
@@ -94,12 +97,18 @@ fun ProfileScreen(
 
     val workloadState by viewModel.workloadState.collectAsState()
     val achievementsState by viewModel.achievementsState.collectAsState()
+    val topRecords by viewModel.topRecords.collectAsState()
+    val weeklySessions by viewModel.weeklySessions.collectAsState()
+    val totalSessions by viewModel.totalSessions.collectAsState()
+    val streakWeeks by viewModel.streakWeeks.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadProfile()
         viewModel.loadCalendarStatus()
         viewModel.loadWorkloadStats()
         viewModel.loadAchievements()
+        viewModel.loadTopRecords()
+        viewModel.loadSessionStats()
     }
 
     val accent = if (colors.isDark) Lime else LimeDark
@@ -122,22 +131,28 @@ fun ProfileScreen(
                 )
                 .statusBarsPadding()
         ) {
-            // Logout button top-right
-            IconButton(
-                onClick = { showLogoutDialog = true },
+            // Top bar: back + theme icon
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 8.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(colors.surface.copy(alpha = 0.80f))
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .align(Alignment.TopStart),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    Icons.Default.Logout,
-                    contentDescription = "Logout",
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
+                // Logout
+                IconButton(
+                    onClick = { showLogoutDialog = true },
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(colors.surface.copy(alpha = 0.80f))
+                ) {
+                    Icon(Icons.Default.Logout, contentDescription = "Logout", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                }
+                // Settings
+                IconButton(
+                    onClick = onNavigateToSettings,
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(colors.surface.copy(alpha = 0.80f))
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = "Settings", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                }
             }
 
             when {
@@ -235,45 +250,42 @@ fun ProfileScreen(
                         FitnessLevelRowInCard(profile.fitnessLevel, colors)
                     }
 
-                    val bmi = profile.weightKg / ((profile.heightCm / 100.0) * (profile.heightCm / 100.0))
-                    BmiCard(bmi = bmi, colors = colors)
+                    // Weekly training chart
+                    if (weeklySessions.isNotEmpty()) {
+                        WeeklyStatsCard(
+                            weeklySessions = weeklySessions,
+                            totalSessions = totalSessions,
+                            streakWeeks = streakWeeks,
+                            colors = colors
+                        )
+                    }
 
-                    MuscleWorkloadSection(state = workloadState, colors = colors)
+                    // Top exercise records
+                    if (topRecords.isNotEmpty()) {
+                        TopRecordsSection(records = topRecords, colors = colors)
+                    }
+
+                    // Weight + BMI
+                    val bmi = profile.weightKg / ((profile.heightCm / 100.0) * (profile.heightCm / 100.0))
+                    WeightBmiCard(weightKg = profile.weightKg, bmi = bmi, colors = colors)
+
                     AchievementsPreviewSection(
                         state = achievementsState,
                         colors = colors,
                         onViewAll = onViewAchievements
                     )
 
-                    // Settings card: History + Theme toggle + Language
+                    // Navigation rows
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
                             .background(colors.card)
                     ) {
-                        HistoryRowInCard(colors = colors, onClick = onViewHistory)
-                        HorizontalDivider(
-                            color = colors.surfaceVariant,
-                            thickness = 1.dp,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        ThemeToggleRowInCard(colors = colors)
-                        HorizontalDivider(
-                            color = colors.surfaceVariant,
-                            thickness = 1.dp,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                        LanguageRowInCard(colors = colors)
+                        HistoryRowInCard(colors = colors, totalCount = totalSessions, onClick = onViewHistory)
+                        HorizontalDivider(color = colors.surfaceVariant, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                        WorkloadNavRow(colors = colors)
                     }
-
-                    GoogleCalendarSection(
-                        state = calendarState,
-                        colors = colors,
-                        onConnect = { calendarLauncher.launch(getCalendarConnectIntent(context)) },
-                        onDisconnect = { viewModel.disconnectGoogleCalendar() },
-                        onToggle = { viewModel.toggleCalendar(it) }
-                    )
                 }
             }
         }
@@ -468,7 +480,7 @@ private fun FitnessLevelRowInCard(fitnessLevel: String, colors: AppColors) {
 // ─── Settings rows (flat, inside a shared card) ───────────────────────────────
 
 @Composable
-private fun HistoryRowInCard(colors: AppColors, onClick: () -> Unit) {
+private fun HistoryRowInCard(colors: AppColors, totalCount: Int = 0, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -489,7 +501,193 @@ private fun HistoryRowInCard(colors: AppColors, onClick: () -> Unit) {
             }
             Text(stringResource(R.string.profile_history_label), color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
         }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (totalCount > 0) Text("$totalCount", color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun WorkloadNavRow(colors: AppColors) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Lime.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
+            }
+            Text("Нагрузка на мышцы", color = colors.onBackground, style = MaterialTheme.typography.bodyMedium)
+        }
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun WeeklyStatsCard(
+    weeklySessions: List<WeeklySessionCount>,
+    totalSessions: Int,
+    streakWeeks: Int,
+    colors: AppColors
+) {
+    val accent = if (colors.isDark) Lime else LimeDark
+    val maxCount = weeklySessions.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    "$totalSessions тренировок за 8 недель",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground
+                )
+            }
+            if (streakWeeks >= 2) {
+                Text(
+                    "$streakWeeks недели подряд",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            weeklySessions.forEachIndexed { index, week ->
+                val isRecent = index >= weeklySessions.size - streakWeeks
+                val fraction = if (maxCount > 0) week.count.toFloat() / maxCount else 0f
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(28.dp)
+                            .height((fraction * 60f).coerceAtLeast(4f).dp)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .background(if (isRecent && week.count > 0) accent else colors.surfaceVariant)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${week.count}",
+                        fontSize = 10.sp,
+                        color = colors.textHint
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopRecordsSection(
+    records: List<com.purefit.app.data.api.models.TopExerciseRecordDto>,
+    colors: AppColors
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Рекорды",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground,
+            modifier = Modifier.padding(bottom = 10.dp, start = 2.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            records.take(3).forEach { record ->
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.card)
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        "%.1f".format(record.bestWeightKg),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.onBackground
+                    )
+                    Text(
+                        (record.exerciseNameRu ?: record.exerciseName).lowercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        "кг",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeightBmiCard(weightKg: Double, bmi: Double, colors: AppColors) {
+    val category = when {
+        bmi < 18.5 -> "Дефицит"
+        bmi < 25.0 -> "Норма"
+        bmi < 30.0 -> "Избыток"
+        else -> "Ожирение"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "%.0f кг".format(weightKg),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = colors.onBackground,
+            modifier = Modifier.weight(1f)
+        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text("Индекс массы %.1f".format(bmi), style = MaterialTheme.typography.bodySmall, color = colors.onBackground, fontWeight = FontWeight.Medium)
+            Text("Не учитывает мышечную массу", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("+", color = colors.onBackground, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        }
     }
 }
 
@@ -776,6 +974,18 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
     val accent = if (colors.isDark) Lime else LimeDark
     var expanded by remember { mutableStateOf(false) }
     var showRaw by remember { mutableStateOf(false) }
+    var showMuscleMap by remember { mutableStateOf(false) }
+
+    if (showMuscleMap && state.muscleStats.isNotEmpty()) {
+        com.purefit.app.ui.components.MuscleMapSheet(
+            data = com.purefit.app.ui.components.MuscleMapData.Load(
+                percentages = state.muscleStats.associate { it.name to it.percent },
+                subtitle = "",
+                svg = state.muscleSvg
+            ),
+            onDismiss = { showMuscleMap = false }
+        )
+    }
 
     val totalSessions = if (state.muscleStats.size > 1) state.muscleStats.maxOf { it.sessionCount } else state.muscleStats.firstOrNull()?.sessionCount ?: 0
     val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "chevron")
@@ -843,7 +1053,8 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
                             .fillMaxWidth()
                             .height(280.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(colors.surfaceVariant),
+                            .background(colors.surfaceVariant)
+                            .clickable { showMuscleMap = true },
                         contentAlignment = Alignment.Center
                     ) {
                         AndroidView(
@@ -867,6 +1078,22 @@ private fun MuscleWorkloadSection(state: WorkloadUiState, colors: AppColors) {
                             },
                             modifier = Modifier.fillMaxSize()
                         )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(8.dp)
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(colors.cardButton),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.OpenInFull,
+                                contentDescription = null,
+                                tint = colors.onBackground,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
 

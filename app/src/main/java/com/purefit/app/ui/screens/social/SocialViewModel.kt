@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.purefit.app.data.api.models.FriendActivityDto
 import com.purefit.app.data.api.models.FriendDto
 import com.purefit.app.data.api.models.FriendRequestDto
 import com.purefit.app.data.api.models.SentFriendRequestDto
@@ -37,6 +38,9 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
     private val _searchResults = MutableStateFlow<List<UserSearchResultDto>>(emptyList())
     val searchResults: StateFlow<List<UserSearchResultDto>> = _searchResults
 
+    private val _feed = MutableStateFlow<List<FriendActivityDto>>(emptyList())
+    val feed: StateFlow<List<FriendActivityDto>> = _feed
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
@@ -55,6 +59,7 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
             _sentRequests.value = repo.getOutgoingRequests()
             _friendsLeaderboard.value = repo.getFriendsLeaderboard()
             _globalLeaderboard.value = repo.getGlobalLeaderboard()
+            _feed.value = repo.getFeed()
             _isLoading.value = false
         }
     }

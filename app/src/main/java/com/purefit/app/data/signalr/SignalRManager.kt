@@ -3,6 +3,7 @@ package com.purefit.app.data.signalr
 import com.microsoft.signalr.HubConnection
 import com.microsoft.signalr.HubConnectionBuilder
 import com.microsoft.signalr.HubConnectionState
+import com.purefit.app.data.api.AppConfig
 import com.purefit.app.data.api.models.AchievementDto
 import io.reactivex.rxjava3.core.Single
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -10,7 +11,7 @@ import kotlinx.coroutines.flow.SharedFlow
 
 object SignalRManager {
 
-    private const val HUB_URL = "https://backend-production-fd77.up.railway.app/hubs/achievements"
+    private val HUB_URL = AppConfig.hubUrl
 
     private var connection: HubConnection? = null
 

@@ -81,6 +81,19 @@
     <string name="home_streak_unit">дней</string>
     <string name="home_weight_label">Вес</string>
     <string name="home_weight_unit">кг</string>
+    <string name="home_today_workout">Тренировка на сегодня</string>
+    <string name="home_start_workout">Начать</string>
+    <string name="home_view_composition">Состав</string>
+    <string name="home_no_workout_today">Сегодня отдых</string>
+    <string name="home_schedule_workout">Поставить тренировку</string>
+    <string name="home_free_window">Свободно %1$s–%2$s</string>
+    <string name="home_free_window_fits">Тренировка войдёт целиком</string>
+    <string name="home_recovery_title">Восстановление</string>
+    <string name="home_recovery_stub">Появится после первой тренировки</string>
+    <string name="home_recovery_note">Оценка по нагрузке</string>
+    <string name="home_show_calendar">Календарь</string>
+    <string name="home_exercises_count">%d упражнений</string>
+    <string name="home_sets_count">%d подходов</string>
 
     <!-- Profile Screen -->
     <string name="profile_logout_title">Выйти?</string>
@@ -127,8 +140,8 @@
     <!-- Main Screen (tabs) -->
     <string name="main_tab_home">Сегодня</string>
     <string name="main_tab_catalog">Каталог</string>
-    <string name="main_tab_ai">AI</string>
-    <string name="main_tab_social">Социальное</string>
+    <string name="main_tab_ai">Тренер</string>
+    <string name="main_tab_social">Друзья</string>
     <string name="main_tab_profile">Профиль</string>
     <string name="main_tab_plan">План</string>
     <string name="main_achievement_unlocked">Достижение разблокировано!</string>
@@ -244,6 +257,28 @@
     <string name="session_complete_sets">Подходов</string>
     <string name="session_complete_finish">Завершить</string>
     <string name="session_next_interval">СЛЕДУЮЩИЙ ИНТЕРВАЛ</string>
+
+    <!-- Workout Player (redesign) -->
+    <string name="player_set_done">Подход готов</string>
+    <string name="player_rest_label">Отдых</string>
+    <string name="player_rest_and_prep">Отдых и подготовка</string>
+    <string name="player_work_label">Работай</string>
+    <string name="player_pause_label">Пауза</string>
+    <string name="player_done_label">Готово</string>
+    <string name="player_then_work">Потом %d секунд работы</string>
+    <string name="player_start_now">Начать сразу</string>
+    <string name="player_skip_rest">Пропустить отдых</string>
+    <string name="player_set_recorded">Подход %1$d из %2$d записан</string>
+    <string name="player_round_done">Круг %1$d из %2$d пройден</string>
+    <string name="player_next_label">Дальше</string>
+    <string name="player_weight_kg">Вес, кг</string>
+    <string name="player_reps_label">Повторы</string>
+    <string name="player_finish_early">Закончить</string>
+    <string name="player_to_rest">К отдыху</string>
+    <string name="player_recorded">Записано %1$d сек из %2$d</string>
+    <string name="player_round_label">Круг</string>
+    <string name="player_continue_btn">Продолжить</string>
+    <string name="player_finish_workout">Завершить тренировку</string>
 
     <!-- Session History Screen -->
     <string name="history_title">История тренировок</string>
@@ -395,9 +430,26 @@
     <string name="exercise_primary">Основные</string>
     <string name="exercise_secondary">Вспомогательные</string>
     <string name="exercise_equipment">Оборудование</string>
+    <string name="exercise_tab_sets">Подходы</string>
     <string name="exercise_tab_technique">Техника</string>
     <string name="exercise_tab_muscles">Мышцы</string>
     <string name="exercise_tab_history">История</string>
+    <string name="exercise_sets_context">%1$s, %2$d подхода</string>
+    <string name="exercise_sets_context_circles">%1$s, %2$d круга</string>
+    <string name="exercise_rest_between">Отдых %s</string>
+    <string name="exercise_set_label">Подход %d</string>
+    <string name="exercise_circle_label">Круг %d</string>
+    <string name="exercise_weight_kg">Вес, кг</string>
+    <string name="exercise_reps">Повторы</string>
+    <string name="exercise_time">Время</string>
+    <string name="exercise_last_time">В прошлый раз</string>
+    <string name="exercise_last_time_none">—</string>
+    <string name="exercise_replace">Заменить</string>
+    <string name="exercise_replace_title">Чем заменить?</string>
+    <string name="exercise_ask_trainer">Спросить тренера</string>
+    <string name="exercise_find_in_catalog">Найти в каталоге</string>
+    <string name="exercise_primary_muscle">основная</string>
+    <string name="exercise_secondary_muscle">помогает</string>
     <string name="exercise_no_history">История пуста</string>
     <string name="exercise_no_history_hint">Выполни тренировку с этим упражнением, чтобы увидеть свой прогресс</string>
     <string name="exercise_step_of">%1$d / %2$d</string>
@@ -478,6 +530,29 @@
     <string name="progress_recent">Последние записи</string>
     <string name="progress_weight_label">Вес (кг)</string>
     <string name="progress_invalid_weight">Введи корректный вес (30–300)</string>
+
+    <!-- Workout Detail Redesign -->
+    <string name="workout_edit_btn">Изменить</string>
+    <string name="workout_cancel_btn">Отменить</string>
+    <string name="workout_done_btn">Готово</string>
+    <string name="workout_new_block">+ Новый блок</string>
+    <string name="workout_add_exercise_btn">+ Упражнение</string>
+    <string name="workout_start">Начать тренировку</string>
+    <string name="workout_continue">Продолжить тренировку</string>
+    <string name="workout_rest_between_rounds">Отдых между кругами</string>
+    <string name="workout_rest_next_block">До следующего блока</string>
+    <string name="workout_block_deleted">Блок «%s» удалён</string>
+    <string name="workout_undo">Вернуть</string>
+    <string name="workout_stat_min">мин</string>
+    <string name="workout_stat_exercises">упражнений</string>
+    <string name="workout_stat_sets">кругов</string>
+    <string name="workout_plan_week">неделя %1$d из %2$d</string>
+    <string name="workout_author_private">Автор %s. Видна только тебе.</string>
+    <string name="workout_author_public">Автор %s</string>
+    <string name="workout_muscles_title">Мышцы</string>
+    <string name="workout_round_1">круг</string>
+    <string name="workout_rounds_2_4">круга</string>
+    <string name="workout_rounds_5plus">кругов</string>
 
     <!-- Common -->
     <string name="common_cancel">Отмена</string>

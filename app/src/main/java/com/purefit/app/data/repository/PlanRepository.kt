@@ -3,6 +3,7 @@ package com.purefit.app.data.repository
 import com.purefit.app.data.api.ApiClient
 import com.purefit.app.data.api.models.CreatePlanRequest
 import com.purefit.app.data.api.models.PlanDto
+import com.purefit.app.data.api.models.PlanStatusDto
 import com.purefit.app.data.api.models.RescheduleTrainingRequest
 import com.purefit.app.data.local.TokenDataStore
 import java.time.LocalDateTime
@@ -14,7 +15,7 @@ class PlanRepository(private val tokenDataStore: TokenDataStore) {
     private suspend fun bearer(): String? =
         tokenDataStore.getAccessToken()?.let { "Bearer $it" }
 
-    suspend fun getPlanStatus(): String? {
+    suspend fun getPlanStatus(): PlanStatusDto? {
         return try {
             val token = bearer() ?: return null
             val response = ApiClient.planApi.getPlanStatus(token)

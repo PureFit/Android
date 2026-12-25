@@ -143,11 +143,22 @@ class HomeViewModel(
                             id = training.id,
                             title = training.trainingSet?.name ?: "Training ${training.trainingNumber}",
                             startTime = start,
-                            durationMinutes = plan.weeks.firstOrNull()
-                                ?.let { 60 } ?: 60,
+                            durationMinutes = try {
+                                val endDt = LocalDateTime.parse(
+                                    training.endPlannedDate.trimEnd('Z'),
+                                    DateTimeFormatter.ISO_LOCAL_DATE_TIME
+                                )
+                                val startDt = LocalDateTime.parse(
+                                    training.startPlannedDate.trimEnd('Z'),
+                                    DateTimeFormatter.ISO_LOCAL_DATE_TIME
+                                )
+                                java.time.Duration.between(startDt, endDt).toMinutes().toInt().coerceAtLeast(30)
+                            } catch (_: Exception) { 60 },
                             type = WorkoutEventType.PLANNED,
                             planTrainingId = training.id,
-                            trainingSetId = training.trainingSet?.id
+                            trainingSetId = training.trainingSet?.id,
+                            exerciseCount = training.trainingSet?.exerciseCount ?: 0,
+                            isCompleted = training.isCompleted
                         )
                     } catch (e: Exception) { null }
                 }
@@ -166,15 +177,31 @@ class HomeViewModel(
     private fun loadTodayExerciseImages(setId: String) {
         viewModelScope.launch {
             val set = trainingSetRepository.getSetById(setId) ?: return@launch
-            val exerciseIds = set.setBlocks
+            val images = set.setBlocks
                 .flatMap { it.exerciseEntries }
                 .distinctBy { it.exerciseId }
                 .take(5)
-                .map { it.exerciseId }
-            val images = exerciseIds.mapNotNull { id ->
-                exerciseRepository.getExerciseById(id)?.let { ex -> ex.imageUrl ?: ex.gifUrl }
-            }.filter { it.isNotBlank() }
+                .mapNotNull { it.exerciseImageUrl }
+                .filter { it.isNotBlank() }
             _todayExerciseImages.value = images
+
+            var totalSeconds = 0
+            for (block in set.setBlocks) {
+                val rounds = block.setsCount
+                var perRound = 0
+                for (entry in block.exerciseEntries) {
+                    perRound += entry.durationSeconds ?: ((entry.reps ?: 10) * 3)
+                    perRound += entry.restAfterCurrentEntrySeconds
+                }
+                totalSeconds += perRound * rounds
+                totalSeconds += block.restBetweenSetsSeconds * (rounds - 1).coerceAtLeast(0)
+                totalSeconds += block.restAfterBlockSeconds
+            }
+            val computedMinutes = (totalSeconds / 60).coerceAtLeast(1)
+            _planEvents.value = _planEvents.value.map { event ->
+                if (event.trainingSetId == setId) event.copy(durationMinutes = computedMinutes) else event
+            }
+            mergeEvents()
         }
     }
 
@@ -214,7 +241,8 @@ class HomeViewModel(
                         val updated = java.time.Instant.parse(stat.lastUpdatedAt)
                         java.time.Duration.between(updated, java.time.Instant.now()).toHours()
                     } catch (_: Exception) { 0L }
-                    val recoveryFraction = (hoursElapsed.toFloat() / stat.recoveryHoursMax).coerceIn(0f, 1f)
+                    // Use recoveryHoursMin as threshold: SVG shows 0% exactly when text shows "Ready"
+                    val recoveryFraction = (hoursElapsed.toFloat() / stat.recoveryHoursMin).coerceIn(0f, 1f)
                     stat.name to ((1f - recoveryFraction) * 100f)
                 }
                 _muscleSvg.value = exerciseRepository.getMuscleSvgByPercentages(percentMap)

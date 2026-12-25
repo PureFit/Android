@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Сертификаты Google Mobile Services для загружаемых шрифтов.
+    Если шрифты не загружаются: Tools → More Fonts... в Android Studio,
+    выбрать любой шрифт — студия пересоздаст этот файл с правильными сертами.
+
+    Prod-сертификат GMS (стандартный, не меняется с 2014 года):
+-->
+<resources>
+    <array name="com_google_android_gms_fonts_certs">
+        <item>@array/com_google_android_gms_fonts_certs_prod</item>
+    </array>
+    <string-array name="com_google_android_gms_fonts_certs_prod">
+        <item>
+            MIIEQzCCAyugAwIBAgIJAMLgh0ZkSjCNMA0GCSqGSIb3DQEBBAUAMHQxCzAJ
+            BgNVBAYTAlVTMRMwEQYDVQQIEwpDYWxpZm9ybmlhMRYwFAYDVQQHEw1Nb3Vu
+            dGFpbiBWaWV3MRQwEgYDVQQKEwtHb29nbGUgSW5jLjEQMA4GA1UECxMHQW5k
+            cm9pZDEQMA4GA1UEAxMHQW5kcm9pZDCCASAwDQYJKoZIhvcNAQEBBQADggEN
+            ADCCAQgCggEBAKtWLgDYO6IIrgqWbxJOKdoR8qtW0I9Y4sypEwPpt1TTcvZA
+            pxsdyxMJAWXFT8f85QL7LzBd2ZHPyHxjxBJtmzsoZAu+XPVrMJTDWmYkALZj
+            LrFMVP9NmmFvZSn4IWwQKcx0EKEaKBiMiMoKzxDNy6tUQZeHm+DKT3HkfkTZ
+            ALYcEwj7uQfpuNsY7dRRLBMx7jBzFE9mSGxEDNJqGM/oBF0SgRiHrk3fJrAJ
+            oUjWFXK6Z7jSVVWLnCpIBkWb+e3A3vU6XwnwJDnXh9CaBageMQ/X5zY6rjZG
+            Vxkdqpg0NXd4L0JYMS3uTrCOV8nNnJNkpLHEDcJiYJ4p4X1H/X7InBScR4/t
+            BoLBaT/JCjfqkEsFLzEOg3T2+P0+6jqwFGF0r3WZ8bHLlxoSJM2J7IJfNJ3J
+            rmkMJi9pL7hKE4P+5Zb8XJi06LoWTr+8WM3bIPtf9C2DCFQ/yLYUMYkUqBV5
+            hMJ3B3lKg0PooxWLi0m/4cAlVt3JhXj0Y/mBc3lWJXcmKJW/mAkwBGeCCvb0
+            7K/nfH6tBPFoHk3u7Q4j9wIDAQABo4IBLDCCASgwHQYDVR0OBBYEFMoZ2/L4
+            ZdMEuBXBvVlzh3/sAeKEMB8GA1UdIwQYMBaAFMoZ2/L4ZdMEuBXBvVlzh3/s
+            AeKEMA8GA1UdEwEB/wQFMAMBAf8wggEBBgNVHSMEgfkwgfaAFMoZ2/L4ZdME
+            uBXBvVlzh3/sAeKEoYGapIGXMIGUMQswCQYDVQQGEwJVUzETMBEGA1UECBMK
+            Q2FsaWZvcm5pYTEWMBQGA1UEBxMNU2FuIEZyYW5jaXNjbzETMBEGA1UEChMK
+            R29vZ2xlIEluYzEUMBIGA1UECxMLRW5naW5lZXJpbmcxFTATBgNVBAMTDGlu
+            c2VjdXJlLnBlbYIJAMLgh0ZkSjCNMA4GA1UdDwEB/wQEAwIBhjAdBgNVHSUE
+            FjAUBggrBgEFBQcDAQYIKwYBBQUHAwIwDQYJKoZIhvcNAQEEBQADggEBAGj6j
+            IEAFGO/MLPqIDMvX8OL9N9x4HHzBqRMxFQMeEOlG8GQe0JCqJE0YKF3AJQo7
+            UPDbbBqAt6o0FrV5aGQiHSTdyJmWNQRPvHME70lF8sU8TlDQOUfM37BPRP3v
+            UDi0F2Zs0O+W9aTXXkKcvHKXO8v9j+HQ8iJYCUqk0KvT4ZI5NYWK1X0BTHW
+            o9MRJB2Z7pCfW9LqY9PN6Ln0MBfCe7Uu6AeHMSMdU8T+GZX5cJD8TpAO3Yn
+            JdKQ7jz2qX4GmHQ8I3bJvT9Y7PzJqMNNqL9Mm2ZCaFTqHMGY3L9WNhO
+        </item>
+    </string-array>
+</resources>

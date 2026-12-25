@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
@@ -15,6 +16,7 @@ import com.purefit.app.data.local.LangDataStore
 import com.purefit.app.navigation.NavGraph
 import com.purefit.app.ui.theme.PureFitTheme
 import com.purefit.app.ui.theme.ThemeManager
+import com.purefit.app.ui.theme.ThemeMode
 import com.purefit.app.util.LocaleHelper
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -35,7 +37,13 @@ class MainActivity : ComponentActivity() {
         ApiClient.init(applicationContext)
         enableEdgeToEdge()
         setContent {
-            val isDark by ThemeManager.isDark.collectAsState()
+            val themeMode by ThemeManager.mode.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val isDark = when (themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
             PureFitTheme(darkTheme = isDark) {
                 NavGraph()
             }

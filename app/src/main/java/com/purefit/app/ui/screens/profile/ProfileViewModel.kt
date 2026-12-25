@@ -4,16 +4,22 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.purefit.app.data.api.ApiClient
 import com.purefit.app.data.api.models.AchievementDto
+import com.purefit.app.data.api.models.TopExerciseRecordDto
 import com.purefit.app.data.signalr.SignalRManager
 import com.purefit.app.data.api.models.ProfileDto
 import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.AchievementRepository
+import com.purefit.app.data.repository.ExerciseRecordRepository
 import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.GetProfileResult
 import com.purefit.app.data.repository.ProfileRepository
 import com.purefit.app.data.repository.ProfileResult
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.temporal.IsoFields
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -53,10 +59,13 @@ data class CalendarState(
     val connectError: String? = null
 )
 
+data class WeeklySessionCount(val weekLabel: String, val count: Int)
+
 class ProfileViewModel(
     private val repository: ProfileRepository,
     private val exerciseRepository: ExerciseRepository,
     private val achievementRepository: AchievementRepository,
+    private val recordRepository: ExerciseRecordRepository,
     private val tokenDataStore: TokenDataStore
 ) : ViewModel() {
 
@@ -74,6 +83,63 @@ class ProfileViewModel(
 
     private val _achievementsState = MutableStateFlow(AchievementsUiState())
     val achievementsState: StateFlow<AchievementsUiState> = _achievementsState
+
+    private val _topRecords = MutableStateFlow<List<TopExerciseRecordDto>>(emptyList())
+    val topRecords: StateFlow<List<TopExerciseRecordDto>> = _topRecords
+
+    private val _weeklySessions = MutableStateFlow<List<WeeklySessionCount>>(emptyList())
+    val weeklySessions: StateFlow<List<WeeklySessionCount>> = _weeklySessions
+
+    private val _totalSessions = MutableStateFlow(0)
+    val totalSessions: StateFlow<Int> = _totalSessions
+
+    private val _streakWeeks = MutableStateFlow(0)
+    val streakWeeks: StateFlow<Int> = _streakWeeks
+
+    fun loadTopRecords() {
+        viewModelScope.launch {
+            _topRecords.value = recordRepository.getTopRecords(3)
+        }
+    }
+
+    fun loadSessionStats() {
+        viewModelScope.launch {
+            val token = tokenDataStore.getAccessToken()?.let { "Bearer $it" } ?: return@launch
+            try {
+                val resp = ApiClient.sessionApi.getHistory(token, 1, 100)
+                if (!resp.isSuccessful) return@launch
+                val sessions = resp.body()?.data?.items ?: return@launch
+                _totalSessions.value = resp.body()?.data?.totalCount ?: sessions.size
+
+                // Build 8-week chart
+                val today = LocalDate.now()
+                val weeks = (7 downTo 0).map { weekOffset ->
+                    val weekStart = today.minusWeeks(weekOffset.toLong())
+                    val year = weekStart.get(IsoFields.WEEK_BASED_YEAR)
+                    val week = weekStart.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                    Triple(weekOffset, year, week)
+                }
+                val countsByYearWeek = sessions.groupBy { session ->
+                    try {
+                        val dt = OffsetDateTime.parse(session.start)
+                        val d = dt.toLocalDate()
+                        Pair(d.get(IsoFields.WEEK_BASED_YEAR), d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR))
+                    } catch (e: Exception) { Pair(0, 0) }
+                }.mapValues { it.value.size }
+
+                _weeklySessions.value = weeks.map { (_, year, week) ->
+                    WeeklySessionCount("W$week", countsByYearWeek[Pair(year, week)] ?: 0)
+                }
+
+                // Streak: consecutive weeks with ≥1 session going back from current week
+                var streak = 0
+                for ((_, year, week) in weeks.reversed()) {
+                    if ((countsByYearWeek[Pair(year, week)] ?: 0) > 0) streak++ else break
+                }
+                _streakWeeks.value = streak
+            } catch (e: Exception) { /* ignore */ }
+        }
+    }
 
     fun loadWorkloadStats() {
         viewModelScope.launch {
@@ -187,7 +253,8 @@ class ProfileViewModel(
             val repository = ProfileRepository(tokenDataStore)
             val exerciseRepository = ExerciseRepository(tokenDataStore)
             val achievementRepository = AchievementRepository(tokenDataStore)
-            return ProfileViewModel(repository, exerciseRepository, achievementRepository, tokenDataStore) as T
+            val recordRepository = ExerciseRecordRepository(tokenDataStore)
+            return ProfileViewModel(repository, exerciseRepository, achievementRepository, recordRepository, tokenDataStore) as T
         }
     }
 }

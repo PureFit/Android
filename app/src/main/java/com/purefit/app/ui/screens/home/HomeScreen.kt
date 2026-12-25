@@ -2,6 +2,7 @@ package com.purefit.app.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,10 +38,12 @@ import coil.compose.AsyncImage
 import com.purefit.app.R
 import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.api.models.WorkloadStatDto
+import com.purefit.app.ui.screens.catalog.MuscleSvgMap
 import com.purefit.app.ui.theme.*
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -84,6 +88,14 @@ fun HomeScreen(
     LaunchedEffect(Unit) { delay(80); visible = true }
 
     var showCalendar by remember { mutableStateOf(false) }
+    var showMuscleMap by remember { mutableStateOf(false) }
+
+    if (showMuscleMap) {
+        com.purefit.app.ui.components.MuscleMapSheet(
+            data = com.purefit.app.ui.components.MuscleMapData.Recovery(muscleStats, muscleSvg),
+            onDismiss = { showMuscleMap = false }
+        )
+    }
 
     val today = LocalDate.now()
     val todayEvent = events.firstOrNull { it.startTime.toLocalDate() == today && it.type == WorkoutEventType.PLANNED }
@@ -179,7 +191,7 @@ fun HomeScreen(
         Spacer(Modifier.height(Dimens.base))
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(400, 100)) + slideInVertically(tween(400, 100)) { 32 }
+            enter = fadeIn(tween(400, 100)) + expandVertically(tween(400, 100))
         ) {
             TodayWorkoutCard(
                 event = todayEvent,
@@ -240,7 +252,12 @@ fun HomeScreen(
                 visible = visible,
                 enter = fadeIn(tween(400, 140))
             ) {
-                FreeWindowCard(freeWindow)
+                FreeWindowCard(
+                    window = freeWindow,
+                    onReschedule = { trainingId, newTime ->
+                        viewModel.rescheduleTraining(trainingId, LocalDateTime.of(today, newTime))
+                    }
+                )
             }
         }
 
@@ -250,7 +267,11 @@ fun HomeScreen(
             visible = visible,
             enter = fadeIn(tween(400, 160))
         ) {
-            MuscleRecoveryCard(stats = muscleStats, muscleSvg = muscleSvg)
+            MuscleRecoveryCard(
+                stats = muscleStats,
+                muscleSvg = muscleSvg,
+                onExpandClick = { showMuscleMap = true }
+            )
         }
 
         // ── Stats row ────────────────────────────────────────────────────────────
@@ -436,85 +457,100 @@ private fun TodayWorkoutCard(
         return
     }
 
-    // Has workout — cycling exercise images as background
-    val hasImages = exerciseImages.isNotEmpty()
-    val imageIndex by produceState(initialValue = 0, exerciseImages) {
-        while (exerciseImages.size > 1) {
-            delay(2500)
-            value = (value + 1) % exerciseImages.size
+    // Track URLs confirmed loaded via Coil (success only — errors are silently skipped)
+    var readyImages by remember(exerciseImages) { mutableStateOf(emptyList<String>()) }
+    var cycleIdx by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(exerciseImages) { cycleIdx = 0 }
+
+    // Cycling every 3.5 seconds — restarts whenever readyImages changes size
+    LaunchedEffect(readyImages) {
+        if (readyImages.size > 1) {
+            while (true) {
+                delay(3500)
+                cycleIdx = (cycleIdx + 1) % readyImages.size
+            }
         }
+    }
+
+    val textColor = Color(0xFF12160A)
+    val subColor = Color(0xFF12160A).copy(alpha = 0.6f)
+    val timeFmt = DateTimeFormatter.ofPattern("H:mm")
+    val metaText = buildString {
+        append("${event.durationMinutes} мин")
+        if (event.exerciseCount > 0) append(" · ${event.exerciseCount} упражнений")
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.cardLg))
+            .background(Lime)
     ) {
-        // Background: cycling images or solid Lime
-        if (hasImages) {
-            androidx.compose.animation.Crossfade(
-                targetState = imageIndex,
-                animationSpec = tween(800),
-                label = "exercise_image"
-            ) { idx ->
-                AsyncImage(
-                    model = exerciseImages.getOrNull(idx),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
-                    contentScale = ContentScale.Crop
-                )
-            }
-            // Dark gradient overlay
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.15f),
-                                Color.Black.copy(alpha = 0.72f)
-                            )
-                        )
+        // Invisible 1dp preloaders — warms Coil cache before images appear in carousel
+        Box(modifier = Modifier.size(1.dp)) {
+            exerciseImages.forEach { url ->
+                key(url) {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = null,
+                        modifier = Modifier.size(1.dp),
+                        onSuccess = { if (url !in readyImages) readyImages = readyImages + url }
                     )
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .background(Lime)
-            )
+                }
+            }
         }
 
-        // Content on top
+        // Exercise image — top right, multiply blend (white → transparent on lime)
+        if (readyImages.isNotEmpty()) {
+            val safeIdx = cycleIdx.coerceIn(0, readyImages.size - 1)
+            androidx.compose.animation.Crossfade(
+                targetState = safeIdx,
+                animationSpec = tween(700),
+                label = "exercise_image",
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 8.dp, top = 16.dp)
+                    .size(width = 160.dp, height = 146.dp)
+            ) { idx ->
+                AsyncImage(
+                    model = readyImages.getOrNull(idx),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                )
+            }
+        }
+
+        // Content
         Column(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(Dimens.xl),
-            verticalArrangement = Arrangement.spacedBy(Dimens.md)
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            val textColor = if (hasImages) Color.White else Color(0xFF12160A)
-            val subColor = if (hasImages) Color.White.copy(alpha = 0.65f) else Color(0xFF12160A).copy(alpha = 0.6f)
-
             Text(
-                text = stringResource(R.string.home_today_workout),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = subColor
-            )
-            Text(
-                text = event.title,
-                style = MaterialTheme.typography.headlineLarge,
+                text = "Сегодня в ${event.startTime.format(timeFmt)}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 color = textColor
             )
             Text(
-                text = "${event.durationMinutes} мин",
-                fontSize = 14.sp,
-                color = subColor,
-                fontWeight = FontWeight.Medium
+                text = event.title,
+                fontFamily = SofiaSansFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 50.sp,
+                lineHeight = 44.sp,
+                letterSpacing = (-0.01).sp,
+                color = textColor,
+                modifier = Modifier.widthIn(max = 185.dp)
+            )
+            Text(
+                text = metaText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -522,27 +558,27 @@ private fun TodayWorkoutCard(
             ) {
                 Button(
                     onClick = onStart,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(Radius.button),
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (hasImages) Lime else Color(0xFF12160A),
-                        contentColor = if (hasImages) Color(0xFF12160A) else Color.White
+                        containerColor = Color(0xFF12160A),
+                        contentColor = Color.White
                     )
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.home_start_workout), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.home_start_workout), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Button(
                     onClick = onDetails,
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(Radius.button),
+                    modifier = Modifier.height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White.copy(alpha = 0.18f),
-                        contentColor = if (hasImages) Color.White else Color(0xFF12160A)
+                        containerColor = Color(0xFF12160A).copy(alpha = 0.12f),
+                        contentColor = textColor
                     )
                 ) {
-                    Text(stringResource(R.string.home_view_composition), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(stringResource(R.string.home_view_composition), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
             }
         }
@@ -551,12 +587,42 @@ private fun TodayWorkoutCard(
 
 // ── Free time window card ─────────────────────────────────────────────────────
 
-private data class FreeWindow(val start: LocalTime, val end: LocalTime)
+private enum class FreeWindowType { SUGGEST, MISSED, CONFLICT }
+
+private data class FreeWindow(
+    val start: LocalTime,
+    val end: LocalTime,
+    val type: FreeWindowType = FreeWindowType.SUGGEST,
+    val planTrainingId: String? = null,
+    val conflictTitle: String? = null
+)
 
 @Composable
-private fun FreeWindowCard(window: FreeWindow) {
+private fun FreeWindowCard(window: FreeWindow, onReschedule: (planTrainingId: String, newTime: LocalTime) -> Unit) {
     val colors = LocalAppColors.current
     val fmt = DateTimeFormatter.ofPattern("H:mm")
+
+    val (emoji, title, subtitle, showButton) = when (window.type) {
+        FreeWindowType.SUGGEST -> Quadruple(
+            "🕐",
+            "Свободно в ${window.start.format(fmt)}",
+            "Подходящее время для тренировки",
+            false
+        )
+        FreeWindowType.MISSED -> Quadruple(
+            "⏰",
+            "Тренировка не выполнена",
+            "Перенести на ${window.start.format(fmt)}?",
+            window.planTrainingId != null
+        )
+        FreeWindowType.CONFLICT -> Quadruple(
+            "⚠️",
+            "Конфликт с «${window.conflictTitle ?: "событием"}»",
+            "Свободно в ${window.start.format(fmt)} — перенести?",
+            window.planTrainingId != null
+        )
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -566,23 +632,30 @@ private fun FreeWindowCard(window: FreeWindow) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.md)
     ) {
-        Text("🕐", fontSize = 20.sp)
+        Text(emoji, fontSize = 20.sp)
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.home_free_window, window.start.format(fmt), window.end.format(fmt)),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onBackground
-            )
-            Text(
-                text = stringResource(R.string.home_free_window_fits),
-                fontSize = 12.sp,
-                color = colors.textSecondary
-            )
+            Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
         }
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
+        if (showButton && window.planTrainingId != null) {
+            TextButton(
+                onClick = { onReschedule(window.planTrainingId, window.start) },
+                contentPadding = PaddingValues(horizontal = Dimens.md, vertical = 4.dp)
+            ) {
+                Text("Перенести", style = MaterialTheme.typography.labelLarge, color = Lime)
+            }
+        } else {
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
+        }
     }
 }
+
+/** Helper to destructure 4 values */
+private data class Quadruple<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+private operator fun <A, B, C, D> Quadruple<A, B, C, D>.component1() = a
+private operator fun <A, B, C, D> Quadruple<A, B, C, D>.component2() = b
+private operator fun <A, B, C, D> Quadruple<A, B, C, D>.component3() = c
+private operator fun <A, B, C, D> Quadruple<A, B, C, D>.component4() = d
 
 // ── Muscle recovery card ──────────────────────────────────────────────────────
 
@@ -591,8 +664,13 @@ private fun hoursElapsed(lastUpdatedAt: String): Long = try {
     java.time.Duration.between(updated, java.time.Instant.now()).toHours()
 } catch (_: Exception) { 0L }
 
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun MuscleRecoveryCard(stats: List<WorkloadStatDto>, muscleSvg: String?) {
+private fun MuscleRecoveryCard(
+    stats: List<WorkloadStatDto>,
+    muscleSvg: String?,
+    onExpandClick: () -> Unit
+) {
     val colors = LocalAppColors.current
 
     Box(
@@ -600,6 +678,7 @@ private fun MuscleRecoveryCard(stats: List<WorkloadStatDto>, muscleSvg: String?)
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.card))
             .background(colors.surface)
+            .clickable { onExpandClick() }
             .padding(Dimens.base)
     ) {
         if (stats.isEmpty()) {
@@ -614,21 +693,47 @@ private fun MuscleRecoveryCard(stats: List<WorkloadStatDto>, muscleSvg: String?)
                 Text("После первой тренировки карта покажет, какие мышцы готовы.", fontSize = 13.sp, color = colors.textSecondary, lineHeight = 18.sp)
             }
         } else {
-            val ready   = stats.filter { hoursElapsed(it.lastUpdatedAt) >= it.recoveryHoursMin }
-            val resting = stats.filter { hoursElapsed(it.lastUpdatedAt) < it.recoveryHoursMin }
+            val grouped: Map<String, WorkloadStatDto> = stats
+                .groupBy { MuscleSvgMap.getGroup(it.name) }
+                .mapValues { (_, groupStats) ->
+                    groupStats.minBy { hoursElapsed(it.lastUpdatedAt) }
+                }
+
+            val restingGroups = grouped
+                .filterValues { hoursElapsed(it.lastUpdatedAt) < it.recoveryHoursMin }
+                .entries
+                .sortedBy { (_, stat) -> hoursElapsed(stat.lastUpdatedAt) }
+
+            val readinessText = when {
+                restingGroups.isEmpty() -> "Всё восстановлено"
+                restingGroups.size <= 2 -> "Почти восстановлен"
+                else -> "Идёт восстановление"
+            }
+            val restingDisplay = restingGroups.take(3).joinToString(", ") { (group, _) -> group }
+
+            // Build recovery-colored SVG HTML (lime = ready, orange = resting)
+            val recoveryHtml = remember(muscleSvg, stats, colors.isDark) {
+                if (muscleSvg == null) null
+                else {
+                    val baseSvg = if (colors.isDark)
+                        muscleSvg.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"") else muscleSvg
+                    val muscleColors = com.purefit.app.ui.components.buildRecoverySvgColors(stats)
+                    val colorsJson = muscleColors.entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":\"$v\"" }
+                    """<!DOCTYPE html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<style>*{-webkit-user-select:none;}html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
+<script>var C=$colorsJson;document.addEventListener('DOMContentLoaded',function(){Object.entries(C).forEach(function(e){var el=document.getElementById(e[0]);if(el)el.setAttribute('fill',e[1]);});});</script>
+</head><body>$baseSvg</body></html>"""
+                }
+            }
 
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                // SVG muscle body
-                Box(
-                    modifier = Modifier
-                        .width(130.dp)
-                        .height(150.dp)
-                ) {
-                    if (muscleSvg != null) {
+                Box(modifier = Modifier.width(130.dp).height(150.dp)) {
+                    if (recoveryHtml != null) {
                         AndroidView(
                             factory = { ctx ->
                                 android.webkit.WebView(ctx).apply {
-                                    settings.javaScriptEnabled = false
+                                    settings.javaScriptEnabled = true
                                     settings.loadWithOverviewMode = true
                                     settings.useWideViewPort = true
                                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -636,15 +741,8 @@ private fun MuscleRecoveryCard(stats: List<WorkloadStatDto>, muscleSvg: String?)
                                     isVerticalScrollBarEnabled = false
                                 }
                             },
-                            update = { webView ->
-                                val svgContent = if (colors.isDark)
-                                    muscleSvg.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"")
-                                else muscleSvg
-                                val html = """<!DOCTYPE html><html><head>
-                                    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
-                                    <style>html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
-                                    </head><body>$svgContent</body></html>""".trimIndent()
-                                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                            update = { wv ->
+                                wv.loadDataWithBaseURL(null, recoveryHtml, "text/html", "UTF-8", null)
                             },
                             modifier = Modifier.fillMaxSize()
                         )
@@ -653,53 +751,46 @@ private fun MuscleRecoveryCard(stats: List<WorkloadStatDto>, muscleSvg: String?)
 
                 Spacer(Modifier.width(12.dp))
 
-                // Text groups
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Восстановление", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
-
-                    if (ready.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Готовы", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (colors.isDark) Lime else LimeDark)
-                            Text(ready.joinToString(", ") { muscleName(it.name) }, fontSize = 12.sp, color = colors.textSecondary, lineHeight = 16.sp)
-                        }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Восстановление", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+                    Text(
+                        text = readinessText,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (restingGroups.isEmpty()) (if (colors.isDark) Lime else LimeDark)
+                                else Color(0xFFFF7A3D)
+                    )
+                    if (restingDisplay.isNotEmpty()) {
+                        Text(
+                            text = "Отдыхают: $restingDisplay",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textSecondary,
+                            lineHeight = 16.sp
+                        )
                     }
-
-                    if (resting.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Отдыхают", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF7A3D))
-                            Text(resting.joinToString(", ") { muscleName(it.name) }, fontSize = 12.sp, color = colors.textSecondary, lineHeight = 16.sp)
-                        }
-                    }
-
-                    Text("Оценка по нагрузке", fontSize = 11.sp, color = colors.textHint)
+                    Text("По нагрузке за последние 72\u00A0ч", style = MaterialTheme.typography.labelSmall, color = colors.textHint)
                 }
+            }
+
+            // Expand icon (bottom-right of card)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(colors.cardButton),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInFull,
+                    contentDescription = null,
+                    tint = colors.onBackground,
+                    modifier = Modifier.size(15.dp)
+                )
             }
         }
     }
 }
 
-private fun muscleName(en: String): String = when (en.lowercase()) {
-    "pectorals", "pectoral" -> "Грудь"
-    "biceps", "biceps brachii" -> "Бицепс"
-    "triceps", "triceps brachii" -> "Трицепс"
-    "quadriceps", "quads" -> "Квадрицепс"
-    "hamstrings" -> "Бицепс бедра"
-    "glutes", "gluteus maximus" -> "Ягодицы"
-    "lats", "latissimus dorsi" -> "Широчайшие"
-    "traps", "trapezius" -> "Трапеция"
-    "deltoids", "delts", "front deltoids", "rear deltoids", "lateral deltoids" -> "Дельты"
-    "abs", "abdominals" -> "Пресс"
-    "calves", "gastrocnemius" -> "Икры"
-    "forearms" -> "Предплечья"
-    "rhomboids" -> "Ромбовидные"
-    "serratus anterior" -> "Зубчатая"
-    "spine", "erector spinae" -> "Разгибатели"
-    "obliques" -> "Косые"
-    "hip flexors" -> "Сгибатели бедра"
-    "adductors" -> "Приводящие"
-    "abductors" -> "Отводящие"
-    else -> en.replaceFirstChar { it.uppercase() }
-}
 
 // ── Quick workout card ────────────────────────────────────────────────────────
 
@@ -829,21 +920,73 @@ private fun computeFreeWindow(
     today: LocalDate,
     todayWorkout: WorkoutEvent?
 ): FreeWindow? {
-    todayWorkout ?: return null
-    val workoutStart = todayWorkout.startTime.toLocalTime()
-    val workoutEnd = workoutStart.plusMinutes(todayWorkout.durationMinutes.toLong())
+    val now = LocalTime.now()
+    val endOfDay = LocalTime.of(22, 0)
+    val workoutDuration = (todayWorkout?.durationMinutes ?: 60).toLong()
 
-    // Find Google Calendar events that might conflict
-    val calEvents = events.filter {
-        it.startTime.toLocalDate() == today && it.type == WorkoutEventType.GOOGLE_CALENDAR
+    val calEvents = events
+        .filter { it.startTime.toLocalDate() == today && it.type == WorkoutEventType.GOOGLE_CALENDAR }
+        .sortedBy { it.startTime }
+
+    // Case 1: workout scheduled in the future and not completed → no extra card
+    if (todayWorkout != null && !todayWorkout.isCompleted) {
+        val wStart = todayWorkout.startTime.toLocalTime()
+        if (wStart > now) {
+            // Check if it conflicts with a calendar event
+            val conflict = calEvents.firstOrNull { cal ->
+                val cStart = cal.startTime.toLocalTime()
+                val cEnd = cStart.plusMinutes(cal.durationMinutes.toLong())
+                wStart < cEnd && wStart.plusMinutes(workoutDuration) > cStart
+            }
+            return if (conflict != null) {
+                // Find next free slot after the conflict
+                val freeSlot = findFreeSlot(calEvents, now, workoutDuration, endOfDay)
+                FreeWindow(
+                    start = freeSlot ?: return null,
+                    end = (freeSlot).plusMinutes(workoutDuration),
+                    type = FreeWindowType.CONFLICT,
+                    planTrainingId = todayWorkout.planTrainingId,
+                    conflictTitle = conflict.title
+                )
+            } else null  // workout scheduled, no conflict → show nothing
+        }
     }
 
-    // Look for a free slot that fits the workout (simple: return workout time if no conflict)
-    val hasConflict = calEvents.any { cal ->
-        val calStart = cal.startTime.toLocalTime()
-        val calEnd = calStart.plusMinutes(cal.durationMinutes.toLong())
-        workoutStart < calEnd && workoutEnd > calStart
+    // Case 2: workout existed today but time passed and not completed → suggest reschedule
+    if (todayWorkout != null && !todayWorkout.isCompleted) {
+        val freeSlot = findFreeSlot(calEvents, now, workoutDuration, endOfDay) ?: return null
+        return FreeWindow(
+            start = freeSlot,
+            end = freeSlot.plusMinutes(workoutDuration),
+            type = FreeWindowType.MISSED,
+            planTrainingId = todayWorkout.planTrainingId
+        )
     }
-    if (hasConflict) return null
-    return FreeWindow(workoutStart, workoutEnd)
+
+    // Case 3: workout completed or no workout → suggest free slot only if calendar connected
+    if (calEvents.isEmpty()) return null
+    val freeSlot = findFreeSlot(calEvents, now, workoutDuration, endOfDay) ?: return null
+    return FreeWindow(
+        start = freeSlot,
+        end = freeSlot.plusMinutes(workoutDuration),
+        type = FreeWindowType.SUGGEST
+    )
+}
+
+/** Finds first gap in calEvents (from searchFrom) where workoutDuration fits before endOfDay. */
+private fun findFreeSlot(
+    calEvents: List<WorkoutEvent>,
+    searchFrom: LocalTime,
+    workoutDuration: Long,
+    endOfDay: LocalTime
+): LocalTime? {
+    var cursor = searchFrom.plusMinutes(5) // small buffer from now
+    for (cal in calEvents) {
+        val cStart = cal.startTime.toLocalTime()
+        val cEnd = cStart.plusMinutes(cal.durationMinutes.toLong())
+        if (cursor.plusMinutes(workoutDuration) <= cStart) return cursor  // gap before this event
+        if (cEnd.isAfter(cursor)) cursor = cEnd
+    }
+    // After last event
+    return if (cursor.plusMinutes(workoutDuration) <= endOfDay) cursor else null
 }

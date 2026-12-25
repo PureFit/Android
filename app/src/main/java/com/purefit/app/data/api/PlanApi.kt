@@ -3,6 +3,7 @@ package com.purefit.app.data.api
 import com.purefit.app.data.api.models.BaseResponse
 import com.purefit.app.data.api.models.CreatePlanRequest
 import com.purefit.app.data.api.models.PlanDto
+import com.purefit.app.data.api.models.PlanStatusDto
 import com.purefit.app.data.api.models.RescheduleTrainingRequest
 import retrofit2.Response
 import retrofit2.http.Body
@@ -18,7 +19,7 @@ interface PlanApi {
     @GET("api/plan/status")
     suspend fun getPlanStatus(
         @Header("Authorization") bearer: String
-    ): Response<BaseResponse<String?>>
+    ): Response<BaseResponse<PlanStatusDto>>
 
     @GET("api/plan/exists")
     suspend fun hasPlan(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -48,7 +49,9 @@ import kotlinx.coroutines.launch
 fun CatalogScreen(
     onStartWorkout: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
     onViewProfile: (userId: String) -> Unit = {},
-    onSetChanged: () -> Unit = {}
+    onSetChanged: () -> Unit = {},
+    onOpenSet: (setId: String) -> Unit = {},
+    setDetailRefreshTrigger: Int = 0
 ) {
     val colors = LocalAppColors.current
     val context = LocalContext.current
@@ -66,7 +69,7 @@ fun CatalogScreen(
     val scope = rememberCoroutineScope()
 
     var addToSetExercise by remember { mutableStateOf<com.purefit.app.data.api.models.ExerciseDto?>(null) }
-    var openSetId by remember { mutableStateOf<String?>(null) }
+    var showCreateWorkout by remember { mutableStateOf(false) }
 
     val gridState = rememberLazyGridState()
     val shouldLoadMore by remember {
@@ -91,31 +94,39 @@ fun CatalogScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 10.dp, bottom = 10.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(3.dp)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 16.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CatalogTab.entries.forEach { tab ->
                     val selected = selectedTab == tab
+                    Text(
+                        text = when (tab) {
+                            CatalogTab.EXERCISES -> stringResource(R.string.catalog_tab_exercises)
+                            CatalogTab.SETS -> stringResource(R.string.catalog_tab_sets)
+                        },
+                        color = if (selected) colors.onBackground else colors.textSecondary,
+                        fontSize = 22.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { viewModel.selectTab(tab) }
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (selectedTab == CatalogTab.SETS) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) colors.card else Color.Transparent)
-                            .clickable { viewModel.selectTab(tab) }
-                            .padding(vertical = 8.dp),
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Lime)
+                            .clickable { showCreateWorkout = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = when (tab) {
-                                CatalogTab.EXERCISES -> stringResource(R.string.catalog_tab_exercises)
-                                CatalogTab.SETS -> stringResource(R.string.catalog_tab_sets)
-                            },
-                            color = if (selected) colors.onBackground else colors.textHint,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = null,
+                            tint = Color(0xFF12160A),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -196,8 +207,8 @@ fun CatalogScreen(
                         }
                     }
 
-                    // ── Active filter chips ───────────────────────────────────
-                    ActiveFilterChips(filters = filters, viewModel = viewModel, colors = colors)
+                    // ── Body part quick chips ─────────────────────────────────
+                    BodyPartQuickChips(filters = filters, viewModel = viewModel, colors = colors)
 
                     Spacer(Modifier.height(8.dp))
 
@@ -250,7 +261,13 @@ fun CatalogScreen(
                 }
 
                 CatalogTab.SETS -> {
-                    com.purefit.app.ui.screens.sets.SetsScreen(onStartWorkout = onStartWorkout, onViewProfile = onViewProfile, onSetChanged = onSetChanged)
+                    com.purefit.app.ui.screens.sets.SetsScreen(
+                        onStartWorkout = onStartWorkout,
+                        onViewProfile  = onViewProfile,
+                        onSetChanged   = onSetChanged,
+                        onOpenSet      = onOpenSet,
+                        setDetailRefreshTrigger = setDetailRefreshTrigger
+                    )
                 }
             }
         }
@@ -264,7 +281,7 @@ fun CatalogScreen(
                 exerciseTypes = ex.exerciseTypes,
                 allowsWeight = ex.allowsWeight,
                 onDismiss = { addToSetExercise = null },
-                onGoToSet = { setId -> addToSetExercise = null; openSetId = setId }
+                onGoToSet = { setId -> addToSetExercise = null; onOpenSet(setId) }
             )
         }
 
@@ -296,22 +313,19 @@ fun CatalogScreen(
             }
         }
 
-        // ── Training set detail overlay ───────────────────────────────────────
-        BackHandler(enabled = openSetId != null) {
-            openSetId = null
+        // ── Create workout overlay ────────────────────────────────────────────
+        BackHandler(enabled = showCreateWorkout) {
+            showCreateWorkout = false
         }
         AnimatedVisibility(
-            visible = openSetId != null,
+            visible = showCreateWorkout,
             enter = slideInVertically(animationSpec = tween(360)) { it },
             exit  = slideOutVertically(animationSpec = tween(300)) { it }
         ) {
-            openSetId?.let { setId ->
-                com.purefit.app.ui.screens.sets.TrainingSetDetailScreen(
-                    setId = setId,
-                    onBack = { openSetId = null },
-                    onStartWorkout = onStartWorkout
-                )
-            }
+            com.purefit.app.ui.screens.sets.CreateWorkoutScreen(
+                onBack = { showCreateWorkout = false },
+                onCreated = { showCreateWorkout = false; onSetChanged() }
+            )
         }
 
         // ── Exercise detail overlay ───────────────────────────────────────────
@@ -335,51 +349,56 @@ fun CatalogScreen(
     }
 }
 
-// ── Active filter chips ───────────────────────────────────────────────────────
+// ── Body part quick chips ─────────────────────────────────────────────────────
+
+private val CardSelectedColor = Color(0xFFF0F0E8)
+private val CardSelectedTextColor = Color(0xFF12160A)
 
 @Composable
-private fun ActiveFilterChips(filters: FilterState, viewModel: CatalogViewModel, colors: AppColors) {
-    val bp = filters.selectedBodyPart
-    val mu = filters.selectedMuscle
-    val eq = filters.selectedEquipment
-    val ca = filters.selectedCategory
-    if (bp == null && mu == null && eq == null && ca == null) return
+private fun BodyPartQuickChips(filters: FilterState, viewModel: CatalogViewModel, colors: AppColors) {
+    val bodyParts = filters.bodyParts.map { it.name }
+    if (bodyParts.isEmpty()) return
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 10.dp),
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
     ) {
-        if (bp != null) ActiveChip(stringResource(R.string.catalog_chip_body, bp)) { viewModel.selectBodyPart(null) }
-        if (mu != null) ActiveChip(stringResource(R.string.catalog_chip_muscle, mu)) { viewModel.selectMuscle(null) }
-        if (eq != null) ActiveChip(stringResource(R.string.catalog_chip_equipment, eq)) { viewModel.selectEquipment(null) }
-        if (ca != null) ActiveChip(stringResource(R.string.catalog_chip_category, ca)) { viewModel.selectCategory(null) }
-    }
-}
-
-@Composable
-private fun ActiveChip(label: String, onRemove: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Lime.copy(alpha = 0.12f))
-            .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(label, color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .background(Lime.copy(alpha = 0.2f))
-                .clickable { onRemove() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Close, contentDescription = null, tint = Lime, modifier = Modifier.size(10.dp))
+        // "Все" chip
+        item {
+            val isAll = filters.selectedBodyPart == null
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(if (isAll) CardSelectedColor else colors.surfaceVariant)
+                    .clickable { viewModel.selectBodyPart(null) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "Все",
+                    fontSize = 13.sp,
+                    fontWeight = if (isAll) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isAll) CardSelectedTextColor else colors.textSecondary
+                )
+            }
+        }
+        items(bodyParts.size) { index ->
+            val bp = bodyParts[index]
+            val isSelected = filters.selectedBodyPart?.equals(bp, ignoreCase = true) == true
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(if (isSelected) CardSelectedColor else colors.surfaceVariant)
+                    .clickable { viewModel.selectBodyPart(if (isSelected) null else bp) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    bp.replaceFirstChar { it.uppercase() },
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) CardSelectedTextColor else colors.textSecondary
+                )
+            }
         }
     }
 }
@@ -523,7 +542,7 @@ private fun ExerciseCard(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.card)
+            .background(Color.White)
             .clickable(onClick = onClick)
     ) {
         Box {
@@ -533,12 +552,12 @@ private fun ExerciseCard(
                     .crossfade(true)
                     .build(),
                 contentDescription = exercise.name,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 placeholder = painterResource(R.drawable.ic_exercise_placeholder),
                 error = painterResource(R.drawable.ic_exercise_placeholder),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(150.dp)
                     .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             )
             // Add to Set button
@@ -547,7 +566,7 @@ private fun ExerciseCard(
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .size(28.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clip(CircleShape)
                     .background(Lime)
                     .clickable(onClick = onAddToSet),
                 contentAlignment = Alignment.Center
@@ -555,40 +574,28 @@ private fun ExerciseCard(
                 Icon(
                     Icons.Default.Add,
                     contentDescription = "Add to workout",
-                    tint = colors.background,
+                    tint = Color(0xFF12160A),
                     modifier = Modifier.size(16.dp)
                 )
             }
         }
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             Text(
                 text = exercise.name,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = colors.onBackground,
+                color = Color(0xFF12160A),
                 maxLines = 2,
                 lineHeight = 17.sp
             )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ExerciseTypeBadge(exercise.category, small = true)
-                if (exercise.bodyParts.isNotEmpty()) {
-                    ExerciseBodyPartBadge(exercise.bodyParts.first(), colors)
-                }
+            if (exercise.bodyParts.isNotEmpty()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = exercise.bodyParts.first().replaceFirstChar { it.uppercase() },
+                    fontSize = 12.sp,
+                    color = Color(0xFF12160A).copy(alpha = 0.5f)
+                )
             }
         }
     }
-}
-
-@Composable
-private fun ExerciseBodyPartBadge(bodyPart: String, colors: AppColors) {
-    Text(
-        text = bodyPart.replaceFirstChar { it.uppercase() },
-        fontSize = 10.sp,
-        color = colors.textSecondary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(colors.surfaceVariant)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    )
 }

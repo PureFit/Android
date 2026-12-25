@@ -9,7 +9,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object ApiClient {
 
-    private const val BASE_URL = "https://backend-production-fd77.up.railway.app/"
+    private val BASE_URL = AppConfig.baseUrl
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
@@ -40,6 +40,7 @@ object ApiClient {
     private var _mediaApi: MediaApi? = null
     private var _aiChatApi: AiChatApi? = null
     private var _subscriptionApi: SubscriptionApi? = null
+    private var _exerciseRecordApi: ExerciseRecordApi? = null
 
     val profileApi: ProfileApi get() = _profileApi!!
     val exerciseApi: ExerciseApi get() = _exerciseApi!!
@@ -52,6 +53,7 @@ object ApiClient {
     val mediaApi: MediaApi get() = _mediaApi!!
     val aiChatApi: AiChatApi get() = _aiChatApi!!
     val subscriptionApi: SubscriptionApi get() = _subscriptionApi!!
+    val exerciseRecordApi: ExerciseRecordApi get() = _exerciseRecordApi!!
 
     fun init(context: Context) {
         if (_profileApi != null) return
@@ -78,6 +80,7 @@ object ApiClient {
         _socialApi       = authenticatedRetrofit.create(SocialApi::class.java)
         _mediaApi        = authenticatedRetrofit.create(MediaApi::class.java)
         _aiChatApi       = authenticatedRetrofit.create(AiChatApi::class.java)
-        _subscriptionApi = authenticatedRetrofit.create(SubscriptionApi::class.java)
+        _subscriptionApi      = authenticatedRetrofit.create(SubscriptionApi::class.java)
+        _exerciseRecordApi   = authenticatedRetrofit.create(ExerciseRecordApi::class.java)
     }
 }

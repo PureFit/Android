@@ -5,6 +5,7 @@ import com.purefit.app.data.api.models.FriendDto
 import com.purefit.app.data.api.models.FriendRequestDto
 import com.purefit.app.data.api.models.SentFriendRequestDto
 import com.purefit.app.data.api.models.LeaderboardEntryDto
+import com.purefit.app.data.api.models.FriendActivityDto
 import com.purefit.app.data.api.models.UserPublicProfileDto
 import com.purefit.app.data.api.models.UserSearchResultDto
 import retrofit2.Response
@@ -77,6 +78,11 @@ interface SocialApi {
         @Header("Authorization") bearer: String,
         @Query("username") username: String
     ): Response<BaseResponse<List<UserSearchResultDto>>>
+
+    @GET("api/social/feed")
+    suspend fun getFeed(
+        @Header("Authorization") bearer: String
+    ): Response<BaseResponse<List<FriendActivityDto>>>
 
     @GET("api/social/profile/{targetUserId}")
     suspend fun getPublicProfile(

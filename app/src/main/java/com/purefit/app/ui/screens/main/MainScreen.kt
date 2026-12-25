@@ -2,6 +2,7 @@ package com.purefit.app.ui.screens.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -88,6 +89,13 @@ fun MainScreen(
     val navItems = baseNavItems
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var openSetDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastOpenSetDetailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var setDetailRefreshTrigger by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(openSetDetailId) {
+        if (openSetDetailId != null) lastOpenSetDetailId = openSetDetailId
+        else if (lastOpenSetDetailId != null) setDetailRefreshTrigger++
+    }
     var showProgress by rememberSaveable { mutableStateOf(false) }
     var showAchievements by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
@@ -123,6 +131,7 @@ fun MainScreen(
         if (hasPlan != null) planRefreshKey++
     }
 
+    BackHandler(enabled = openSetDetailId != null) { openSetDetailId = null }
     BackHandler(enabled = showHistory) { showHistory = false }
     BackHandler(enabled = showAchievements && !showHistory) { showAchievements = false }
     BackHandler(enabled = showProgress && !showAchievements && !showHistory) { showProgress = false }
@@ -181,7 +190,13 @@ fun MainScreen(
                         onGoHome = { selectedTab = 0 },
                         reloadTrigger = planRefreshKey
                     )
-                    "Catalog" -> CatalogScreen(onStartWorkout = onStartWorkout, onViewProfile = onViewUserProfile, onSetChanged = { planRefreshKey++ })
+                    "Catalog" -> CatalogScreen(
+                        onStartWorkout = onStartWorkout,
+                        onViewProfile = onViewUserProfile,
+                        onSetChanged = { planRefreshKey++ },
+                        onOpenSet = { openSetDetailId = it },
+                        setDetailRefreshTrigger = setDetailRefreshTrigger
+                    )
                     "AI"      -> AiTrainerScreen()
                     "Social"  -> SocialScreen(onViewProfile = onViewUserProfile)
                 }
@@ -234,6 +249,25 @@ fun MainScreen(
         if (showSettings) {
             Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
                 SettingsScreen(onBack = { showSettings = false })
+            }
+        }
+
+        // ── Workout detail overlay (full-screen, covers bottom nav) ──────────
+        AnimatedVisibility(
+            visible = openSetDetailId != null,
+            modifier = Modifier.fillMaxSize(),
+            enter = slideInVertically(animationSpec = tween(360)) { it },
+            exit  = slideOutVertically(animationSpec = tween(300)) { it }
+        ) {
+            lastOpenSetDetailId?.let { id ->
+                Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                    com.purefit.app.ui.screens.sets.TrainingSetDetailScreen(
+                        setId = id,
+                        onBack = { openSetDetailId = null },
+                        onStartWorkout = onStartWorkout,
+                        onViewProfile  = onViewUserProfile
+                    )
+                }
             }
         }
 

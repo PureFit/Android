@@ -11,6 +11,7 @@ import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.SessionRepository
 import com.purefit.app.data.repository.TrainingSetRepository
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -119,36 +120,42 @@ class TrainingSetDetailViewModel(
         val images = mutableMapOf<String, String>()
         set.setBlocks.forEach { block ->
             block.exerciseEntries.forEach { entry ->
+                Log.d("IMAGES", "entry ${entry.exerciseName}: exerciseImageUrl=${entry.exerciseImageUrl}")
                 entry.exerciseName?.let { names[entry.exerciseId] = it }
                 entry.exerciseImageUrl?.takeIf { it.isNotBlank() }?.let { images[entry.exerciseId] = it }
             }
         }
+        Log.d("IMAGES", "images from set response: $images")
         _exerciseNames.value = names
         _exerciseImages.value = images
         if (set.imageUrl.isNullOrBlank()) {
             _firstExerciseImageUrl.value = orderedIds.firstNotNullOfOrNull { images[it] }
         }
 
-        // Load full exercise details in parallel (only needed for edit sheet)
+        // Load full exercise details (muscles/bodyParts for edit sheet; gifUrl as image fallback)
         val ids = orderedIds.distinct()
         viewModelScope.launch {
             val muscles = mutableMapOf<String, List<String>>()
             val bodyParts = mutableMapOf<String, List<String>>()
             val detailsMap = mutableMapOf<String, ExerciseDetailsDto>()
-            ids.map { id ->
-                kotlinx.coroutines.async {
-                    exerciseRepository.getExerciseById(id)?.let { id to it }
-                }
-            }.forEach { deferred ->
-                deferred.await()?.let { (id, details) ->
-                    muscles[id] = details.primaryMuscles
-                    bodyParts[id] = details.bodyParts
-                    detailsMap[id] = details
+            ids.forEach { id ->
+                val details = exerciseRepository.getExerciseById(id)
+                Log.d("IMAGES", "getExerciseById($id) -> gifUrl=${details?.gifUrl}, imageUrl=${details?.imageUrl}")
+                details?.let { d ->
+                    muscles[id] = d.primaryMuscles
+                    bodyParts[id] = d.bodyParts
+                    detailsMap[id] = d
+                    // Always prefer gifUrl — .jpg imageUrl may not render via Coil
+                    val url = d.gifUrl?.takeIf { it.isNotBlank() }
+                        ?: d.imageUrl?.takeIf { it.isNotBlank() }
+                    if (url != null) images[id] = url
                 }
             }
+            Log.d("IMAGES", "images after fallback: $images")
             _musclesByExercise.value = muscles
             _bodyPartsByExercise.value = bodyParts
             _exerciseDetailsMap.value = detailsMap
+            _exerciseImages.value = images.toMap()
         }
     }
 
@@ -285,6 +292,7 @@ class TrainingSetDetailViewModel(
         weightKg: Float?,
         speedKmh: Float?,
         rest: Int,
+        intervals: List<IntervalRequest>? = null,
         onDone: () -> Unit
     ) {
         viewModelScope.launch {
@@ -296,7 +304,8 @@ class TrainingSetDetailViewModel(
                     distanceMeters = distanceMeters,
                     weightKg = weightKg,
                     speedKmh = speedKmh,
-                    restAfterCurrentEntrySeconds = rest
+                    restAfterCurrentEntrySeconds = rest,
+                    intervals = intervals
                 )
             )
             loadSet(setId)

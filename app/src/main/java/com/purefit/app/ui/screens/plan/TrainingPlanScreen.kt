@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
@@ -587,10 +588,10 @@ private fun PlanHeader(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = plan.name ?: "Мой план",
-                fontFamily = SofiaSansFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 26.sp,
                 lineHeight = 30.sp,
+                letterSpacing = (-0.02).sp,
                 color = colors.onBackground
             )
             val dateLine = planDateLine(plan.weeks)
@@ -686,7 +687,7 @@ private fun PlanWeekBarColumn(
     val barColor = when {
         isActive   -> Lime
         isSelected -> Color.White
-        else       -> Color(0xFF1C1F18)
+        else       -> Color(0xFF3A3F34)
     }
     val alias = week.alias?.ifBlank { weekPhaseLabel(week.description.orEmpty()) } ?: weekPhaseLabel(week.description.orEmpty())
     val dateRange = weekDateRange(week.startDate, week.endDate)
@@ -701,7 +702,7 @@ private fun PlanWeekBarColumn(
             fontFamily = SofiaSansFamily,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 20.sp,
-            color = if (isActive || isSelected) Lime else colors.onBackground
+            color = colors.onBackground
         )
         Spacer(Modifier.height(4.dp))
         Box(
@@ -837,27 +838,25 @@ private fun PlanTrainingCard(training: PlanTrainingDto, onClick: () -> Unit) {
 
         // Training image 64×64dp
         val imageUrl = training.trainingSet?.imageUrl
-        if (imageUrl != null) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(14.dp))
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
                 Icon(
                     Icons.Default.FitnessCenter,
                     contentDescription = null,
-                    tint = colors.textHint,
+                    tint = Color(0xFF8A907E),
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -911,10 +910,10 @@ private fun PlanTrainingCard(training: PlanTrainingDto, onClick: () -> Unit) {
                 modifier = Modifier.size(22.dp)
             )
             else -> Icon(
-                Icons.Default.PlayArrow,
+                Icons.Default.ChevronRight,
                 contentDescription = null,
                 tint = colors.textHint,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -957,7 +956,12 @@ private fun doneSubtitle(training: PlanTrainingDto): String {
 
 private fun todaySubtitle(training: PlanTrainingDto): String {
     val mins = trainingDurationMins(training.startPlannedDate, training.endPlannedDate)
-    return if (mins != null) "Сегодня, $mins мин" else "Сегодня"
+    val exercises = training.trainingSet?.exerciseCount ?: 0
+    return when {
+        mins != null && exercises > 0 -> "Сегодня, $mins мин, $exercises ${exerciseLabel(exercises)}"
+        mins != null -> "Сегодня, $mins мин"
+        else -> "Сегодня"
+    }
 }
 
 private fun futureSubtitle(training: PlanTrainingDto): String {
@@ -1018,7 +1022,7 @@ private fun weeksLabel(n: Int): String = when {
 }
 
 private fun weekFullName(week: WeekPlanDto): String =
-    week.alias?.ifBlank { weekPhaseLabel(week.description.orEmpty()) } ?: weekPhaseLabel(week.description.orEmpty())
+    week.description.ifBlank { week.alias ?: "Неделя ${week.weekNumber}" }
 
 private fun trainingDurationMins(startIso: String, endIso: String): Long? {
     return try {
@@ -1032,9 +1036,12 @@ private fun trainingDurationMins(startIso: String, endIso: String): Long? {
 
 private fun isToday(isoDate: String): Boolean {
     return try {
-        val dt = LocalDateTime.parse(isoDate)
-        val today = LocalDate.now()
-        dt.toLocalDate() == today
+        val date = try {
+            java.time.OffsetDateTime.parse(isoDate).toLocalDate()
+        } catch (_: Exception) {
+            LocalDateTime.parse(isoDate).toLocalDate()
+        }
+        date == LocalDate.now()
     } catch (_: Exception) { false }
 }
 
@@ -1187,6 +1194,18 @@ private fun SessionResultSheet(data: SessionResultData, onDismiss: () -> Unit) {
     val colors = LocalAppColors.current
     val session = data.session
     val accent = if (colors.isDark) Lime else LimeDark
+    var showMuscleMap by remember { mutableStateOf(false) }
+
+    if (showMuscleMap && !data.musclePercentages.isNullOrEmpty()) {
+        com.purefit.app.ui.components.MuscleMapSheet(
+            data = com.purefit.app.ui.components.MuscleMapData.Load(
+                percentages = data.musclePercentages,
+                subtitle = session.trainingSetName,
+                svg = data.muscleSvg
+            ),
+            onDismiss = { showMuscleMap = false }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1260,7 +1279,8 @@ private fun SessionResultSheet(data: SessionResultData, onDismiss: () -> Unit) {
                             .fillMaxWidth()
                             .height(280.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(colors.card),
+                            .background(colors.card)
+                            .clickable { showMuscleMap = true },
                         contentAlignment = Alignment.Center
                     ) {
                         AndroidView(

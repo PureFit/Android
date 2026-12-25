@@ -26,9 +26,9 @@ enum class QuestionnaireStep {
 }
 
 data class CommonParamsState(
-    val sessionsPerWeek: Int = 3,
-    val sessionDurationMinutes: Int = 60,
-    val availableEquipment: MutableList<String> = mutableListOf(),
+    val trainingDays: Set<Int> = setOf(0, 2, 4), // 0=Пн, 1=Вт, 2=Ср, 3=Чт, 4=Пт, 5=Сб, 6=Вс
+    val sessionDurationMinutes: Int = 45,
+    val location: String = "gym",               // "gym" | "home" | "bodyweight"
     val planDurationWeeks: Int = 8,
     val freeTextWish: String = ""
 )
@@ -45,7 +45,8 @@ data class QuestionnaireUiState(
 )
 
 class PlanQuestionnaireViewModel(
-    private val planRepository: PlanRepository
+    private val planRepository: PlanRepository,
+    private val tokenDataStore: com.purefit.app.data.local.TokenDataStore
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuestionnaireUiState())
@@ -124,32 +125,22 @@ class PlanQuestionnaireViewModel(
 
     // ─── Мутации CommonParams ─────────────────────────────────────────────────
 
-    fun setSessionsPerWeek(value: Int) {
-        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(sessionsPerWeek = value))
+    fun toggleTrainingDay(day: Int) {
+        val current = _state.value.commonParams.trainingDays.toMutableSet()
+        if (day in current) current.remove(day) else current.add(day)
+        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(trainingDays = current))
     }
 
     fun setSessionDuration(minutes: Int) {
         _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(sessionDurationMinutes = minutes))
     }
 
-    fun toggleEquipment(item: String) {
-        val current = _state.value.commonParams.availableEquipment.toMutableList()
-        if (item in current) current.remove(item) else current.add(item)
-        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(availableEquipment = current))
-    }
-
-    fun toggleSelectAllEquipment(allOptions: List<String>) {
-        val current = _state.value.commonParams.availableEquipment
-        val newList = if (current.containsAll(allOptions)) mutableListOf() else allOptions.toMutableList()
-        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(availableEquipment = newList))
+    fun setLocation(location: String) {
+        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(location = location))
     }
 
     fun setPlanDuration(weeks: Int) {
         _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(planDurationWeeks = weeks))
-    }
-
-    fun setFreeTextWish(text: String) {
-        _state.value = _state.value.copy(commonParams = _state.value.commonParams.copy(freeTextWish = text))
     }
 
     // ─── Отправка ─────────────────────────────────────────────────────────────
@@ -162,16 +153,25 @@ class PlanQuestionnaireViewModel(
         _state.value = s.copy(isSubmitting = true, error = null)
 
         viewModelScope.launch {
+            val equipment = when (s.commonParams.location) {
+                "gym"  -> listOf("barbell", "olympic barbell", "ez barbell", "dumbbell", "kettlebell", "cable", "leverage machine", "smith machine", "body weight", "resistance band", "rope")
+                "home" -> listOf("dumbbell", "resistance band", "band", "yoga mat", "body weight")
+                else   -> listOf("body weight")
+            }
             val request = CreatePlanRequest(
                 planType = planType.name,
                 planSubType = subType.name,
                 goalMetadata = gson.toJson(metadataToMap(s.goalMetadata)),
-                sessionsPerWeek = s.commonParams.sessionsPerWeek,
+                sessionsPerWeek = s.commonParams.trainingDays.size.coerceAtLeast(1),
                 sessionDurationMinutes = s.commonParams.sessionDurationMinutes,
-                availableEquipment = s.commonParams.availableEquipment.toList(),
+                availableEquipment = equipment,
                 planDurationWeeks = s.commonParams.planDurationWeeks,
                 freeTextWish = s.commonParams.freeTextWish.takeIf { it.isNotBlank() }
             )
+
+            // Сохраняем запрос для повтора при ошибке
+            tokenDataStore.savePlanRequestJson(gson.toJson(request))
+            tokenDataStore.savePlanReadyShown(false)
 
             // Сервер возвращает 202 сразу — не ждём генерации AI
             val accepted = planRepository.createPlan(request)
@@ -230,8 +230,10 @@ class PlanQuestionnaireViewModel(
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            PlanQuestionnaireViewModel(PlanRepository(TokenDataStore(context))) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val store = TokenDataStore(context)
+            return PlanQuestionnaireViewModel(PlanRepository(store), store) as T
+        }
     }
 }
 

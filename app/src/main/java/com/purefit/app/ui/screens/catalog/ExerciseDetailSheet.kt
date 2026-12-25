@@ -3,11 +3,14 @@ package com.purefit.app.ui.screens.catalog
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +41,23 @@ fun ExerciseDetailSheet(
     var loading by remember { mutableStateOf(true) }
     var muscleSvg by remember { mutableStateOf<String?>(null) }
     var muscleSvgLoading by remember { mutableStateOf(false) }
+    var showMuscleMap by remember { mutableStateOf(false) }
+
+    val currentDetail = detail
+    if (showMuscleMap && currentDetail != null && muscleSvg != null) {
+        val percentages = buildMap<String, Float> {
+            currentDetail.primaryMuscles.forEach { put(it, 100f) }
+            currentDetail.secondaryMuscles.forEach { putIfAbsent(it, 50f) }
+        }
+        com.purefit.app.ui.components.MuscleMapSheet(
+            data = com.purefit.app.ui.components.MuscleMapData.Load(
+                percentages = percentages,
+                subtitle = currentDetail.nameRu ?: currentDetail.name,
+                svg = muscleSvg
+            ),
+            onDismiss = { showMuscleMap = false }
+        )
+    }
     val context = LocalContext.current
     val repository = remember {
         com.purefit.app.data.repository.ExerciseRepository(
@@ -173,7 +193,7 @@ fun ExerciseDetailSheet(
                 if (muscleSvgLoading || muscleSvg != null) {
                     item {
                         SectionBlock(title = "Body Map") {
-                            ExerciseMuscleSvg(muscleSvg, muscleSvgLoading)
+                            ExerciseMuscleSvg(muscleSvg, muscleSvgLoading, onExpand = { showMuscleMap = true })
                         }
                     }
                 }
@@ -378,34 +398,56 @@ private fun ExerciseMusclePercentages(
 }
 
 @Composable
-private fun ExerciseMuscleSvg(svgContent: String?, isLoading: Boolean) {
+private fun ExerciseMuscleSvg(svgContent: String?, isLoading: Boolean, onExpand: (() -> Unit)? = null) {
+    val colors = LocalAppColors.current
     Box(
         modifier = Modifier.fillMaxWidth().height(260.dp)
-            .clip(RoundedCornerShape(12.dp)).background(SurfaceVariant),
+            .clip(RoundedCornerShape(12.dp)).background(SurfaceVariant)
+            .then(if (svgContent != null && onExpand != null) Modifier.clickable { onExpand() } else Modifier),
         contentAlignment = Alignment.Center
     ) {
         when {
             isLoading -> CircularProgressIndicator(color = Lime, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-            svgContent != null -> AndroidView(
-                factory = { ctx ->
-                    android.webkit.WebView(ctx).apply {
-                        settings.javaScriptEnabled = false
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        isHorizontalScrollBarEnabled = false
-                        isVerticalScrollBarEnabled = false
-                    }
-                },
-                update = { wv ->
-                    val html = """<!DOCTYPE html><html><head>
+            svgContent != null -> {
+                AndroidView(
+                    factory = { ctx ->
+                        android.webkit.WebView(ctx).apply {
+                            settings.javaScriptEnabled = false
+                            settings.loadWithOverviewMode = true
+                            settings.useWideViewPort = true
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            isHorizontalScrollBarEnabled = false
+                            isVerticalScrollBarEnabled = false
+                        }
+                    },
+                    update = { wv ->
+                        val html = """<!DOCTYPE html><html><head>
                         <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
                         <style>* { -webkit-user-select:none; user-select:none; } html,body{margin:0;padding:0;background:transparent;} svg{width:100%;height:auto;display:block;}</style>
                         </head><body>${svgContent.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"")}</body></html>"""
-                    wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+                        wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (onExpand != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(colors.cardButton),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.OpenInFull,
+                            contentDescription = null,
+                            tint = colors.onBackground,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
             else -> Unit
         }
     }

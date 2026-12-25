@@ -39,6 +39,19 @@ data class UserSearchResultDto(
     val friendshipId: String?
 )
 
+data class FriendActivityDto(
+    val userId: String,
+    val username: String,
+    val avatarUrl: String?,
+    val setId: String?,
+    val setName: String?,
+    val setImageUrl: String?,
+    val bodyPartFocus: String?,
+    val exerciseCount: Int,
+    val isPublicSet: Boolean,
+    val occurredAt: String
+)
+
 data class UserPublicProfileDto(
     val userId: String,
     val username: String,

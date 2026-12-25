@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -174,7 +175,23 @@ fun UserPublicProfileScreen(
     val muscleSvg by vm.muscleSvg.collectAsState()
     val svgLoading by vm.svgLoading.collectAsState()
     var showRaw by remember { mutableStateOf(false) }
+    var showMuscleMap by remember { mutableStateOf(false) }
     val accent = if (colors.isDark) Lime else LimeDark
+
+    val profileForMap = profile
+    if (showMuscleMap && profileForMap != null) {
+        val statsForMap = profileForMap.workloadStats.filter { it.category == "Muscle" }
+        if (statsForMap.isNotEmpty()) {
+            com.purefit.app.ui.components.MuscleMapSheet(
+                data = com.purefit.app.ui.components.MuscleMapData.Load(
+                    percentages = statsForMap.associate { it.name to it.percent },
+                    subtitle = profileForMap.username,
+                    svg = muscleSvg
+                ),
+                onDismiss = { showMuscleMap = false }
+            )
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
 
@@ -378,7 +395,8 @@ fun UserPublicProfileScreen(
                                         .fillMaxWidth()
                                         .height(280.dp)
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(colors.card),
+                                        .background(colors.card)
+                                        .clickable { if (muscleSvg != null) showMuscleMap = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     when {
@@ -404,6 +422,24 @@ fun UserPublicProfileScreen(
                                             },
                                             modifier = Modifier.fillMaxSize()
                                         )
+                                    }
+                                    if (muscleSvg != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(8.dp)
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.cardButton),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.OpenInFull,
+                                                contentDescription = null,
+                                                tint = colors.onBackground,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
                                     }
                                 }
 

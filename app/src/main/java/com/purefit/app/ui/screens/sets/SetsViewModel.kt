@@ -252,7 +252,42 @@ class SetsViewModel(
                     bodyPartFocus = bodyPartFocus
                 )
             )
+            _tab.value = SetsTab.MINE
             loadSets(reset = true)
+        }
+    }
+
+    fun voteSet(setId: String, isLike: Boolean) {
+        viewModelScope.launch {
+            val set = (_state.value.sets + _state.value.baseSets).firstOrNull { it.id == setId } ?: return@launch
+            val currentVote = set.userVote
+            val toggleOff = (isLike && currentVote == "Like") || (!isLike && currentVote == "Dislike")
+            val newVote = if (toggleOff) null else if (isLike) "Like" else "Dislike"
+
+            fun update(list: List<TrainingSetDto>) = list.map { s ->
+                if (s.id != setId) s else s.copy(
+                    userVote = newVote,
+                    likesCount = when {
+                        isLike && !toggleOff -> s.likesCount + 1
+                        isLike && toggleOff  -> (s.likesCount - 1).coerceAtLeast(0)
+                        currentVote == "Like" -> (s.likesCount - 1).coerceAtLeast(0)
+                        else -> s.likesCount
+                    },
+                    dislikesCount = when {
+                        !isLike && !toggleOff    -> s.dislikesCount + 1
+                        !isLike && toggleOff     -> (s.dislikesCount - 1).coerceAtLeast(0)
+                        currentVote == "Dislike" -> (s.dislikesCount - 1).coerceAtLeast(0)
+                        else -> s.dislikesCount
+                    }
+                )
+            }
+            _state.value = _state.value.copy(
+                sets     = update(_state.value.sets),
+                baseSets = update(_state.value.baseSets)
+            )
+
+            if (toggleOff) repository.unvoteSet(setId)
+            else repository.voteSet(setId, isLike)
         }
     }
 
