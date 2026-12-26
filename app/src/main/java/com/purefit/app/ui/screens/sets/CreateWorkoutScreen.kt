@@ -1,5 +1,10 @@
 package com.purefit.app.ui.screens.sets
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,9 +37,9 @@ import coil.request.ImageRequest
 import com.purefit.app.data.api.models.AddBlockRequest
 import com.purefit.app.data.api.models.AddExerciseEntryRequest
 import com.purefit.app.data.api.models.CreateSetRequest
+import com.purefit.app.data.api.models.ExerciseDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.TrainingSetRepository
-import com.purefit.app.ui.components.ExercisePickerSheet
 import com.purefit.app.ui.theme.AppColors
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
@@ -107,9 +112,13 @@ fun CreateWorkoutScreen(
     var isSaving by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    var pickerTargetBlockIndex by remember { mutableIntStateOf(-1) }
+    // New picker / arranger overlay state
+    var showPicker by remember { mutableStateOf(false) }
+    var pickerResult by remember { mutableStateOf<List<ExerciseDto>>(emptyList()) }
+    var showArranger by remember { mutableStateOf(false) }
 
     val canSave = name.isNotBlank() && blocks.any { it.entries.isNotEmpty() }
+    val hasExercises = blocks.any { it.entries.isNotEmpty() }
 
     Scaffold(
         topBar = {
@@ -302,6 +311,45 @@ fun CreateWorkoutScreen(
                     }
                 }
 
+                // ── Pick exercises button (new flow) ─────────────────────────
+                item(key = "pick_exercises") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (hasExercises) colors.card else Lime.copy(alpha = 0.12f))
+                            .border(
+                                1.5.dp,
+                                if (hasExercises) colors.surfaceVariant else Lime.copy(alpha = 0.5f),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { showPicker = true }
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                tint = if (hasExercises) colors.textSecondary else Lime,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                if (hasExercises) "Изменить упражнения" else "Выбрать упражнения",
+                                fontSize = 14.sp,
+                                color = if (hasExercises) colors.textSecondary else Lime,
+                                fontWeight = if (hasExercises) FontWeight.Normal else FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
                 // ── Blocks ────────────────────────────────────────────────────
                 blocks.forEachIndexed { blockIndex, block ->
                     if (blockIndex > 0 && !simpleMode) {
@@ -359,7 +407,7 @@ fun CreateWorkoutScreen(
                             onRemoveBlock = if (blocks.size > 1) {
                                 { blocks = blocks.toMutableList().also { it.removeAt(blockIndex) } }
                             } else null,
-                            onAddExercise = { pickerTargetBlockIndex = blockIndex }
+                            onAddExercise = { showPicker = true }
                         )
                     }
                 }
@@ -543,26 +591,53 @@ fun CreateWorkoutScreen(
         }
     }
 
-    // ── Exercise picker sheet ─────────────────────────────────────────────────
-    if (pickerTargetBlockIndex >= 0) {
-        val idx = pickerTargetBlockIndex
-        ExercisePickerSheet(
-            onDismiss = { pickerTargetBlockIndex = -1 },
-            onPick = { exercise ->
-                if (idx in blocks.indices) {
-                    val block = blocks[idx]
-                    val entry = DraftEntry(
-                        exerciseId = exercise.id,
-                        exerciseName = exercise.name,
-                        nameRu = exercise.nameRu,
-                        gifUrl = exercise.gifUrl,
-                        exerciseTypeId = exercise.exerciseTypes.firstOrNull()?.id ?: ""
+    // ── ExercisePickerScreen overlay ──────────────────────────────────────────
+    BackHandler(enabled = showPicker && !showArranger) { showPicker = false }
+    AnimatedVisibility(
+        visible = showPicker && !showArranger,
+        enter = slideInVertically(tween(360)) { it },
+        exit = slideOutVertically(tween(300)) { it }
+    ) {
+        ExercisePickerScreen(
+            onBack = { showPicker = false },
+            onConfirm = { exercises ->
+                pickerResult = exercises
+                showArranger = true
+            }
+        )
+    }
+
+    // ── BlockArrangerScreen overlay ───────────────────────────────────────────
+    BackHandler(enabled = showArranger) { showArranger = false }
+    AnimatedVisibility(
+        visible = showArranger,
+        enter = slideInVertically(tween(360)) { it },
+        exit = slideOutVertically(tween(300)) { it }
+    ) {
+        BlockArrangerScreen(
+            exercises = pickerResult,
+            onBack = { showArranger = false },
+            onSave = { arrangedBlocks ->
+                // Convert ArrangerBlock → DraftBlock and replace current blocks
+                blocks = arrangedBlocks.map { ab ->
+                    DraftBlock(
+                        entries = ab.entries.map { ae ->
+                            DraftEntry(
+                                exerciseId = ae.exercise.id,
+                                exerciseName = ae.exercise.name,
+                                nameRu = ae.exercise.nameRu,
+                                gifUrl = ae.exercise.gifUrl,
+                                exerciseTypeId = ae.exercise.exerciseTypes.firstOrNull()?.id ?: ""
+                            )
+                        },
+                        setsCount = ab.rounds,
+                        restBetweenSetsSeconds = 90,
+                        restAfterBlockSeconds = 120
                     )
-                    blocks = blocks.toMutableList().also { bl ->
-                        bl[idx] = block.copy(entries = block.entries + entry)
-                    }
-                }
-                pickerTargetBlockIndex = -1
+                }.filter { it.entries.isNotEmpty() }
+                    .ifEmpty { listOf(DraftBlock()) }
+                showArranger = false
+                showPicker = false
             }
         )
     }
