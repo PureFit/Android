@@ -176,9 +176,12 @@ class TrainingSetDetailViewModel(
         startLoadPolling(setId, expectNewResult = true)
     }
 
-    /** Call when user exits edit mode — marks current result stale and re-polls. */
+    /** Call when user exits edit mode — triggers recalculation on server and re-polls. */
     fun onEditModeExited(setId: String) {
         _loadStatus.value = "stale"
+        viewModelScope.launch {
+            workoutLoadRepository.triggerLoad(setId) // POST /api/workout-load/{id}/recalculate
+        }
         startLoadPolling(setId, expectNewResult = true)
     }
 
