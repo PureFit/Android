@@ -107,15 +107,24 @@ class MainViewModel(
             val result = planRepository.hasPlan()
             _hasPlan.value = result == true
 
-            // При возврате в приложение: если план Active и пользователь ещё не открывал —
-            // показываем экран сборки в состоянии «готово»
-            if (result == true && !_isGenerating.value) {
+            if (!_isGenerating.value) {
                 val statusDto = planRepository.getPlanStatus()
-                if (statusDto?.status == "Active") {
-                    val shown = tokenDataStore.getPlanReadyShown()
-                    if (!shown) {
-                        _planStatus.value = statusDto
-                        _shouldShowBuilding.value = true
+                _planStatus.value = statusDto
+                when (statusDto?.status) {
+                    "Active" -> {
+                        _hasPlan.value = true
+                        val shown = tokenDataStore.getPlanReadyShown()
+                        if (!shown) {
+                            _shouldShowBuilding.value = true
+                        }
+                    }
+                    "Failed" -> {
+                        _planGenerationFailed.value = true
+                        _hasPlan.value = false
+                    }
+                    "Generating", "SkeletonReady", "ExercisesReady" -> {
+                        // Приложение перезапустили пока шла генерация — возобновляем polling
+                        onPlanCreationStarted()
                     }
                 }
             }
