@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.purefit.app.data.api.models.MuscleRecoveryDto
 import com.purefit.app.data.local.TokenDataStore
+import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.RecoveryRepository
 import com.purefit.app.ui.components.RecoveryDecay
 import kotlinx.coroutines.delay
@@ -45,13 +46,16 @@ data class RecoveryUiState(
     /** Selected muscleId — highlights on map and in list. */
     val selectedMuscleId: String? = null,
     val hasApproximate: Boolean = false,
-    val nowInstant: Instant = Instant.now()
+    val nowInstant: Instant = Instant.now(),
+    /** SVG content for muscle body map. */
+    val muscleSvg: String? = null
 )
 
 // ── ViewModel ─────────────────────────────────────────────────────────────────
 
 class RecoveryViewModel(
-    private val repository: RecoveryRepository
+    private val repository: RecoveryRepository,
+    private val exerciseRepository: ExerciseRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RecoveryUiState())
@@ -67,7 +71,10 @@ class RecoveryViewModel(
             _state.value = _state.value.copy(isLoading = true)
             val dtos = repository.getCurrent()
             updateItems(dtos)
-            _state.value = _state.value.copy(isLoading = false)
+            // Load body SVG for muscle map
+            val percentMap = dtos.associate { it.muscleId to RecoveryDecay.readinessNow(it) }
+            val svg = try { exerciseRepository.getMuscleSvgByPercentages(percentMap) } catch (_: Exception) { null }
+            _state.value = _state.value.copy(isLoading = false, muscleSvg = svg)
         }
     }
 
@@ -170,7 +177,10 @@ class RecoveryViewModel(
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val tokenDataStore = TokenDataStore(context)
-                return RecoveryViewModel(RecoveryRepository(tokenDataStore)) as T
+                return RecoveryViewModel(
+                    RecoveryRepository(tokenDataStore),
+                    ExerciseRepository(tokenDataStore)
+                ) as T
             }
         }
     }

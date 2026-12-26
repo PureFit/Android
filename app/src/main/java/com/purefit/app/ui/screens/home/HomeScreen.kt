@@ -869,9 +869,14 @@ private fun MuscleRecoveryCard(
                 .sortedBy { (_, stat) -> com.purefit.app.ui.components.RecoveryCalculator.readiness(stat) }
 
             val readinessText = when {
-                restingGroups.isEmpty() -> "Всё восстановлено"
-                restingGroups.size <= 2 -> "Почти восстановлен"
-                else -> "Идёт восстановление"
+                restingGroups.isEmpty() -> "Все мышцы отдохнули"
+                else -> {
+                    // Show the most tired muscle with time remaining
+                    val (worstGroup, worstStat) = restingGroups.first()
+                    val hoursLeft = com.purefit.app.ui.components.RecoveryCalculator.hoursUntilReady(worstStat)
+                    if (hoursLeft != null && hoursLeft > 0) "$worstGroup отдыхает, ещё $hoursLeft ч"
+                    else "$worstGroup отдыхает"
+                }
             }
             val restingDisplay = restingGroups.take(3).joinToString(", ") { (group, _) -> group }
 

@@ -1,10 +1,12 @@
 package com.purefit.app.ui.screens.progress
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -18,8 +20,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.purefit.app.ui.components.RecoveryDecay
+import com.purefit.app.ui.components.GROUP_TO_SVG_IDS
+import com.purefit.app.ui.screens.catalog.MuscleSvgMap
+import com.purefit.app.ui.components.buildRecoverySvgColors
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import com.purefit.app.ui.theme.MuscleReady
@@ -105,14 +111,26 @@ fun RecoveryScreen(
 
         Spacer(Modifier.height(12.dp))
 
+        // ── Muscle SVG map ───────────────────────────────────────────────────
+        RecoveryMuscleMap(
+            svg = state.muscleSvg,
+            items = state.items,
+            isDark = colors.isDark
+        )
+
+        Spacer(Modifier.height(12.dp))
+
         if (state.items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Нет данных о восстановлении", color = colors.onBackground.copy(alpha = 0.5f))
+                Text("Все мышцы отдохнули", color = Lime, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
             return@Column
         }
 
+        val listState = rememberLazyListState()
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -131,39 +149,83 @@ fun RecoveryScreen(
 
             item {
                 Spacer(Modifier.height(8.dp))
-                // Bottom summary
-                val readyCount = state.items.count { it.readinessPct >= RecoveryDecay.READY_THRESHOLD }
-                val total = state.items.size
-                val summaryText = if (readyCount == total)
+                // Bottom summary — list ready muscle names
+                val readyItems = state.items.filter { it.readinessPct >= RecoveryDecay.READY_THRESHOLD }
+                val summaryText = if (readyItems.size == state.items.size)
                     "Все мышцы отдохнули"
+                else if (readyItems.isNotEmpty())
+                    "Готовы: ${readyItems.joinToString(", ") { it.nameRu }}"
                 else
-                    "Готовы: $readyCount из $total"
+                    "Все мышцы отдыхают"
                 Text(
                     text = summaryText,
-                    color = if (readyCount == total) Lime else colors.onBackground.copy(alpha = 0.6f),
+                    color = if (readyItems.size == state.items.size) Lime else colors.onBackground.copy(alpha = 0.6f),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 )
-                // AI disclaimer note
-                if (state.hasApproximate || state.items.any { it.isCalculating }) {
-                    Text(
-                        text = "Оценка. Если что-то болит, ориентируйся на самочувствие",
-                        color = colors.onBackground.copy(alpha = 0.4f),
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
-                } else if (state.items.isNotEmpty()) {
-                    Text(
-                        text = "Оценка. Если что-то болит, ориентируйся на самочувствие",
-                        color = colors.onBackground.copy(alpha = 0.4f),
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
-                }
+                Text(
+                    text = "Оценка. Если что-то болит, ориентируйся на самочувствие",
+                    color = colors.onBackground.copy(alpha = 0.4f),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
             }
         }
     }
+}
+
+/** Build SVG muscle map HTML for recovery display. All muscles default to lime (recovered). */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun RecoveryMuscleMap(
+    svg: String?,
+    items: List<MuscleRecoveryItem>,
+    isDark: Boolean
+) {
+    if (svg == null) return
+
+    val muscleColors = remember(items) {
+        // All known SVG IDs default to lime (recovered).
+        // Then override with actual recovery data.
+        val allIds = GROUP_TO_SVG_IDS.values.flatten()
+        val colorMap = allIds.associateWith { "#CCF71A" }.toMutableMap()
+        for (item in items) {
+            val hex = RecoveryDecay.svgColor(item.readinessPct)
+            colorMap[item.muscleId] = hex
+        }
+        colorMap
+    }
+
+    val html = remember(svg, isDark, muscleColors) {
+        val baseSvg = if (isDark) svg.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"") else svg
+        val colorsJson = muscleColors.entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":\"$v\"" }
+        """<!DOCTYPE html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<style>*{-webkit-user-select:none;}html,body{margin:0;padding:0;background:transparent;}svg{width:100%;height:auto;display:block;}</style>
+<script>var C=$colorsJson;document.addEventListener('DOMContentLoaded',function(){Object.entries(C).forEach(function(e){var el=document.getElementById(e[0]);if(el)el.setAttribute('fill',e[1]);});});</script>
+</head><body>$baseSvg</body></html>"""
+    }
+
+    AndroidView(
+        factory = { ctx ->
+            android.webkit.WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                isHorizontalScrollBarEnabled = false
+                isVerticalScrollBarEnabled = false
+            }
+        },
+        update = { wv ->
+            wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(220.dp)
+    )
 }
 
 @Composable
