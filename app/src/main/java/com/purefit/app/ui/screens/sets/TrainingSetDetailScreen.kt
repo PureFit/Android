@@ -227,13 +227,13 @@ fun TrainingSetDetailScreen(
 
     when {
         isLoading && set == null -> {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Lime)
             }
             return
         }
         set == null -> {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Error, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(40.dp))
                     Text(stringResource(R.string.detail_failed_load), color = colors.textSecondary, fontSize = 14.sp)
@@ -243,6 +243,7 @@ fun TrainingSetDetailScreen(
         }
     }
 
+    AppScreen {
     val s = set!!
     val isOwner = !readOnly &&
         s.createdByUserId != null && s.createdByUserId.isNotBlank() &&
@@ -333,12 +334,12 @@ fun TrainingSetDetailScreen(
                 }
             }
         },
-        containerColor = colors.screenBackground
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.screenBackground)
+                .background(Color.Transparent)
         ) {
             // ── Fixed top bar ────────────────────────────────────────────────
             Row(
@@ -937,6 +938,7 @@ fun TrainingSetDetailScreen(
             )
         }
     }
+    } // AppScreen
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

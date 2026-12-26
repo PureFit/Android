@@ -41,6 +41,7 @@ import com.purefit.app.data.api.models.ExerciseDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.TrainingSetRepository
 import com.purefit.app.ui.theme.AppColors
+import com.purefit.app.ui.theme.AppScreen
 import com.purefit.app.ui.theme.Error
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
@@ -121,6 +122,7 @@ fun CreateWorkoutScreen(
     val canSave = name.isNotBlank() && blocks.any { it.entries.isNotEmpty() }
     val hasExercises = blocks.any { it.entries.isNotEmpty() }
 
+    AppScreen {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -133,13 +135,13 @@ fun CreateWorkoutScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.screenBackground,
+                    containerColor = Color.Transparent,
                     titleContentColor = colors.onBackground,
                     navigationIconContentColor = colors.onBackground
                 )
             )
         },
-        containerColor = colors.screenBackground
+        containerColor = Color.Transparent
     ) { innerPadding ->
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -661,6 +663,7 @@ fun CreateWorkoutScreen(
             }
         )
     }
+    } // AppScreen
 }
 
 // ── Block card ────────────────────────────────────────────────────────────────
