@@ -88,6 +88,7 @@ fun HomeScreen(
     val streak by viewModel.streak.collectAsState()
     val quickWorkouts by viewModel.quickWorkouts.collectAsState()
     val muscleStats by viewModel.muscleStats.collectAsState()
+    val recoveryDtos by viewModel.recoveryDtos.collectAsState()
     val muscleSvg by viewModel.muscleSvg.collectAsState()
     val todayExerciseImages by viewModel.todayExerciseImages.collectAsState()
 
@@ -235,12 +236,12 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Или потренируйся сейчас",
+                            text = "Or train now",
                             style = MaterialTheme.typography.headlineMedium,
                             color = colors.onBackground
                         )
                         Text(
-                            text = "Все",
+                            text = "All",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Lime,
@@ -287,6 +288,7 @@ fun HomeScreen(
         ) {
             MuscleRecoveryCard(
                 stats = muscleStats,
+                recoveryDtos = recoveryDtos,
                 muscleSvg = muscleSvg,
                 onExpandClick = onNavigateToRecovery
             )
@@ -430,12 +432,12 @@ private fun TodayWorkoutCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.md)) {
                     Text(
-                        text = "Собери план\nпод свою цель",
+                        text = "Build a plan\nfor your goal",
                         style = MaterialTheme.typography.displayLarge,
                         color = Color(0xFF12160A)
                     )
                     Text(
-                        text = "4 коротких вопроса. План учтёт твой спорт, дни и оборудование.",
+                        text = "4 quick questions. The plan considers your sport, days, and equipment.",
                         fontSize = 15.sp,
                         color = Color(0xFF12160A).copy(alpha = 0.75f)
                     )
@@ -449,7 +451,7 @@ private fun TodayWorkoutCard(
                             contentColor = Color.White
                         )
                     ) {
-                        Text("Начать", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Start", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                 }
             }
@@ -518,8 +520,8 @@ private fun TodayWorkoutCard(
                 overflow = TextOverflow.Ellipsis
             )
             val metaDone = buildString {
-                append("${event.durationMinutes} мин")
-                if (event.exerciseCount > 0) append(" · ${event.exerciseCount} упражнений")
+                append("${event.durationMinutes} min")
+                if (event.exerciseCount > 0) append(" · ${event.exerciseCount} exercises")
             }
             Text(metaDone, fontSize = 13.sp, color = colors.textSecondary)
 
@@ -534,7 +536,7 @@ private fun TodayWorkoutCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Дальше · ${nextEvent.startTime.format(timeFmt2)}",
+                        "Next · ${nextEvent.startTime.format(timeFmt2)}",
                         fontSize = 12.sp,
                         color = colors.textSecondary,
                         modifier = Modifier.weight(1f)
@@ -552,7 +554,7 @@ private fun TodayWorkoutCard(
             } else {
                 HorizontalDivider(color = colors.surfaceVariant)
                 Text(
-                    "Дальше тренировок нет",
+                    "No more workouts",
                     fontSize = 13.sp,
                     color = colors.textSecondary
                 )
@@ -581,8 +583,8 @@ private fun TodayWorkoutCard(
     val subColor = Color(0xFF12160A).copy(alpha = 0.6f)
     val timeFmt = DateTimeFormatter.ofPattern("H:mm")
     val metaText = buildString {
-        append("${event.durationMinutes} мин")
-        if (event.exerciseCount > 0) append(" · ${event.exerciseCount} упражнений")
+        append("${event.durationMinutes} min")
+        if (event.exerciseCount > 0) append(" · ${event.exerciseCount} exercises")
     }
 
     val themeMode by ThemeManager.mode.collectAsState()
@@ -660,7 +662,7 @@ private fun TodayWorkoutCard(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "Сегодня в ${event.startTime.format(timeFmt)}",
+                text = "Today at ${event.startTime.format(timeFmt)}",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = textColor
@@ -768,21 +770,21 @@ private fun FreeWindowCard(window: FreeWindow, onReschedule: (planTrainingId: St
 
     val (emoji, title, subtitle, showButton) = when (window.type) {
         FreeWindowType.SUGGEST -> Quadruple(
-            "🕐",
-            "Свободно в ${window.start.format(fmt)}",
-            "Подходящее время для тренировки",
+            "",
+            "Free at ${window.start.format(fmt)}",
+            "Good time for a workout",
             false
         )
         FreeWindowType.MISSED -> Quadruple(
-            "⏰",
-            "Тренировка не выполнена",
-            "Перенести на ${window.start.format(fmt)}?",
+            "",
+            "Workout not completed",
+            "Reschedule to ${window.start.format(fmt)}?",
             window.planTrainingId != null
         )
         FreeWindowType.CONFLICT -> Quadruple(
-            "⚠️",
-            "Конфликт с «${window.conflictTitle ?: "событием"}»",
-            "Свободно в ${window.start.format(fmt)} — перенести?",
+            "",
+            "Conflict with ${window.conflictTitle ?: "event"}",
+            "Free at ${window.start.format(fmt)} - reschedule?",
             window.planTrainingId != null
         )
     }
@@ -806,7 +808,7 @@ private fun FreeWindowCard(window: FreeWindow, onReschedule: (planTrainingId: St
                 onClick = { onReschedule(window.planTrainingId, window.start) },
                 contentPadding = PaddingValues(horizontal = Dimens.md, vertical = 4.dp)
             ) {
-                Text("Перенести", style = MaterialTheme.typography.labelLarge, color = Lime)
+                Text("Reschedule", style = MaterialTheme.typography.labelLarge, color = Lime)
             }
         } else {
             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
@@ -832,6 +834,7 @@ private fun hoursElapsed(lastUpdatedAt: String): Long = try {
 @Composable
 private fun MuscleRecoveryCard(
     stats: List<WorkloadStatDto>,
+    recoveryDtos: List<com.purefit.app.data.api.models.MuscleRecoveryDto> = emptyList(),
     muscleSvg: String?,
     onExpandClick: () -> Unit
 ) {
@@ -845,7 +848,7 @@ private fun MuscleRecoveryCard(
             .clickable { onExpandClick() }
             .padding(Dimens.base)
     ) {
-        if (stats.isEmpty()) {
+        if (stats.isEmpty() && recoveryDtos.isEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.md)
@@ -854,34 +857,58 @@ private fun MuscleRecoveryCard(
                     Icon(Icons.Outlined.Person, null, tint = colors.textHint.copy(alpha = 0.5f), modifier = Modifier.size(48.dp))
                     Icon(Icons.Outlined.Person, null, tint = colors.textHint.copy(alpha = 0.3f), modifier = Modifier.size(48.dp))
                 }
-                Text("После первой тренировки карта покажет, какие мышцы готовы.", fontSize = 13.sp, color = colors.textSecondary, lineHeight = 18.sp)
+                Text("After your first workout, the map will show which muscles are ready.", fontSize = 13.sp, color = colors.textSecondary, lineHeight = 18.sp)
             }
         } else {
-            val grouped: Map<String, WorkloadStatDto> = stats
-                .groupBy { MuscleSvgMap.getGroup(it.name) }
-                .mapValues { (_, groupStats) ->
-                    groupStats.minByOrNull { com.purefit.app.ui.components.RecoveryCalculator.readiness(it) }!!
-                }
+            // Use new RecoveryDecay if recovery DTOs available, otherwise fall back to old calculator
+            val useNewRecovery = recoveryDtos.isNotEmpty()
 
-            val restingGroups = grouped
-                .filterValues { com.purefit.app.ui.components.RecoveryCalculator.readiness(it) < com.purefit.app.ui.components.RecoveryCalculator.Config.READY_THRESHOLD }
-                .entries
-                .sortedBy { (_, stat) -> com.purefit.app.ui.components.RecoveryCalculator.readiness(stat) }
+            data class GroupReadiness(val group: String, val readiness: Float, val hoursRemaining: Float)
+
+            val groupReadiness: List<GroupReadiness> = if (useNewRecovery) {
+                recoveryDtos
+                    .groupBy { MuscleSvgMap.getGroup(it.muscleId) }
+                    .filter { it.key != "Other" }
+                    .map { (group, dtos) ->
+                        val worstDto = dtos.minByOrNull { com.purefit.app.ui.components.RecoveryDecay.readinessNow(it) }!!
+                        GroupReadiness(
+                            group = group,
+                            readiness = com.purefit.app.ui.components.RecoveryDecay.readinessNow(worstDto),
+                            hoursRemaining = com.purefit.app.ui.components.RecoveryDecay.hoursRemaining(worstDto)
+                        )
+                    }
+            } else {
+                stats
+                    .groupBy { MuscleSvgMap.getGroup(it.name) }
+                    .filter { it.key != "Other" }
+                    .map { (group, groupStats) ->
+                        val worst = groupStats.minByOrNull { com.purefit.app.ui.components.RecoveryCalculator.readiness(it) }!!
+                        val readiness = com.purefit.app.ui.components.RecoveryCalculator.readiness(worst)
+                        val hoursLeft = com.purefit.app.ui.components.RecoveryCalculator.hoursUntilReady(worst) ?: 0L
+                        GroupReadiness(group, readiness, hoursLeft.toFloat())
+                    }
+            }
+
+            val readyThreshold = if (useNewRecovery) com.purefit.app.ui.components.RecoveryDecay.READY_THRESHOLD
+                else com.purefit.app.ui.components.RecoveryCalculator.Config.READY_THRESHOLD
+
+            val restingGroups = groupReadiness
+                .filter { it.readiness < readyThreshold }
+                .sortedBy { it.readiness }
 
             val readinessText = when {
-                restingGroups.isEmpty() -> "Все мышцы отдохнули"
+                restingGroups.isEmpty() -> "All muscles recovered"
                 else -> {
-                    // Show the most tired muscle with time remaining
-                    val (worstGroup, worstStat) = restingGroups.first()
-                    val hoursLeft = com.purefit.app.ui.components.RecoveryCalculator.hoursUntilReady(worstStat)
-                    if (hoursLeft != null && hoursLeft > 0) "$worstGroup отдыхает, ещё $hoursLeft ч"
-                    else "$worstGroup отдыхает"
+                    val worst = restingGroups.first()
+                    val h = worst.hoursRemaining.toInt()
+                    if (h > 0) "${worst.group} is resting, $h h left"
+                    else "${worst.group} is resting"
                 }
             }
-            val restingDisplay = restingGroups.take(3).joinToString(", ") { (group, _) -> group }
+            val restingDisplay = restingGroups.take(3).joinToString(", ") { it.group }
 
             // Build recovery-colored SVG HTML (lime = ready, orange = resting)
-            val recoveryHtml = remember(muscleSvg, stats, colors.isDark) {
+            val recoveryHtml = remember(muscleSvg, stats, recoveryDtos, colors.isDark) {
                 if (muscleSvg == null) null
                 else {
                     val baseSvg = if (colors.isDark)
@@ -921,7 +948,7 @@ private fun MuscleRecoveryCard(
                 Spacer(Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Восстановление", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+                    Text("Recovery", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
                     Text(
                         text = readinessText,
                         style = MaterialTheme.typography.labelLarge,
@@ -930,13 +957,13 @@ private fun MuscleRecoveryCard(
                     )
                     if (restingDisplay.isNotEmpty()) {
                         Text(
-                            text = "Отдыхают: $restingDisplay",
+                            text = "Resting: $restingDisplay",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary,
                             lineHeight = 16.sp
                         )
                     }
-                    Text("По нагрузке за последние 72\u00A0ч", style = MaterialTheme.typography.labelSmall, color = colors.textHint)
+                    Text("Based on load from last 72\u00A0h", style = MaterialTheme.typography.labelSmall, color = colors.textHint)
                 }
             }
 
@@ -971,9 +998,9 @@ private fun QuickWorkoutCard(set: TrainingSetDto, onClick: () -> Unit) {
         if (!set.bodyPartFocus.isNullOrBlank()) append(set.bodyPartFocus)
         if (exerciseCount > 0) {
             if (isNotEmpty()) append(", ")
-            append("$exerciseCount упражнений")
+            append("$exerciseCount exercises")
         }
-    }.ifBlank { "Смешанная" }
+    }.ifBlank { "Mixed" }
 
     Column(
         modifier = Modifier

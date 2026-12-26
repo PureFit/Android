@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.purefit.app.data.api.models.MuscleRecoveryDto
 import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.ProfileRepository
+import com.purefit.app.data.repository.RecoveryRepository
 import com.purefit.app.data.repository.SessionRepository
 import com.purefit.app.data.repository.TrainingSetRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,7 @@ class HomeViewModel(
     private val sessionRepository: SessionRepository,
     private val trainingSetRepository: TrainingSetRepository,
     private val exerciseRepository: ExerciseRepository,
+    private val recoveryRepository: RecoveryRepository,
     private val tokenDataStore: TokenDataStore
 ) : ViewModel() {
 
@@ -59,6 +62,9 @@ class HomeViewModel(
 
     private val _muscleStats = MutableStateFlow<List<WorkloadStatDto>>(emptyList())
     val muscleStats: StateFlow<List<WorkloadStatDto>> = _muscleStats
+
+    private val _recoveryDtos = MutableStateFlow<List<MuscleRecoveryDto>>(emptyList())
+    val recoveryDtos: StateFlow<List<MuscleRecoveryDto>> = _recoveryDtos
 
     private val _muscleSvg = MutableStateFlow<String?>(null)
     val muscleSvg: StateFlow<String?> = _muscleSvg
@@ -233,12 +239,24 @@ class HomeViewModel(
 
     fun loadMuscleStats() {
         viewModelScope.launch {
+            // Load old workload stats for backward compatibility
             val stats = profileRepository.getWorkloadStats()
             val muscleOnly = stats.filter { it.category == "Muscle" }
             _muscleStats.value = muscleOnly
-            if (muscleOnly.isNotEmpty()) {
+
+            // Load new recovery DTOs (AI-based, with correct linear decay)
+            val recoveryList = recoveryRepository.getCurrent()
+                .filter { it.status == "done" }
+            _recoveryDtos.value = recoveryList
+
+            // Build SVG using recovery DTOs if available, else fall back to old stats
+            if (recoveryList.isNotEmpty()) {
+                val percentMap = recoveryList.associate { dto ->
+                    dto.muscleId to com.purefit.app.ui.components.RecoveryDecay.readinessNow(dto)
+                }
+                _muscleSvg.value = exerciseRepository.getMuscleSvgByPercentages(percentMap)
+            } else if (muscleOnly.isNotEmpty()) {
                 val percentMap = muscleOnly.associate { stat ->
-                    // Exponential recovery: readiness = 100 - (100 - readiness_after) × 0.5^(h/24)
                     stat.name to com.purefit.app.ui.components.RecoveryCalculator.readiness(stat)
                 }
                 _muscleSvg.value = exerciseRepository.getMuscleSvgByPercentages(percentMap)
@@ -269,6 +287,7 @@ class HomeViewModel(
                 SessionRepository(tokenDataStore),
                 TrainingSetRepository(tokenDataStore),
                 ExerciseRepository(tokenDataStore),
+                RecoveryRepository(tokenDataStore),
                 tokenDataStore
             ) as T
         }
