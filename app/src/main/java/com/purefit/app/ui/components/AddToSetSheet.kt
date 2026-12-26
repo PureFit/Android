@@ -668,7 +668,8 @@ private fun PlanSetCard(set: SetPickerDto, date: LocalDate?, colors: AppColors, 
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
+                .background(Color(0xFF241F40)),
+            contentAlignment = Alignment.Center
         ) {
             if (set.imageUrl != null) {
                 AsyncImage(
@@ -677,6 +678,8 @@ private fun PlanSetCard(set: SetPickerDto, date: LocalDate?, colors: AppColors, 
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
+            } else {
+                Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(24.dp))
             }
         }
         // Text
@@ -704,7 +707,8 @@ private fun MineSetCard(set: SetPickerDto, colors: AppColors, onClick: () -> Uni
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
+                .background(Color(0xFF241F40)),
+            contentAlignment = Alignment.Center
         ) {
             if (set.imageUrl != null) {
                 AsyncImage(
@@ -713,6 +717,8 @@ private fun MineSetCard(set: SetPickerDto, colors: AppColors, onClick: () -> Uni
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
+            } else {
+                Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(24.dp))
             }
         }
         Column(modifier = Modifier.weight(1f)) {
