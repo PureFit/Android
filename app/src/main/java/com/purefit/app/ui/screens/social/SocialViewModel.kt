@@ -18,7 +18,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
-class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
+class SocialViewModel(
+    private val repo: SocialRepository,
+    private val tokenDataStore: TokenDataStore
+) : ViewModel() {
+
+    private val _currentUserId = MutableStateFlow<String?>(null)
+    val currentUserId: StateFlow<String?> = _currentUserId
 
     private val _friends = MutableStateFlow<List<FriendDto>>(emptyList())
     val friends: StateFlow<List<FriendDto>> = _friends
@@ -49,6 +55,7 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
     init {
         loadAll()
         observeSearch()
+        viewModelScope.launch { _currentUserId.value = tokenDataStore.getUserId() }
     }
 
     fun loadAll() {
@@ -123,7 +130,9 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
 
     class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            SocialViewModel(SocialRepository(TokenDataStore(context))) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val store = TokenDataStore(context)
+            return SocialViewModel(SocialRepository(store), store) as T
+        }
     }
 }

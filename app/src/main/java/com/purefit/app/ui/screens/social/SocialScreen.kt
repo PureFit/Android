@@ -57,6 +57,7 @@ fun SocialScreen(
     val searchResults by vm.searchResults.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
     val searchQuery by vm.searchQuery.collectAsState()
+    val currentUserId by vm.currentUserId.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }  // 0=Друзья 1=Все 2=Поиск
     var showSearch by remember { mutableStateOf(false) }
@@ -134,7 +135,7 @@ fun SocialScreen(
             ) {
                 // Staggered top cards
                 if (board.isNotEmpty()) {
-                    item { StaggeredLeaderboard(board.take(2), onViewProfile) }
+                    item { StaggeredLeaderboard(board.take(2), currentUserId, onViewProfile) }
                 }
                 // Rest of leaderboard (rank 3+)
                 if (board.size > 2) {
@@ -147,7 +148,7 @@ fun SocialScreen(
                         )
                     }
                     items(board.drop(2), key = { it.userId }) { entry ->
-                        LeaderboardListRow(entry, onViewProfile, Modifier.padding(horizontal = 24.dp))
+                        LeaderboardListRow(entry, currentUserId, onViewProfile, Modifier.padding(horizontal = 24.dp))
                         Spacer(Modifier.height(8.dp))
                     }
                 } else {
@@ -229,7 +230,7 @@ private fun PillTab(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>, onViewProfile: (String) -> Unit) {
+private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>, currentUserId: String?, onViewProfile: (String) -> Unit) {
     if (entries.isEmpty()) return
     val colors = LocalAppColors.current
     Row(
@@ -241,6 +242,7 @@ private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>, onViewProfi
         // First card (lime, bigger)
         LeaderboardBigCard(
             entry = entries[0],
+            isMe = entries[0].userId == currentUserId,
             isLime = true,
             onClick = { onViewProfile(entries[0].userId) },
             modifier = Modifier.weight(1.1f)
@@ -250,6 +252,7 @@ private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>, onViewProfi
             // Second card (dark, offset down)
             LeaderboardBigCard(
                 entry = entries[1],
+                isMe = entries[1].userId == currentUserId,
                 isLime = false,
                 onClick = { onViewProfile(entries[1].userId) },
                 modifier = Modifier
@@ -263,6 +266,7 @@ private fun StaggeredLeaderboard(entries: List<LeaderboardEntryDto>, onViewProfi
 @Composable
 private fun LeaderboardBigCard(
     entry: LeaderboardEntryDto,
+    isMe: Boolean,
     isLime: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -298,7 +302,7 @@ private fun LeaderboardBigCard(
                 color = textColor
             )
             Text(
-                text = if (entry.rank == 1) "Ты" else entry.username,
+                text = if (isMe) "Ты" else entry.username,
                 style = MaterialTheme.typography.bodyMedium,
                 color = subtextColor
             )
@@ -309,10 +313,12 @@ private fun LeaderboardBigCard(
 @Composable
 private fun LeaderboardListRow(
     entry: LeaderboardEntryDto,
+    currentUserId: String?,
     onViewProfile: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppColors.current
+    val isMe = entry.userId == currentUserId
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -331,7 +337,12 @@ private fun LeaderboardListRow(
         )
         AvatarCircle(entry.username, entry.avatarUrl, size = 36)
         Spacer(Modifier.width(12.dp))
-        Text(entry.username, modifier = Modifier.weight(1f), color = colors.onBackground, fontWeight = FontWeight.Medium)
+        Text(
+            if (isMe) "Ты" else entry.username,
+            modifier = Modifier.weight(1f),
+            color = if (isMe) Lime else colors.onBackground,
+            fontWeight = FontWeight.Medium
+        )
         Text("${entry.totalVolume.toInt()} очков", fontSize = 13.sp, color = colors.textSecondary)
     }
 }
