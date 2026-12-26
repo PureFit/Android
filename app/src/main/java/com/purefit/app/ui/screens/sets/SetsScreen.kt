@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,9 +44,12 @@ import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.SessionRepository
+import com.purefit.app.ui.components.ExerciseGifCycler
 import com.purefit.app.ui.theme.AppColors
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
+import com.purefit.app.ui.theme.NumWorkoutTitleSmall
+import com.purefit.app.ui.theme.SofiaSansFamily
 import kotlinx.coroutines.launch
 
 private data class PlanSessionResult(
@@ -64,16 +68,32 @@ private fun planDayLabel(isoDate: String): String {
         if (ldt.toLocalDate() == today) "Сегодня по плану"
         else {
             val names = mapOf(
-                java.time.DayOfWeek.MONDAY to "Понедельник",
-                java.time.DayOfWeek.TUESDAY to "Вторник",
+                java.time.DayOfWeek.MONDAY    to "Понедельник",
+                java.time.DayOfWeek.TUESDAY   to "Вторник",
                 java.time.DayOfWeek.WEDNESDAY to "Среда",
-                java.time.DayOfWeek.THURSDAY to "Четверг",
-                java.time.DayOfWeek.FRIDAY to "Пятница",
-                java.time.DayOfWeek.SATURDAY to "Суббота",
-                java.time.DayOfWeek.SUNDAY to "Воскресенье"
+                java.time.DayOfWeek.THURSDAY  to "Четверг",
+                java.time.DayOfWeek.FRIDAY    to "Пятница",
+                java.time.DayOfWeek.SATURDAY  to "Суббота",
+                java.time.DayOfWeek.SUNDAY    to "Воскресенье"
             )
             "${names[ldt.dayOfWeek] ?: ""} по плану"
         }
+    } catch (_: Exception) { "" }
+}
+
+private fun planDoneDayLabel(isoDate: String): String {
+    return try {
+        val ldt = java.time.LocalDateTime.parse(isoDate)
+        val names = mapOf(
+            java.time.DayOfWeek.MONDAY    to "понедельник",
+            java.time.DayOfWeek.TUESDAY   to "вторник",
+            java.time.DayOfWeek.WEDNESDAY to "среду",
+            java.time.DayOfWeek.THURSDAY  to "четверг",
+            java.time.DayOfWeek.FRIDAY    to "пятницу",
+            java.time.DayOfWeek.SATURDAY  to "субботу",
+            java.time.DayOfWeek.SUNDAY    to "воскресенье"
+        )
+        "Сделано в ${names[ldt.dayOfWeek] ?: ""}"
     } catch (_: Exception) { "" }
 }
 
@@ -155,7 +175,7 @@ fun SetsScreen(
                 value = searchQuery,
                 onValueChange = { viewModel.onSearchQueryChange(it) },
                 placeholder = {
-                    Text("Название или автор", color = colors.textHint, fontSize = 14.sp)
+                    Text("Название или автор", color = Color(0xFFA5AB99), fontSize = 14.sp)
                 },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
@@ -257,26 +277,24 @@ fun SetsScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         itemsIndexed(incomplete, key = { _, it -> it.set.id }) { index, item ->
-                            val effectiveImageUrl = item.set.imageUrl?.takeIf { it.isNotBlank() } ?: exerciseImages[item.set.id]
                             SetCard(
-                                set              = item.set,
-                                effectiveImageUrl = effectiveImageUrl,
-                                index            = index,
-                                colors           = colors,
-                                label            = planDayLabel(item.startPlannedDate),
-                                onClick          = { viewModel.openSet(item.set.id) },
-                                onViewProfile    = onViewProfile
+                                set           = item.set,
+                                gifImages     = exerciseImages[item.set.id] ?: emptyList(),
+                                index         = index,
+                                colors        = colors,
+                                label         = planDayLabel(item.startPlannedDate),
+                                onClick       = { viewModel.openSet(item.set.id) },
+                                onViewProfile = onViewProfile
                             )
                         }
                         itemsIndexed(completed, key = { _, it -> it.set.id + "_done" }) { index, item ->
-                            val effectiveImageUrl = item.set.imageUrl?.takeIf { it.isNotBlank() } ?: exerciseImages[item.set.id]
                             SetCard(
-                                set               = item.set,
-                                effectiveImageUrl  = effectiveImageUrl,
-                                index             = index,
-                                colors            = colors,
-                                label             = planDayLabel(item.startPlannedDate),
-                                isCompleted       = true,
+                                set           = item.set,
+                                gifImages     = exerciseImages[item.set.id] ?: emptyList(),
+                                index         = index,
+                                colors        = colors,
+                                label         = planDoneDayLabel(item.startPlannedDate),
+                                isCompleted   = true,
                                 onClick           = {
                                     val sessionId = item.completedSessionId
                                     if (sessionId != null) {
@@ -305,8 +323,6 @@ fun SetsScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         itemsIndexed(allSets, key = { _, s -> s.id }) { index, set ->
-                            val effectiveImageUrl = set.imageUrl?.takeIf { it.isNotBlank() }
-                                ?: exerciseImages[set.id]
                             val label = when {
                                 tab == SetsTab.MINE -> "Моя"
                                 set.createdByUsername != null && set.createdByUserId != currentUserId ->
@@ -314,20 +330,21 @@ fun SetsScreen(
                                 else -> "Моя"
                             }
                             SetCard(
-                                set               = set,
-                                effectiveImageUrl  = effectiveImageUrl,
-                                index             = index,
-                                colors            = colors,
-                                label             = label,
-                                onClick           = { onOpenSet(set.id) },
-                                onViewProfile     = onViewProfile,
-                                showStats         = tab == SetsTab.BROWSE,
-                                onVote            = if (tab == SetsTab.BROWSE) {
+                                set                    = set,
+                                gifImages              = exerciseImages[set.id] ?: emptyList(),
+                                index                  = index,
+                                colors                 = colors,
+                                label                  = label,
+                                onClick                = { onOpenSet(set.id) },
+                                onViewProfile          = onViewProfile,
+                                showStats              = tab == SetsTab.BROWSE,
+                                showEmptyExerciseHint  = tab == SetsTab.MINE && set.setBlocks.sumOf { it.exerciseEntries.size } == 0,
+                                onVote                 = if (tab == SetsTab.BROWSE) {
                                     { isLike -> viewModel.voteSet(set.id, isLike) }
                                 } else null
                             )
                         }
-                        if (state.isLoading) {
+                        if (state.isLoading && state.hasMore) {
                             item {
                                 Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(color = Lime, modifier = Modifier.size(22.dp))
@@ -347,19 +364,19 @@ fun SetsScreen(
 @Composable
 private fun SetCard(
     set: TrainingSetDto,
-    effectiveImageUrl: String?,
     index: Int,
     colors: AppColors,
     label: String,
+    gifImages: List<String>,
     onClick: () -> Unit,
     isCompleted: Boolean = false,
     showStats: Boolean = false,
+    showEmptyExerciseHint: Boolean = false,
     onVote: ((isLike: Boolean) -> Unit)? = null,
     onViewProfile: (userId: String) -> Unit = {}
 ) {
     val exerciseCount = set.setBlocks.sumOf { it.exerciseEntries.size }
     val hasCustomImage = !set.imageUrl.isNullOrBlank()
-    val hasGif = !effectiveImageUrl.isNullOrBlank()
 
     val alpha by animateFloatAsState(
         targetValue    = if (isCompleted) 0.5f else 1f,
@@ -375,200 +392,91 @@ private fun SetCard(
             .graphicsLayer { this.alpha = alpha }
     ) {
         if (hasCustomImage) {
-            // ── Custom image: full-bleed with gradient overlay ────────────────
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.card)
-                    .clickable(onClick = onClick)
-            ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(effectiveImageUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = set.name,
-                    contentScale       = ContentScale.Crop,
-                    modifier           = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, colors.background.copy(0.55f), colors.background.copy(0.92f))
-                        )
-                    )
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    if (label.isNotBlank()) {
-                        Text(label, fontSize = 12.sp, color = colors.onBackground.copy(0.65f))
-                    }
-                    set.trainingType?.takeIf { it.isNotBlank() }?.let {
-                        TypePill(
-                            label     = translateTrainingType(it),
-                            bg        = Lime.copy(alpha = 0.18f),
-                            textColor = Lime
-                        )
-                    }
-                    Text(set.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
-                    Text(
-                        cardSubtitle(set, exerciseCount, hasPlannedDate = false),
-                        fontSize = 13.sp,
-                        color    = colors.onBackground.copy(0.65f)
-                    )
-                    if (!set.description.isNullOrBlank()) {
-                        Text(
-                            set.description,
-                            fontSize  = 12.sp,
-                            color     = colors.onBackground.copy(0.55f),
-                            maxLines  = 1,
-                            overflow  = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (showStats || !set.createdByUsername.isNullOrBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        CardFooterRow(
-                            set           = set,
-                            showStats     = showStats,
-                            colors        = colors,
-                            onViewProfile = onViewProfile,
-                            onVote        = onVote,
-                            darkMode      = true
-                        )
-                    }
-                }
-            }
-        } else if (hasGif) {
-            // ── Exercise GIF on right side ────────────────────────────────────
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.card)
-                    .clickable(onClick = onClick)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    // Left: text
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (label.isNotBlank()) {
-                            Text(label, fontSize = 12.sp, color = colors.textSecondary)
-                        }
-                        set.trainingType?.takeIf { it.isNotBlank() }?.let {
-                            TypePill(
-                                label     = translateTrainingType(it),
-                                bg        = Lime.copy(alpha = 0.12f),
-                                textColor = Lime
-                            )
-                        }
-                        Text(
-                            text       = set.name,
-                            fontSize   = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color      = colors.onBackground,
-                            maxLines   = 2,
-                            lineHeight = 24.sp
-                        )
-                        Text(
-                            text     = cardSubtitle(set, exerciseCount, hasPlannedDate = label.contains("плану")),
-                            fontSize = 13.sp,
-                            color    = colors.textSecondary
-                        )
-                        if (!set.description.isNullOrBlank()) {
-                            Text(
-                                set.description,
-                                fontSize = 12.sp,
-                                color    = colors.textSecondary.copy(alpha = 0.75f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (showStats || !set.createdByUsername.isNullOrBlank()) {
-                            CardFooterRow(
-                                set           = set,
-                                showStats     = showStats,
-                                colors        = colors,
-                                onViewProfile = onViewProfile,
-                                onVote        = onVote,
-                                darkMode      = false
-                            )
-                        }
-                    }
-                    // Right: GIF on white bg
-                    Box(
-                        modifier = Modifier
-                            .width(130.dp)
-                            .fillMaxHeight()
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(effectiveImageUrl)
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = set.name,
-                            contentScale       = ContentScale.Fit,
-                            modifier           = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 90.dp, max = 160.dp)
-                        )
-                    }
-                }
-            }
+            // ── Вид Б: обложка автора на всю карточку ────────────────────────
+            CoverCard(
+                set           = set,
+                index         = index,
+                gifImages     = gifImages,
+                exerciseCount = exerciseCount,
+                showStats     = showStats,
+                onVote        = onVote,
+                onViewProfile = onViewProfile,
+                onClick       = onClick
+            )
         } else {
-            // ── No image: simple text card ────────────────────────────────────
+            // ── Вид А: белая карточка с гифкой справа ────────────────────────
+            WhiteCard(
+                set                   = set,
+                index                 = index,
+                label                 = label,
+                gifImages             = gifImages,
+                exerciseCount         = exerciseCount,
+                showStats             = showStats,
+                showEmptyExerciseHint = showEmptyExerciseHint,
+                onVote                = onVote,
+                onViewProfile         = onViewProfile,
+                onClick               = onClick,
+                colors                = colors
+            )
+        }
+    }
+}
+
+@Composable
+private fun WhiteCard(
+    set: TrainingSetDto,
+    index: Int,
+    label: String,
+    gifImages: List<String>,
+    exerciseCount: Int,
+    showStats: Boolean,
+    showEmptyExerciseHint: Boolean,
+    onVote: ((isLike: Boolean) -> Unit)?,
+    onViewProfile: (userId: String) -> Unit,
+    onClick: () -> Unit,
+    colors: AppColors
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 132.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color.White)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left column
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.card)
-                    .clickable(onClick = onClick)
-                    .padding(14.dp),
+                    .weight(1f)
+                    .padding(end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (label.isNotBlank()) {
-                    Text(label, fontSize = 12.sp, color = colors.textSecondary)
+                    Text(label, fontSize = 13.sp, color = Color(0xFF565D4B))
                 }
-                set.trainingType?.takeIf { it.isNotBlank() }?.let {
-                    TypePill(
-                        label     = translateTrainingType(it),
-                        bg        = Lime.copy(alpha = 0.12f),
-                        textColor = Lime
-                    )
-                }
-                Text(set.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                Text(
+                    text     = set.name,
+                    style    = NumWorkoutTitleSmall,
+                    color    = Color(0xFF12160A),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     text     = cardSubtitle(set, exerciseCount, hasPlannedDate = label.contains("плану")),
-                    fontSize = 13.sp,
-                    color    = colors.textSecondary
+                    fontSize = 14.sp,
+                    color    = Color(0xFF565D4B)
                 )
-                if (!set.description.isNullOrBlank()) {
-                    Text(
-                        set.description,
-                        fontSize = 12.sp,
-                        color    = colors.textSecondary.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (showStats || !set.createdByUsername.isNullOrBlank()) {
+                if (showStats) {
                     Spacer(Modifier.height(2.dp))
                     CardFooterRow(
                         set           = set,
-                        showStats     = showStats,
+                        showStats     = true,
                         colors        = colors,
                         onViewProfile = onViewProfile,
                         onVote        = onVote,
@@ -576,8 +484,290 @@ private fun SetCard(
                     )
                 }
             }
+
+            // Right: GIF area 146 × 116
+            when {
+                showEmptyExerciseHint -> {
+                    Box(
+                        modifier = Modifier
+                            .width(146.dp)
+                            .height(116.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF5F5F3)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.FitnessCenter, null, tint = Color(0xFFB0B8A8), modifier = Modifier.size(28.dp))
+                            Text(
+                                "Добавь\nупражнения",
+                                fontSize  = 11.sp,
+                                color     = Color(0xFF8A9A80),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+                gifImages.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .width(146.dp)
+                            .height(116.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF5F5F3)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.FitnessCenter, null, tint = Color(0xFFB0B8A8), modifier = Modifier.size(32.dp))
+                    }
+                }
+                gifImages.size == 1 -> {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(gifImages[0])
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = set.name,
+                        contentScale       = ContentScale.Fit,
+                        modifier           = Modifier
+                            .width(146.dp)
+                            .height(116.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                    )
+                }
+                else -> {
+                    ExerciseGifCycler(
+                        images       = gifImages,
+                        modifier     = Modifier
+                            .width(146.dp)
+                            .height(116.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                        startDelayMs = index.toLong() * 300L,
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun CoverCard(
+    set: TrainingSetDto,
+    index: Int,
+    gifImages: List<String>,
+    exerciseCount: Int,
+    showStats: Boolean,
+    onVote: ((isLike: Boolean) -> Unit)?,
+    onViewProfile: (userId: String) -> Unit,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(208.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .clickable(onClick = onClick)
+    ) {
+        // Cover photo
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(set.imageUrl)
+                .crossfade(true)
+                .build(),
+            contentDescription = set.name,
+            contentScale       = ContentScale.Crop,
+            modifier           = Modifier.fillMaxSize()
+        )
+        // Gradient: dark top → transparent middle → dark bottom
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f   to Color.Black.copy(alpha = 0.45f),
+                        0.4f to Color.Transparent,
+                        1f   to Color.Black.copy(alpha = 0.88f)
+                    )
+                )
+            )
+        )
+
+        // Top row: author + exercise thumbnails
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!set.createdByUsername.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.clickable(
+                        enabled           = set.createdByUserId != null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication        = null
+                    ) { set.createdByUserId?.let { onViewProfile(it) } },
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    CreatorAvatar(username = set.createdByUsername, avatarUrl = set.createdByAvatarUrl, size = 22)
+                    Text(
+                        set.createdByUsername,
+                        fontSize = 12.sp,
+                        color    = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            // Up to 3 exercise thumbnails + "+N"
+            if (gifImages.isNotEmpty()) {
+                val visibleImages = gifImages.take(3)
+                val extra = (gifImages.size - 3).coerceAtLeast(0)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    visibleImages.forEach { imageUrl ->
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White.copy(alpha = 0.15f))
+                        ) {
+                            AsyncImage(
+                                model            = ImageRequest.Builder(LocalContext.current).data(imageUrl).crossfade(false).build(),
+                                contentDescription = null,
+                                contentScale     = ContentScale.Crop,
+                                modifier         = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    if (extra > 0) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+$extra", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom: name + subtitle + stats
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text       = set.name,
+                fontFamily = SofiaSansFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize   = 42.sp,
+                lineHeight = (42 * 0.9f).sp,
+                color      = Color.White,
+                maxLines   = 2,
+                overflow   = TextOverflow.Ellipsis
+            )
+            val subtitle = buildCoverSubtitle(set, exerciseCount)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, fontSize = 13.sp, color = Color.White.copy(alpha = 0.8f))
+            }
+            if (showStats) {
+                Spacer(Modifier.height(2.dp))
+                CoverStatsRow(set = set, onVote = onVote)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverStatsRow(set: TrainingSetDto, onVote: ((Boolean) -> Unit)?) {
+    Row(
+        modifier          = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onVote != null) {
+            val isLiked    = set.userVote == "Like"
+            val isDisliked = set.userVote == "Dislike"
+            Row(
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication        = null
+                ) { onVote(true) },
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    if (isLiked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
+                    null,
+                    tint     = if (isLiked) Lime else Color.White.copy(0.7f),
+                    modifier = Modifier.size(14.dp)
+                )
+                if (set.likesCount > 0) Text(formatCount(set.likesCount), fontSize = 12.sp, color = if (isLiked) Lime else Color.White.copy(0.7f))
+            }
+            Spacer(Modifier.width(10.dp))
+            Row(
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication        = null
+                ) { onVote(false) },
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    if (isDisliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+                    null,
+                    tint     = if (isDisliked) Color(0xFFFF7A3D) else Color.White.copy(0.7f),
+                    modifier = Modifier.size(14.dp)
+                )
+                if (set.dislikesCount > 0) Text(formatCount(set.dislikesCount), fontSize = 12.sp, color = if (isDisliked) Color(0xFFFF7A3D) else Color.White.copy(0.7f))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (set.uniqueUsersCount > 0) {
+            Text("Сделали ${formatCount(set.uniqueUsersCount)}", fontSize = 12.sp, color = Color.White.copy(0.7f))
+        }
+    }
+}
+
+private fun buildCoverSubtitle(set: TrainingSetDto, exerciseCount: Int): String {
+    val parts = listOfNotNull(
+        dominantBodyPart(set),
+        "${estimateDurationMinutes(set)} мин",
+        if (exerciseCount > 0) "$exerciseCount ${exerciseCountLabel(exerciseCount)}" else null
+    )
+    return parts.joinToString(" · ")
+}
+
+private fun dominantBodyPart(set: TrainingSetDto): String? {
+    val bodyParts = set.bodyPartPercentages?.takeIf { it.isNotEmpty() }
+    if (bodyParts != null) {
+        val dominant = bodyParts.maxByOrNull { it.value }?.key ?: return null
+        return translateBodyPart(dominant)
+    }
+    return set.bodyPartFocus?.takeIf { it.isNotBlank() }?.let { translateBodyPart(it) }
+}
+
+private fun translateBodyPart(key: String): String = when (key.lowercase()) {
+    "chest"                       -> "Грудь"
+    "back"                        -> "Спина"
+    "legs", "leg"                 -> "Ноги"
+    "shoulders", "shoulder"       -> "Плечи"
+    "arms", "arm"                 -> "Руки"
+    "core", "abs"                 -> "Пресс"
+    "cardio"                      -> "Кардио"
+    "fullbody", "full body", "full_body" -> "Всё тело"
+    "glutes"                      -> "Ягодицы"
+    "calves"                      -> "Икры"
+    else                          -> key
 }
 
 private fun formatCount(n: Int): String = when {

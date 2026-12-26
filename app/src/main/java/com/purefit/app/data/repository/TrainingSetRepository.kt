@@ -69,6 +69,13 @@ class TrainingSetRepository(private val tokenDataStore: TokenDataStore) {
         ApiClient.trainingSetApi.unvoteSet(token, setId).isSuccessful
     } catch (e: Exception) { false }
 
+    /** Fork a public workout into the current user's collection. Returns the forked set or null on failure. */
+    suspend fun forkSet(setId: String): TrainingSetDto? = try {
+        val token = bearer() ?: return null
+        val response = ApiClient.trainingSetApi.forkSet(token, setId)
+        if (response.isSuccessful) response.body()?.data else null
+    } catch (e: Exception) { null }
+
     suspend fun createSet(request: CreateSetRequest): Boolean {
         return try {
             val token = bearer() ?: return false

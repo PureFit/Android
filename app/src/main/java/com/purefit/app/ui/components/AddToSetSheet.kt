@@ -91,6 +91,7 @@ private sealed class PlaceTarget {
 
 private enum class PickSetFilter { ALL, PLAN, MINE }
 private enum class ValuesMode { REPS, TIME }
+private enum class CardioMode { TIME_DISTANCE, TIME_SPEED, DISTANCE_SPEED }
 
 // ── Public entry point ────────────────────────────────────────────────────────
 
@@ -338,7 +339,7 @@ fun AddToSetSheet(
                         colors = colors,
                         isSaving = false,
                         onBack = { goBack() },
-                        onConfirm = { typeId, reps, duration, weight, rest, sets ->
+                        onConfirm = { typeId, reps, duration, weight, distanceMeters, speedKmh, rest, sets ->
                             fun doSave() {
                                 step = Step.Saving
                                 scope.launch {
@@ -351,6 +352,8 @@ fun AddToSetSheet(
                                         reps = reps,
                                         durationSeconds = duration,
                                         weightKg = weight,
+                                        distanceMeters = distanceMeters,
+                                        speedKmh = speedKmh,
                                         restSeconds = rest,
                                         newBlockSets = sets
                                     )
@@ -391,6 +394,8 @@ private suspend fun saveEntry(
     reps: Int?,
     durationSeconds: Int?,
     weightKg: Float?,
+    distanceMeters: Float?,
+    speedKmh: Float?,
     restSeconds: Int,
     newBlockSets: Int
 ): SaveResult? {
@@ -442,9 +447,9 @@ private suspend fun saveEntry(
         exerciseTypeId = exerciseTypeId,
         reps = reps,
         durationSeconds = durationSeconds,
-        distanceMeters = null,
+        distanceMeters = distanceMeters,
         weightKg = weightKg,
-        speedKmh = null,
+        speedKmh = speedKmh,
         restAfterCurrentEntrySeconds = restSeconds,
         intervals = emptyList()
     ))
@@ -1260,7 +1265,7 @@ private fun SetValuesScreen(
     colors: AppColors,
     isSaving: Boolean,
     onBack: () -> Unit,
-    onConfirm: (typeId: String, reps: Int?, duration: Int?, weight: Float?, rest: Int, sets: Int) -> Unit
+    onConfirm: (typeId: String, reps: Int?, duration: Int?, weight: Float?, distanceMeters: Float?, speedKmh: Float?, rest: Int, sets: Int) -> Unit
 ) {
     val hasRepsType = exerciseTypes.any { it.measureCategory == "RepsBased" }
     val hasTimeType = exerciseTypes.any { it.measureCategory == "DurationOnly" }
@@ -1275,6 +1280,11 @@ private fun SetValuesScreen(
     var durationSecs by remember { mutableIntStateOf(30) }
     var weightKgVal by remember { mutableFloatStateOf(0f) }
     var restSecs by remember { mutableIntStateOf(60) }
+    var distanceKm by remember { mutableFloatStateOf(0f) }
+    var speedKmhVal by remember { mutableFloatStateOf(0f) }
+    var cardioMode by remember { mutableStateOf(CardioMode.TIME_DISTANCE) }
+    val hasDistanceType = exerciseTypes.any { it.measureCategory == "DistanceBased" }
+    val distanceTypeId = exerciseTypes.firstOrNull { it.measureCategory == "DistanceBased" }?.id
 
     // Track which field is in manual-text-entry mode
     var editingField by remember { mutableStateOf<String?>(null) }
@@ -1388,8 +1398,8 @@ private fun SetValuesScreen(
                 Text(exerciseCardLabel, fontSize = 12.sp, color = colors.textSecondary)
             }
 
-            // Toggle (if both modes available)
-            if (showToggle) {
+            // Toggle (if both modes available, non-cardio only)
+            if (showToggle && !hasDistanceType) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier
@@ -1424,68 +1434,163 @@ private fun SetValuesScreen(
                 }
             }
 
-            // Reps or Duration
-            if (mode == ValuesMode.REPS) {
-                StepperRow(
-                    label = "Повторы",
-                    displayText = repsCount.toString(),
-                    fieldKey = "reps",
-                    editingField = editingField,
-                    editText = editText,
-                    colors = colors,
-                    onDecrement = { repsCount = (repsCount - 1).coerceAtLeast(1) },
-                    onIncrement = { repsCount = (repsCount + 1).coerceAtMost(999) },
-                    onStartEdit = { editingField = "reps"; editText = repsCount.toString() },
-                    onEditTextChange = { editText = it },
-                    onCommitEdit = {
-                        repsCount = editText.toIntOrNull()?.coerceIn(1, 999) ?: repsCount
-                        editingField = null
+            if (hasDistanceType) {
+                // ── Cardio pair mode switcher ──
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceVariant)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    listOf(
+                        CardioMode.TIME_DISTANCE to "Время + км",
+                        CardioMode.TIME_SPEED to "Время + скор.",
+                        CardioMode.DISTANCE_SPEED to "км + скор."
+                    ).forEach { (cMode, label) ->
+                        val selected = cardioMode == cMode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) colors.surface else Color.Transparent)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    when (cMode) {
+                                        CardioMode.TIME_DISTANCE -> speedKmhVal = 0f
+                                        CardioMode.TIME_SPEED -> distanceKm = 0f
+                                        CardioMode.DISTANCE_SPEED -> durationSecs = 0
+                                    }
+                                    cardioMode = cMode
+                                }
+                                .padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                color = if (selected) colors.onBackground else colors.textSecondary)
+                        }
                     }
-                )
+                }
+                // Active 2 steppers
+                if (cardioMode != CardioMode.DISTANCE_SPEED) {
+                    StepperRow(
+                        label = "Время",
+                        displayText = formatRestSeconds(durationSecs),
+                        fieldKey = "duration",
+                        editingField = editingField, editText = editText, colors = colors,
+                        onDecrement = { durationSecs = (durationSecs - 60).coerceAtLeast(60) },
+                        onIncrement = { durationSecs += 60 },
+                        onStartEdit = { editingField = "duration"; editText = durationSecs.toString() },
+                        onEditTextChange = { editText = it },
+                        onCommitEdit = { durationSecs = editText.toIntOrNull()?.coerceIn(60, 7200) ?: durationSecs; editingField = null }
+                    )
+                }
+                if (cardioMode != CardioMode.TIME_SPEED) {
+                    val distDisplay = if (distanceKm > 0f) "%.1f км".format(distanceKm) else "— км"
+                    StepperRow(
+                        label = "Дистанция",
+                        displayText = distDisplay,
+                        fieldKey = "distance",
+                        editingField = editingField, editText = editText, colors = colors,
+                        onDecrement = { distanceKm = (distanceKm - 0.5f).coerceAtLeast(0f) },
+                        onIncrement = { distanceKm += 0.5f },
+                        onStartEdit = { editingField = "distance"; editText = if (distanceKm > 0f) distanceKm.toString() else "" },
+                        onEditTextChange = { editText = it },
+                        onCommitEdit = { distanceKm = editText.replace(",", ".").toFloatOrNull()?.coerceIn(0f, 200f) ?: distanceKm; editingField = null }
+                    )
+                }
+                if (cardioMode != CardioMode.TIME_DISTANCE) {
+                    val spdDisplay = if (speedKmhVal > 0f) "%.0f км/ч".format(speedKmhVal) else "— км/ч"
+                    StepperRow(
+                        label = "Скорость",
+                        displayText = spdDisplay,
+                        fieldKey = "speed",
+                        editingField = editingField, editText = editText, colors = colors,
+                        onDecrement = { speedKmhVal = (speedKmhVal - 1f).coerceAtLeast(0f) },
+                        onIncrement = { speedKmhVal += 1f },
+                        onStartEdit = { editingField = "speed"; editText = if (speedKmhVal > 0f) speedKmhVal.toString() else "" },
+                        onEditTextChange = { editText = it },
+                        onCommitEdit = { speedKmhVal = editText.replace(",", ".").toFloatOrNull()?.coerceIn(0f, 100f) ?: speedKmhVal; editingField = null }
+                    )
+                }
+                // Computed 3rd value
+                val cardioComputed: String? = when (cardioMode) {
+                    CardioMode.TIME_DISTANCE -> if (durationSecs > 0 && distanceKm > 0f) "Скорость: %.1f км/ч".format(distanceKm / (durationSecs / 3600f)) else null
+                    CardioMode.TIME_SPEED -> if (durationSecs > 0 && speedKmhVal > 0f) "Дистанция: %.1f км".format(durationSecs / 3600f * speedKmhVal) else null
+                    CardioMode.DISTANCE_SPEED -> if (distanceKm > 0f && speedKmhVal > 0f) { val sec = (distanceKm / speedKmhVal * 3600f).toInt(); "Время: %d:%02d".format(sec / 60, sec % 60) } else null
+                }
+                if (cardioComputed != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(cardioComputed, fontSize = 13.sp, color = colors.textSecondary, modifier = Modifier.padding(start = 4.dp))
+                }
             } else {
-                StepperRow(
-                    label = "Время",
-                    displayText = formatRestSeconds(durationSecs),
-                    fieldKey = "duration",
-                    editingField = editingField,
-                    editText = editText,
-                    colors = colors,
-                    onDecrement = { durationSecs = (durationSecs - 5).coerceAtLeast(5) },
-                    onIncrement = { durationSecs = (durationSecs + 5).coerceAtMost(3600) },
-                    onStartEdit = { editingField = "duration"; editText = durationSecs.toString() },
-                    onEditTextChange = { editText = it },
-                    onCommitEdit = {
-                        durationSecs = editText.toIntOrNull()?.coerceIn(5, 3600) ?: durationSecs
-                        editingField = null
-                    }
-                )
-            }
+                // Reps or Duration (non-cardio)
+                if (mode == ValuesMode.REPS) {
+                    StepperRow(
+                        label = "Повторы",
+                        displayText = repsCount.toString(),
+                        fieldKey = "reps",
+                        editingField = editingField,
+                        editText = editText,
+                        colors = colors,
+                        onDecrement = { repsCount = (repsCount - 1).coerceAtLeast(1) },
+                        onIncrement = { repsCount = (repsCount + 1).coerceAtMost(999) },
+                        onStartEdit = { editingField = "reps"; editText = repsCount.toString() },
+                        onEditTextChange = { editText = it },
+                        onCommitEdit = {
+                            repsCount = editText.toIntOrNull()?.coerceIn(1, 999) ?: repsCount
+                            editingField = null
+                        }
+                    )
+                } else {
+                    StepperRow(
+                        label = "Время",
+                        displayText = formatRestSeconds(durationSecs),
+                        fieldKey = "duration",
+                        editingField = editingField,
+                        editText = editText,
+                        colors = colors,
+                        onDecrement = { durationSecs = (durationSecs - 5).coerceAtLeast(5) },
+                        onIncrement = { durationSecs = (durationSecs + 5).coerceAtMost(3600) },
+                        onStartEdit = { editingField = "duration"; editText = durationSecs.toString() },
+                        onEditTextChange = { editText = it },
+                        onCommitEdit = {
+                            durationSecs = editText.toIntOrNull()?.coerceIn(5, 3600) ?: durationSecs
+                            editingField = null
+                        }
+                    )
+                }
 
-            // Weight (reps mode + allowsWeight)
-            if (mode == ValuesMode.REPS && allowsWeight) {
-                val weightDisplay = if (weightKgVal > 0f) {
-                    val w = weightKgVal
-                    if (w == w.toLong().toFloat()) "${w.toLong()} кг" else "$w кг"
-                } else "— кг"
-                StepperRow(
-                    label = "Вес",
-                    displayText = weightDisplay,
-                    fieldKey = "weight",
-                    editingField = editingField,
-                    editText = editText,
-                    colors = colors,
-                    onDecrement = { weightKgVal = (weightKgVal - 2.5f).coerceAtLeast(0f) },
-                    onIncrement = { weightKgVal = (weightKgVal + 2.5f).coerceAtMost(400f) },
-                    onStartEdit = {
-                        editingField = "weight"
-                        editText = if (weightKgVal > 0f) weightKgVal.toString() else ""
-                    },
-                    onEditTextChange = { editText = it },
-                    onCommitEdit = {
-                        weightKgVal = editText.replace(",", ".").toFloatOrNull()?.coerceIn(0f, 400f) ?: weightKgVal
-                        editingField = null
-                    }
-                )
+                // Weight (reps mode + allowsWeight)
+                if (mode == ValuesMode.REPS && allowsWeight) {
+                    val weightDisplay = if (weightKgVal > 0f) {
+                        val w = weightKgVal
+                        if (w == w.toLong().toFloat()) "${w.toLong()} кг" else "$w кг"
+                    } else "— кг"
+                    StepperRow(
+                        label = "Вес",
+                        displayText = weightDisplay,
+                        fieldKey = "weight",
+                        editingField = editingField,
+                        editText = editText,
+                        colors = colors,
+                        onDecrement = { weightKgVal = (weightKgVal - 2.5f).coerceAtLeast(0f) },
+                        onIncrement = { weightKgVal = (weightKgVal + 2.5f).coerceAtMost(400f) },
+                        onStartEdit = {
+                            editingField = "weight"
+                            editText = if (weightKgVal > 0f) weightKgVal.toString() else ""
+                        },
+                        onEditTextChange = { editText = it },
+                        onCommitEdit = {
+                            weightKgVal = editText.replace(",", ".").toFloatOrNull()?.coerceIn(0f, 400f) ?: weightKgVal
+                            editingField = null
+                        }
+                    )
+                }
             }
 
             // Rest
@@ -1522,14 +1627,22 @@ private fun SetValuesScreen(
                 ) {
                     val repsType = exerciseTypes.firstOrNull { it.measureCategory == "RepsBased" }
                     val timeType = exerciseTypes.firstOrNull { it.measureCategory == "DurationOnly" }
-                    val typeId = when (mode) {
+                    val typeId = if (hasDistanceType) {
+                        distanceTypeId ?: exerciseTypes.firstOrNull()?.id ?: ""
+                    } else when (mode) {
                         ValuesMode.REPS -> repsType?.id ?: exerciseTypes.firstOrNull()?.id ?: ""
                         ValuesMode.TIME -> timeType?.id ?: exerciseTypes.firstOrNull()?.id ?: ""
                     }
-                    val reps = if (mode == ValuesMode.REPS) repsCount else null
-                    val duration = if (mode == ValuesMode.TIME) durationSecs else null
-                    val weight = if (mode == ValuesMode.REPS && allowsWeight && weightKgVal > 0f) weightKgVal else null
-                    onConfirm(typeId, reps, duration, weight, restSecs, setsCount)
+                    val reps = if (!hasDistanceType && mode == ValuesMode.REPS) repsCount else null
+                    val duration = if (hasDistanceType) {
+                        if (cardioMode != CardioMode.DISTANCE_SPEED && durationSecs > 0) durationSecs else null
+                    } else {
+                        if (mode == ValuesMode.TIME) durationSecs else null
+                    }
+                    val weight = if (!hasDistanceType && mode == ValuesMode.REPS && allowsWeight && weightKgVal > 0f) weightKgVal else null
+                    val distMeters = if (hasDistanceType && cardioMode != CardioMode.TIME_SPEED && distanceKm > 0f) distanceKm * 1000f else null
+                    val spdKmh = if (hasDistanceType && cardioMode != CardioMode.TIME_DISTANCE && speedKmhVal > 0f) speedKmhVal else null
+                    onConfirm(typeId, reps, duration, weight, distMeters, spdKmh, restSecs, setsCount)
                 },
             contentAlignment = Alignment.Center
         ) {

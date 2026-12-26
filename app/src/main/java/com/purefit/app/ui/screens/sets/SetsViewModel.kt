@@ -68,9 +68,9 @@ class SetsViewModel(
     private val _planItems = MutableStateFlow<List<PlanSetItem>>(emptyList())
     val planItems: StateFlow<List<PlanSetItem>> = _planItems
 
-    // setId -> resolved exercise imageUrl (fallback when set has no imageUrl)
-    private val _exerciseImages = MutableStateFlow<Map<String, String>>(emptyMap())
-    val exerciseImages: StateFlow<Map<String, String>> = _exerciseImages
+    // setId -> resolved exercise image URLs (for GIF cycler, fallback when set has no imageUrl)
+    private val _exerciseImages = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val exerciseImages: StateFlow<Map<String, List<String>>> = _exerciseImages
 
     private var searchDebounce: Job? = null
     private var planSetIds: Set<String> = emptySet()
@@ -150,7 +150,7 @@ class SetsViewModel(
                         baseSets = newBase,
                         totalCount = result.totalCount,
                         page = page,
-                        hasMore = (newBase.size + newPopular.size) < result.totalCount,
+                        hasMore = result.items.size >= 20,
                         isLoading = false
                     )
                     resolveExerciseImages(filtered)
@@ -161,7 +161,7 @@ class SetsViewModel(
                         sets = newSets,
                         totalCount = result.totalCount,
                         page = page,
-                        hasMore = newSets.size < result.totalCount,
+                        hasMore = result.items.size >= 20,
                         isLoading = false
                     )
                     resolveExerciseImages(filtered)
@@ -206,31 +206,44 @@ class SetsViewModel(
         }
     }
 
-    // For sets without imageUrl, fetch the first exercise's imageUrl as fallback
+    // For sets without imageUrl, resolve exercise GIF URLs for the cycler
     private fun resolveExerciseImages(sets: List<TrainingSetDto>) {
-        val toResolve = sets.filter { set ->
-            set.imageUrl.isNullOrBlank() &&
-            _exerciseImages.value[set.id] == null
-        }.mapNotNull { set ->
-            val firstExerciseId = set.setBlocks
+        // First: use exerciseImageUrl fields already populated on entries (detail-loaded sets)
+        val fromEntries = sets.associate { set ->
+            val images = set.setBlocks
                 .sortedBy { it.order }
-                .firstOrNull()
-                ?.exerciseEntries
-                ?.sortedBy { it.order }
-                ?.firstOrNull()
-                ?.exerciseId
-            if (firstExerciseId != null) set.id to firstExerciseId else null
+                .flatMap { it.exerciseEntries.sortedBy { e -> e.order } }
+                .mapNotNull { it.exerciseImageUrl?.takeIf { url -> url.isNotBlank() } }
+                .distinct()
+                .take(6)
+            set.id to images
+        }.filter { it.value.isNotEmpty() }
+        if (fromEntries.isNotEmpty()) {
+            _exerciseImages.value = _exerciseImages.value + fromEntries
         }
 
-        if (toResolve.isEmpty()) return
+        // Then: fetch via API for sets still without images (list-API sets without inline exerciseImageUrl)
+        val toFetch = sets.filter { set ->
+            set.imageUrl.isNullOrBlank() &&
+            _exerciseImages.value[set.id].isNullOrEmpty() &&
+            fromEntries[set.id].isNullOrEmpty()
+        }.map { set ->
+            val exerciseIds = set.setBlocks
+                .sortedBy { it.order }
+                .flatMap { it.exerciseEntries.sortedBy { e -> e.order } }
+                .take(3)
+                .map { it.exerciseId }
+            set.id to exerciseIds
+        }
+        if (toFetch.isEmpty()) return
 
         viewModelScope.launch {
-            val resolved = mutableMapOf<String, String>()
-            toResolve.forEach { (setId, exerciseId) ->
-                val details = exerciseRepository.getExerciseById(exerciseId)
-                if (!details?.gifUrl.isNullOrBlank()) {
-                    resolved[setId] = details!!.gifUrl!!
+            val resolved = mutableMapOf<String, List<String>>()
+            toFetch.forEach { (setId, exerciseIds) ->
+                val images = exerciseIds.mapNotNull { id ->
+                    exerciseRepository.getExerciseById(id)?.gifUrl?.takeIf { it.isNotBlank() }
                 }
+                if (images.isNotEmpty()) resolved[setId] = images
             }
             if (resolved.isNotEmpty()) {
                 _exerciseImages.value = _exerciseImages.value + resolved

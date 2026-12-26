@@ -89,6 +89,20 @@ fun lightAppColors() = AppColors(
     isDark         = false
 )
 
+fun gradientAppColors() = AppColors(
+    background     = Color(0xFF160D30),          // solid base — used for overlay screens
+    surface        = Color(0x6B0A0814),          // rgba(10, 8, 20, 0.42) — semi-transparent card
+    surfaceVariant = Color(0x6B0A0814),
+    card           = Color(0x6B0A0814),          // rgba(10, 8, 20, 0.42)
+    cardButton     = Color(0x800A0814),          // rgba(10, 8, 20, 0.5)
+    bottomBar      = Color(0x800A0814),          // rgba(10, 8, 20, 0.5)
+    onBackground   = Color(0xFFF2F4EC),
+    textSecondary  = Color(0xFFD3D1E0),
+    textHint       = Color(0xFF7A7890),
+    divider        = Color(0x33FFFFFF),
+    isDark         = true
+)
+
 val LocalAppColors = staticCompositionLocalOf { darkAppColors() }
 
 // ── Устаревшие псевдонимы (оставлены для совместимости, удалить по ходу экранов) ──

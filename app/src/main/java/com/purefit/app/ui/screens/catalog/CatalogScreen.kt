@@ -115,7 +115,7 @@ fun CatalogScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 16.dp, bottom = 12.dp),
+                    .padding(top = 4.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

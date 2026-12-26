@@ -39,12 +39,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by ThemeManager.mode.collectAsState()
             val systemDark = isSystemInDarkTheme()
+            val isGradient = themeMode == ThemeMode.GRADIENT
             val isDark = when (themeMode) {
-                ThemeMode.DARK -> true
-                ThemeMode.LIGHT -> false
-                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.DARK     -> true
+                ThemeMode.LIGHT    -> false
+                ThemeMode.SYSTEM   -> systemDark
+                ThemeMode.GRADIENT -> true
             }
-            PureFitTheme(darkTheme = isDark) {
+            PureFitTheme(darkTheme = isDark, gradientMode = isGradient) {
                 NavGraph()
             }
         }

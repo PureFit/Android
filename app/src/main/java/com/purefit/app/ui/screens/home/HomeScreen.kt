@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import CircleShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -47,6 +47,11 @@ import com.purefit.app.data.api.models.TrainingSetDto
 import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.ui.screens.catalog.MuscleSvgMap
 import com.purefit.app.ui.theme.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -578,12 +583,27 @@ private fun TodayWorkoutCard(
         if (event.exerciseCount > 0) append(" · ${event.exerciseCount} упражнений")
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.cardLg))
-            .background(Lime)
-    ) {
+    val themeMode by ThemeManager.mode.collectAsState()
+    val isGradient = themeMode == ThemeMode.GRADIENT
+
+    // Gradient card animation: shift 0→1 over 8 s, Reverse
+    val cardTransition = rememberInfiniteTransition(label = "card_grad")
+    val cardShift = cardTransition.animateFloat(
+        initialValue = 0f,
+        targetValue  = 1f,
+        animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "card_shift"
+    )
+
+    val cardModifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(Radius.cardLg))
+        .let { m ->
+            if (isGradient) m.gradientCardBackground(cardShift)
+            else m.background(Lime)
+        }
+
+    Box(modifier = cardModifier) {
         // Invisible 1dp preloaders — warms Coil cache before images appear in carousel
         Box(modifier = Modifier.size(1.dp)) {
             exerciseImages.forEach { url ->

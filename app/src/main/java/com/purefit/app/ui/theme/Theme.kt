@@ -36,10 +36,15 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun PureFitTheme(
     darkTheme: Boolean = true,
+    gradientMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val appColors = if (darkTheme) darkAppColors() else lightAppColors()
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val appColors = when {
+        gradientMode -> gradientAppColors()
+        darkTheme    -> darkAppColors()
+        else         -> lightAppColors()
+    }
+    val colorScheme = if (darkTheme || gradientMode) DarkColorScheme else LightColorScheme
 
     CompositionLocalProvider(LocalAppColors provides appColors) {
         MaterialTheme(

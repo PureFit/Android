@@ -102,9 +102,10 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
                 ThreeWayToggle(
                     options = listOf("Тёмная", "Светлая", "Системная"),
                     selected = when (themeMode) {
-                        ThemeMode.DARK -> 0
-                        ThemeMode.LIGHT -> 1
-                        ThemeMode.SYSTEM -> 2
+                        ThemeMode.DARK     -> 0
+                        ThemeMode.LIGHT    -> 1
+                        ThemeMode.SYSTEM   -> 2
+                        ThemeMode.GRADIENT -> 0  // falls back to dark highlight when gradient is on
                     },
                     onSelect = { idx ->
                         ThemeManager.setMode(
@@ -118,6 +119,17 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
                     colors = colors
                 )
             }
+
+            // ── Градиентный фон ────────────────────────────────────────────────
+            ToggleCard(
+                title = "Градиентный фон (проба)",
+                subtitle = "Зелёно-фиолетовые круги на главных вкладках",
+                checked = themeMode == ThemeMode.GRADIENT,
+                onChecked = { on ->
+                    ThemeManager.setMode(if (on) ThemeMode.GRADIENT else ThemeMode.DARK)
+                },
+                colors = colors
+            )
 
             // ── Язык ───────────────────────────────────────────────────────────
             SettingsSection(label = "Язык") {

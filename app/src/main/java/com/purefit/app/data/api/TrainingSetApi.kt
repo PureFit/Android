@@ -59,6 +59,12 @@ interface TrainingSetApi {
         @Path("setId") setId: String
     ): Response<BaseResponse<Boolean>>
 
+    @POST("api/sets/{setId}/fork")
+    suspend fun forkSet(
+        @Header("Authorization") bearer: String,
+        @Path("setId") setId: String
+    ): Response<BaseResponse<TrainingSetDto>>
+
     @POST("api/sets/{setId}/like")
     suspend fun voteSet(
         @Header("Authorization") bearer: String,

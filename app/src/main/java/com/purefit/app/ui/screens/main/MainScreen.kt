@@ -57,8 +57,12 @@ import com.purefit.app.ui.screens.session.SessionHistoryScreen
 import com.purefit.app.ui.screens.progress.ProgressScreen
 import com.purefit.app.R
 import com.purefit.app.ui.screens.social.SocialScreen
+import androidx.compose.ui.graphics.Color
+import com.purefit.app.ui.theme.AnimatedGradientBackground
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
+import com.purefit.app.ui.theme.ThemeManager
+import com.purefit.app.ui.theme.ThemeMode
 
 private data class BottomNavItem(val route: String, val labelResId: Int, val icon: ImageVector)
 
@@ -80,6 +84,8 @@ fun MainScreen(
     onLogout: () -> Unit = {}
 ) {
     val colors = LocalAppColors.current
+    val themeMode by ThemeManager.mode.collectAsState()
+    val isGradient = themeMode == ThemeMode.GRADIENT
 
     val hasPlan by viewModel.hasPlan.collectAsState()
     val isGenerating by viewModel.isGenerating.collectAsState()
@@ -139,8 +145,12 @@ fun MainScreen(
     BackHandler(enabled = showProfile && !showSettings && !showProgress && !showAchievements && !showHistory) { showProfile = false }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Gradient animated background — rendered once, shared across all tabs
+        if (isGradient) {
+            AnimatedGradientBackground(modifier = Modifier.fillMaxSize())
+        }
         Scaffold(
-            containerColor = colors.background,
+            containerColor = if (isGradient) Color.Transparent else colors.background,
             bottomBar = {
                 NavigationBar(containerColor = colors.bottomBar, tonalElevation = 0.dp) {
                     navItems.forEachIndexed { index, item ->

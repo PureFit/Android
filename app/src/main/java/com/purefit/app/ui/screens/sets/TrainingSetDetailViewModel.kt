@@ -74,6 +74,12 @@ class TrainingSetDetailViewModel(
     private val _planContext = MutableStateFlow<PlanContextInfo?>(null)
     val planContext: StateFlow<PlanContextInfo?> = _planContext
 
+    private val _isSaved = MutableStateFlow(false)
+    val isSaved: StateFlow<Boolean> = _isSaved
+
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving
+
     fun loadPlanContext(planTrainingId: String) {
         viewModelScope.launch {
             val plan = PlanRepository(tokenDataStore).getPlan() ?: return@launch
@@ -417,12 +423,36 @@ class TrainingSetDetailViewModel(
         viewModelScope.launch {
             val current = _set.value ?: return@launch
             val alreadyVoted = current.userVote == if (isLike) "Like" else "Dislike"
-            if (alreadyVoted) {
-                setRepository.unvoteSet(setId)
-            } else {
-                setRepository.voteSet(setId, isLike)
-            }
-            loadSet(setId)
+            val newVote = if (alreadyVoted) null else if (isLike) "Like" else "Dislike"
+            // Optimistic update
+            _set.value = current.copy(
+                userVote = newVote,
+                likesCount = when {
+                    isLike && !alreadyVoted -> current.likesCount + 1
+                    isLike && alreadyVoted  -> (current.likesCount - 1).coerceAtLeast(0)
+                    !isLike && current.userVote == "Like" -> (current.likesCount - 1).coerceAtLeast(0)
+                    else -> current.likesCount
+                },
+                dislikesCount = when {
+                    !isLike && !alreadyVoted -> current.dislikesCount + 1
+                    !isLike && alreadyVoted  -> (current.dislikesCount - 1).coerceAtLeast(0)
+                    isLike && current.userVote == "Dislike" -> (current.dislikesCount - 1).coerceAtLeast(0)
+                    else -> current.dislikesCount
+                }
+            )
+            val success = if (alreadyVoted) setRepository.unvoteSet(setId)
+                          else setRepository.voteSet(setId, isLike)
+            if (!success) _set.value = current  // revert on failure
+        }
+    }
+
+    fun forkSet(setId: String) {
+        if (_isSaving.value) return
+        viewModelScope.launch {
+            _isSaving.value = true
+            val forked = setRepository.forkSet(setId)
+            _isSaving.value = false
+            if (forked != null) _isSaved.value = true
         }
     }
 

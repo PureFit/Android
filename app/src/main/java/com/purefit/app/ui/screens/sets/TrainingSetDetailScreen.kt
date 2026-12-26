@@ -42,8 +42,54 @@ import com.purefit.app.R
 import com.purefit.app.data.api.models.*
 import com.purefit.app.ui.screens.catalog.WorkoutExerciseSheet
 import com.purefit.app.ui.theme.*
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableColumn
+
+// ── Muscle group aggregation ──────────────────────────────────────────────────
+
+private fun muscleToGroupRu(key: String): String {
+    val k = key.lowercase()
+    return when {
+        k.contains("pec") || k.contains("chest")                     -> "Грудь"
+        k.contains("lat") || (k.contains("back") && !k.contains("lower")) -> "Широчайшие"
+        k.contains("lowerback") || k.contains("lower_back") || k.contains("erector") -> "Нижняя спина"
+        k.contains("trap")                                            -> "Трапеции"
+        k.contains("rhomboid")                                        -> "Ромбовидные"
+        k.contains("frontdelt") || k.contains("front_delt") || k.contains("anteriordelt") -> "Передние дельты"
+        k.contains("sidedelt") || k.contains("side_delt") || k.contains("lateraldelt")    -> "Боковые дельты"
+        k.contains("reardelt") || k.contains("rear_delt") || k.contains("posteriordelt")  -> "Задние дельты"
+        k.contains("delt") || k.contains("shoulder")                 -> "Плечи"
+        k.contains("tricep")                                          -> "Трицепс"
+        k.contains("bicep")                                           -> "Бицепс"
+        k.contains("forearm")                                         -> "Предплечья"
+        k.contains("quad")                                            -> "Квадрицепс"
+        k.contains("hamstring")                                       -> "Бицепс бедра"
+        k.contains("glute")                                           -> "Ягодицы"
+        k.contains("calf") || k.contains("calve")                    -> "Икры"
+        k.contains("shin") || k.contains("tibial")                   -> "Голени"
+        k.contains("adduct")                                          -> "Приводящие"
+        k.contains("abduct")                                          -> "Отводящие"
+        k.contains("hipflex") || k.contains("hip_flex")              -> "Сгибатели бедра"
+        k.contains("obliq")                                           -> "Косые"
+        k.contains("abs") || k.contains("abdomin")                   -> "Пресс"
+        k.contains("core")                                            -> "Корпус"
+        k.contains("neck")                                            -> "Шея"
+        k.contains("rotator")                                         -> "Вращательная манжета"
+        else -> com.purefit.app.ui.screens.catalog.MuscleSvgMap.getRuName(key)
+    }
+}
+
+/** Merge sub-muscles into groups and sum percentages. */
+private fun aggregateMuscleGroups(raw: Map<String, Float>): Map<String, Float> {
+    val grouped = mutableMapOf<String, Float>()
+    for ((k, v) in raw) {
+        val group = muscleToGroupRu(k)
+        grouped[group] = (grouped[group] ?: 0f) + v
+    }
+    return grouped
+}
 
 // ── Duration estimate ─────────────────────────────────────────────────────────
 
@@ -81,21 +127,35 @@ private fun formatRest(seconds: Int): String = when {
     else -> "${seconds}с"
 }
 
+/** "1 мин", "1:30", "45с" — used in view-mode rest labels */
+private fun formatRestRu(seconds: Int): String = when {
+    seconds >= 60 && seconds % 60 == 0 -> "${seconds / 60} мин"
+    seconds >= 60 -> "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+    else -> "${seconds}с"
+}
+
+/** "1:30" — used for rest-between-rounds in block header */
+private fun formatRestMmSs(seconds: Int): String = when {
+    seconds >= 60 -> "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+    else -> "0:${seconds.toString().padStart(2, '0')}"
+}
+
 // ── Entry params ──────────────────────────────────────────────────────────────
 
 private fun entryParams(entry: ExerciseEntryDto): String {
     val parts = buildList {
         if (entry.intervals.isNotEmpty()) {
             val n = entry.intervals.size
-            val word = when {
-                n % 10 == 1 && n % 100 != 11 -> "интервал"
-                n % 10 in 2..4 && n % 100 !in 12..14 -> "интервала"
-                else -> "интервалов"
-            }
-            add("$n $word")
+            val dur = entry.intervals.firstOrNull()?.durationSeconds
+            if (dur != null) add("$n × ${dur}с") else add("$n инт.")
         } else {
             entry.durationSeconds?.let { add(formatRest(it)) }
-            if (entry.reps != null && entry.weightKg != null) add("${entry.reps} × ${entry.weightKg!!.toInt()} кг")
+            entry.distanceMeters?.let { m ->
+                val km = m / 1000f
+                add(if (km.toLong().toFloat() == km) "${km.toLong()} км" else "%.1f км".format(km))
+            }
+            entry.speedKmh?.let { add("${it.toInt()} км/ч") }
+            if (entry.reps != null && entry.weightKg != null) add("${entry.weightKg!!.toInt()} кг × ${entry.reps}")
             else entry.reps?.let { add("$it раз") }
         }
     }
@@ -126,6 +186,8 @@ fun TrainingSetDetailScreen(
     val exerciseNames by viewModel.exerciseNames.collectAsState()
     val exerciseImages by viewModel.exerciseImages.collectAsState()
     val firstExerciseImageUrl by viewModel.firstExerciseImageUrl.collectAsState()
+    val isSaved by viewModel.isSaved.collectAsState()
+    val isSaving by viewModel.isSaving.collectAsState()
     val exerciseDetailsMap by viewModel.exerciseDetailsMap.collectAsState()
     val muscleSvg by viewModel.muscleSvg.collectAsState()
     val muscleSvgLoading by viewModel.muscleSvgLoading.collectAsState()
@@ -241,12 +303,40 @@ fun TrainingSetDetailScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         bottomBar = {
             if (!isEditing && onStartWorkout != null) {
-                Box(
+                val showSave = !isOwner && !readOnly
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (showSave) {
+                        OutlinedButton(
+                            onClick = { viewModel.forkSet(setId) },
+                            enabled = !isSaving && !isSaved,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (isSaved) Lime else colors.surfaceVariant)
+                        ) {
+                            if (isSaving) {
+                                CircularProgressIndicator(color = Lime, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    if (isSaved) Icons.Default.Check else Icons.Default.BookmarkAdd,
+                                    null, modifier = Modifier.size(18.dp),
+                                    tint = if (isSaved) Lime else colors.onBackground
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (isSaved) "Сохранено" else "Сохранить себе",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSaved) Lime else colors.onBackground
+                                )
+                            }
+                        }
+                    }
                     Button(
                         onClick = { onStartWorkout.invoke(setId, planTrainingId) },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -258,15 +348,13 @@ fun TrainingSetDetailScreen(
                     ) {
                         Icon(
                             if (hasActiveSession) Icons.Default.PlayCircle else Icons.Default.PlayArrow,
-                            null,
-                            modifier = Modifier.size(20.dp)
+                            null, modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (hasActiveSession) stringResource(R.string.workout_continue)
                             else stringResource(R.string.workout_start),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -328,42 +416,155 @@ fun TrainingSetDetailScreen(
                 }
 
                 // ── Title section ──────────────────────────────────────────────
+                val minutes = computeEstimatedMinutes(sortedBlocks)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp, bottom = 16.dp)
+                        .padding(top = 12.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Name: Sofia Sans 50sp
                     Text(
                         s.name,
-                        fontSize = 36.sp,
+                        fontFamily = SofiaSansFamily,
                         fontWeight = FontWeight.ExtraBold,
+                        fontSize = 50.sp,
+                        lineHeight = (50 * 0.9f).sp,
                         color = colors.onBackground,
-                        lineHeight = 36.sp
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(4.dp))
-                    // Author + stats subtitle
-                    val minutes = computeEstimatedMinutes(sortedBlocks)
-                    val exerciseCount = sortedBlocks.sumOf { it.exerciseEntries.size }
-                    val exWord = when {
-                        exerciseCount % 10 == 1 && exerciseCount % 100 != 11 -> "упражнение"
-                        exerciseCount % 10 in 2..4 && exerciseCount % 100 !in 12..14 -> "упражнения"
-                        else -> "упражнений"
-                    }
+
+                    // Author row: avatar + name (clickable) + type · duration
                     val authorName = s.createdByUsername
-                    val subtitle = buildString {
-                        if (!authorName.isNullOrBlank()) { append(authorName); append(" · ") }
-                        append("$minutes ${stringResource(R.string.workout_stat_min)}")
-                        if (exerciseCount > 0) append(", $exerciseCount $exWord")
+                    if (!authorName.isNullOrBlank() || s.trainingType != null || minutes > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!authorName.isNullOrBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .clickable(
+                                            enabled = s.createdByUserId != null,
+                                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                            indication = null
+                                        ) { s.createdByUserId?.let { onViewProfile?.invoke(it) } },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    if (!s.createdByAvatarUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = s.createdByAvatarUrl,
+                                            contentDescription = authorName,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.size(32.dp).clip(CircleShape)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier.size(32.dp).clip(CircleShape).background(Lime.copy(0.25f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(authorName.firstOrNull()?.uppercase() ?: "?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                                        }
+                                    }
+                                    Text(authorName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                                }
+                            }
+                            val typePart = s.trainingType?.let { translateTrainingTypeDetail(it) }
+                            val durationPart = if (minutes > 0) "$minutes мин" else null
+                            val metaParts = listOfNotNull(typePart, durationPart)
+                            if (metaParts.isNotEmpty()) {
+                                if (!authorName.isNullOrBlank()) {
+                                    Text("·", fontSize = 14.sp, color = colors.textSecondary)
+                                }
+                                Text(metaParts.joinToString(" · "), fontSize = 14.sp, color = colors.textSecondary)
+                            }
+                        }
                     }
-                    Text(subtitle, fontSize = 15.sp, color = colors.textSecondary)
+
                     planContext?.let { ctx ->
                         if (ctx.planName.isNotBlank()) {
                             Text(
                                 "${ctx.planName}, ${stringResource(R.string.workout_plan_week, ctx.weekNumber, ctx.totalWeeks)}",
-                                fontSize = 13.sp,
-                                color = colors.textSecondary
+                                fontSize = 13.sp, color = colors.textSecondary
                             )
+                        }
+                    }
+
+                    // Like / dislike / "Сделали N" row (for public workouts, non-editing)
+                    if (!isEditing) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val canVote = !isOwner
+                            val isLiked    = s.userVote == "Like"
+                            val isDisliked = s.userVote == "Dislike"
+                            val likedBg   = if (isLiked) Color(0xFFF2F4EC) else Color(0xFF1F231B)
+                            val dislikedBg = if (isDisliked) Color(0xFFF2F4EC) else Color(0xFF1F231B)
+                            val likedText  = if (isLiked) Color(0xFF1A1A1A) else Color.White
+                            val dislikedText = if (isDisliked) Color(0xFF1A1A1A) else Color.White
+
+                            // Like button
+                            Box(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(likedBg)
+                                    .then(if (canVote) Modifier.clickable { viewModel.voteSet(setId, true) } else Modifier)
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        if (isLiked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
+                                        null, tint = likedText, modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        if (s.likesCount > 0) formatLikeCount(s.likesCount) else "Нравится",
+                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = likedText
+                                    )
+                                }
+                            }
+
+                            // Dislike button (only if not own workout)
+                            if (canVote) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(dislikedBg)
+                                        .clickable { viewModel.voteSet(setId, false) }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            if (isDisliked) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
+                                            null, tint = dislikedText, modifier = Modifier.size(16.dp)
+                                        )
+                                        if (s.dislikesCount > 0) {
+                                            Text(formatLikeCount(s.dislikesCount), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = dislikedText)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.weight(1f))
+
+                            // "Сделали N"
+                            if (s.uniqueUsersCount > 0) {
+                                Text("Сделали ${formatLikeCount(s.uniqueUsersCount)}", fontSize = 13.sp, color = colors.textSecondary)
+                            }
                         }
                     }
                 }
@@ -580,23 +781,21 @@ fun TrainingSetDetailScreen(
                                     )
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                effectiveMusclePercentages.entries
+                                val grouped = aggregateMuscleGroups(effectiveMusclePercentages)
+                                grouped.entries
                                     .sortedByDescending { it.value }
                                     .take(5)
-                                    .forEach { (muscle, pct) ->
+                                    .forEach { (groupName, pct) ->
                                         val pctText = if (pct < 1f) "<1%" else "${pct.toInt()}%"
-                                        val ruName = com.purefit.app.ui.screens.catalog.MuscleSvgMap.getRuName(muscle)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text(
-                                                ruName,
+                                                groupName,
                                                 fontSize = 13.sp,
                                                 color = colors.textSecondary,
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                modifier = Modifier.weight(1f)
                                             )
                                             Text(
                                                 pctText,
@@ -832,6 +1031,25 @@ fun TrainingSetDetailScreen(
     }
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+private fun translateTrainingTypeDetail(type: String): String = when (type) {
+    "Strength"    -> "Сила"
+    "Hypertrophy" -> "Гипертрофия"
+    "Cardio"      -> "Кардио"
+    "Mobility"    -> "Мобильность"
+    "FullBody"    -> "Всё тело"
+    "Push"        -> "Толчок"
+    "Pull"        -> "Тяга"
+    else          -> type
+}
+
+private fun formatLikeCount(n: Int): String = when {
+    n >= 10_000 -> "${n / 1000}к"
+    n >= 1_000  -> "${n / 1000}.${(n % 1000) / 100}к"
+    else        -> n.toString()
+}
+
 // ── WorkoutBlockView (read-only) ──────────────────────────────────────────────
 
 @Composable
@@ -869,7 +1087,10 @@ private fun WorkoutBlockView(
             )
             Text(
                 roundsLabel(block.setsCount),
-                fontSize = 14.sp,
+                fontFamily = SofiaSansFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp,
+                lineHeight = 24.sp,
                 color = colors.textSecondary
             )
         }
@@ -886,10 +1107,10 @@ private fun WorkoutBlockView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Thumbnail 56dp
+                // Thumbnail 64dp
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(64.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(colors.surfaceVariant),
                     contentAlignment = Alignment.Center
@@ -899,7 +1120,7 @@ private fun WorkoutBlockView(
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current).data(imgUrl).crossfade(true).build(),
                             contentDescription = exerciseNames[entry.exerciseId],
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -915,15 +1136,15 @@ private fun WorkoutBlockView(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         exerciseNames[entry.exerciseId] ?: "...",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         color = colors.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         entryParams(entry),
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = colors.textSecondary
                     )
                 }
@@ -945,15 +1166,15 @@ private fun WorkoutBlockView(
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
             Row(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(Icons.Default.Timer, null, tint = colors.textHint, modifier = Modifier.size(12.dp))
+                Icon(Icons.Default.Timer, null, tint = Color(0xFFA5AB99), modifier = Modifier.size(12.dp))
                 Text(
-                    "${stringResource(R.string.workout_rest_between_rounds)} ${formatRest(block.restBetweenSetsSeconds)}",
+                    "Отдых между кругами ${formatRestMmSs(block.restBetweenSetsSeconds)}",
                     fontSize = 12.sp,
-                    color = colors.textHint
+                    color = Color(0xFFA5AB99)
                 )
             }
         }
@@ -964,16 +1185,14 @@ private fun WorkoutBlockView(
 
 @Composable
 private fun RestRowView(seconds: Int) {
-    val colors = LocalAppColors.current
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 68.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.Timer, null, tint = colors.textHint, modifier = Modifier.size(11.dp))
-        Text("Отдых ${formatRest(seconds)}", fontSize = 11.sp, color = colors.textHint)
+        Icon(Icons.Default.Timer, null, tint = Color(0xFFA5AB99), modifier = Modifier.size(11.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Отдых ${formatRestRu(seconds)}", fontSize = 12.sp, color = Color(0xFFA5AB99))
     }
 }
 
@@ -1568,12 +1787,17 @@ private fun EditEntrySheetContent(
     val initialTypeIndex = types.indexOfFirst { it.id == entry.exerciseTypeId }.coerceAtLeast(0)
     var selectedTypeIndex by remember { mutableIntStateOf(initialTypeIndex) }
     var reps by remember { mutableStateOf(entry.reps?.toString() ?: "12") }
-    var duration by remember { mutableStateOf(entry.durationSeconds?.toString() ?: "30") }
+    var duration by remember { mutableStateOf(entry.durationSeconds?.toString() ?: "") }
     var distance by remember { mutableStateOf(entry.distanceMeters?.toString() ?: "") }
     var weight by remember { mutableStateOf(entry.weightKg?.toString() ?: "") }
     var speed by remember { mutableStateOf(entry.speedKmh?.toString() ?: "") }
     var rest by remember { mutableStateOf(entry.restAfterCurrentEntrySeconds.toString()) }
     val selectedType = types.getOrNull(selectedTypeIndex)
+    val initialCardioMode = when {
+        entry.distanceMeters != null && entry.speedKmh != null && entry.durationSeconds == null -> CardioMode.DISTANCE_SPEED
+        entry.speedKmh != null && entry.durationSeconds != null -> CardioMode.TIME_SPEED
+        else -> CardioMode.TIME_DISTANCE
+    }
 
     EntryFields(
         title = exerciseName.ifBlank { stringResource(R.string.detail_edit_entry) },
@@ -1602,11 +1826,59 @@ private fun EditEntrySheetContent(
                 rest.toIntOrNull() ?: 60
             )
         },
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        initialCardioMode = initialCardioMode
     )
 }
 
 // ── Shared entry fields ───────────────────────────────────────────────────────
+
+// ── Cardio mode (two-of-three) ────────────────────────────────────────────────
+
+private enum class CardioMode { TIME_DISTANCE, TIME_SPEED, DISTANCE_SPEED }
+
+/** Returns the computed 3rd value as a display string, or null if any input is missing/zero. */
+private fun computeCardioThird(mode: CardioMode, duration: String, distance: String, speed: String): String? =
+    when (mode) {
+        CardioMode.TIME_DISTANCE -> {
+            val sec = duration.toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val m = distance.toFloatOrNull()?.takeIf { it > 0 } ?: return null
+            val kmh = (m / 1000f) / (sec / 3600f)
+            "Скорость: %.1f км/ч".format(kmh)
+        }
+        CardioMode.TIME_SPEED -> {
+            val sec = duration.toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val kmh = speed.toFloatOrNull()?.takeIf { it > 0 } ?: return null
+            val km = sec / 3600f * kmh
+            "Дистанция: %.1f км".format(km)
+        }
+        CardioMode.DISTANCE_SPEED -> {
+            val m = distance.toFloatOrNull()?.takeIf { it > 0 } ?: return null
+            val kmh = speed.toFloatOrNull()?.takeIf { it > 0 } ?: return null
+            val sec = (m / 1000f / kmh * 3600f).toInt()
+            "Время: %d:%02d".format(sec / 60, sec % 60)
+        }
+    }
+
+/** Returns a hint string for the missing value, or null when both values are present. */
+private fun cardioHint(mode: CardioMode, duration: String, distance: String, speed: String): String? =
+    when (mode) {
+        CardioMode.TIME_DISTANCE -> when {
+            duration.toIntOrNull().let { it == null || it <= 0 } -> "Укажи время"
+            distance.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи дистанцию"
+            else -> null
+        }
+        CardioMode.TIME_SPEED -> when {
+            duration.toIntOrNull().let { it == null || it <= 0 } -> "Укажи время"
+            speed.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи скорость"
+            else -> null
+        }
+        CardioMode.DISTANCE_SPEED -> when {
+            distance.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи дистанцию"
+            speed.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи скорость"
+            else -> null
+        }
+    }
 
 @Composable
 private fun EntryFields(
@@ -1625,11 +1897,18 @@ private fun EntryFields(
     rest: String, onRest: (String) -> Unit,
     confirmLabel: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialCardioMode: CardioMode = CardioMode.TIME_DISTANCE
 ) {
     val colors = LocalAppColors.current
     val selectedType = types.getOrNull(selectedTypeIndex)
     val category = selectedType?.measureCategory ?: ""
+    var cardioMode by remember(initialCardioMode) { mutableStateOf(initialCardioMode) }
+    val cardioCanSave = if (category == "DistanceBased") when (cardioMode) {
+        CardioMode.TIME_DISTANCE -> duration.toIntOrNull().let { it != null && it > 0 } && distance.toFloatOrNull().let { it != null && it > 0 }
+        CardioMode.TIME_SPEED    -> duration.toIntOrNull().let { it != null && it > 0 } && speed.toFloatOrNull().let { it != null && it > 0 }
+        CardioMode.DISTANCE_SPEED -> distance.toFloatOrNull().let { it != null && it > 0 } && speed.toFloatOrNull().let { it != null && it > 0 }
+    } else true
 
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
         Row(
@@ -1727,39 +2006,90 @@ private fun EntryFields(
                 )
             }
             "DistanceBased" -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = distance,
-                        onValueChange = { onDistance(it.filter { c -> c.isDigit() || c == '.' }) },
-                        label = { Text(stringResource(R.string.detail_distance_label), color = colors.textSecondary) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = sheetFieldColors()
-                    )
-                    OutlinedTextField(
-                        value = duration,
-                        onValueChange = { onDuration(it.filter { c -> c.isDigit() }) },
-                        label = { Text(stringResource(R.string.detail_duration_label), color = colors.textSecondary) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = sheetFieldColors()
-                    )
+                // Pair mode switcher
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceVariant)
+                        .padding(3.dp)
+                ) {
+                    listOf(
+                        CardioMode.TIME_DISTANCE to "Время + км",
+                        CardioMode.TIME_SPEED    to "Время + скор.",
+                        CardioMode.DISTANCE_SPEED to "км + скор."
+                    ).forEach { (mode, label) ->
+                        val selected = cardioMode == mode
+                        val bgColor by animateColorAsState(if (selected) colors.card else Color.Transparent, tween(180), label = "cm${mode.name}")
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(bgColor)
+                                .clickable {
+                                    when (mode) {
+                                        CardioMode.TIME_DISTANCE  -> onSpeed("")
+                                        CardioMode.TIME_SPEED     -> onDistance("")
+                                        CardioMode.DISTANCE_SPEED -> onDuration("")
+                                    }
+                                    cardioMode = mode
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) colors.onBackground else colors.textSecondary)
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = speed,
-                    onValueChange = { onSpeed(it.filter { c -> c.isDigit() || c == '.' }) },
-                    label = { Text(stringResource(R.string.detail_speed_label), color = colors.textSecondary) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = sheetFieldColors()
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (cardioMode != CardioMode.DISTANCE_SPEED) {
+                        OutlinedTextField(
+                            value = duration,
+                            onValueChange = { onDuration(it.filter { c -> c.isDigit() }) },
+                            label = { Text("Время (сек)", color = colors.textSecondary) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = sheetFieldColors()
+                        )
+                    }
+                    if (cardioMode != CardioMode.TIME_SPEED) {
+                        OutlinedTextField(
+                            value = distance,
+                            onValueChange = { onDistance(it.filter { c -> c.isDigit() || c == '.' }) },
+                            label = { Text("Дистанция (м)", color = colors.textSecondary) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = sheetFieldColors()
+                        )
+                    }
+                    if (cardioMode != CardioMode.TIME_DISTANCE) {
+                        OutlinedTextField(
+                            value = speed,
+                            onValueChange = { onSpeed(it.filter { c -> c.isDigit() || c == '.' }) },
+                            label = { Text("Скорость (км/ч)", color = colors.textSecondary) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = sheetFieldColors()
+                        )
+                    }
+                }
+                val computedText = computeCardioThird(cardioMode, duration, distance, speed)
+                val hintText = if (computedText == null) cardioHint(cardioMode, duration, distance, speed) else null
+                if (computedText != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(computedText, fontSize = 13.sp, color = colors.textSecondary)
+                } else if (hintText != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(hintText, fontSize = 13.sp, color = Error)
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -1787,7 +2117,7 @@ private fun EntryFields(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF1A1A1A)),
-                enabled = selectedType != null || types.isEmpty()
+                enabled = (selectedType != null || types.isEmpty()) && cardioCanSave
             ) {
                 Text(confirmLabel, fontWeight = FontWeight.SemiBold)
             }

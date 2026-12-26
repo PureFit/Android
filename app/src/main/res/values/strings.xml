@@ -367,8 +367,8 @@
     <string name="plan_training_number">Training</string>
 
     <!-- Catalog Screen -->
-    <string name="catalog_tab_exercises">Exercises</string>
-    <string name="catalog_tab_sets">Workouts</string>
+    <string name="catalog_tab_exercises">Упражнения</string>
+    <string name="catalog_tab_sets">Тренировки</string>
     <string name="catalog_search">Search exercises…</string>
     <string name="catalog_no_exercises">No exercises found</string>
     <string name="catalog_filters">Filters</string>
