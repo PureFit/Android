@@ -5,6 +5,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -359,6 +361,27 @@ fun SetsScreen(
     }
 }
 
+/** Soft gradient for workout cards: 112°, green → white → purple */
+private val SetCardGradient: Brush
+    @Composable get() {
+        // 112° measured from Y-axis clockwise ≈ 22° from X-axis
+        // Approximated as top-left → bottom-right with slight rotation
+        val rad = Math.toRadians(112.0)
+        val dx = kotlin.math.sin(rad).toFloat()
+        val dy = kotlin.math.cos(rad).toFloat()
+        return Brush.linearGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFFDDF58A),
+                0.30f to Color(0xFFF3FBD3),
+                0.50f to Color(0xFFFFFFFF),
+                0.70f to Color(0xFFEDE3FF),
+                1.00f to Color(0xFFC3A6FF)
+            ),
+            start = Offset.Zero,
+            end   = Offset(dx * 1000f, dy * 1000f)
+        )
+    }
+
 // ── Set card ──────────────────────────────────────────────────────────────────
 
 @Composable
@@ -436,37 +459,59 @@ private fun WhiteCard(
     onClick: () -> Unit,
     colors: AppColors
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue   = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = 800f),
+        label         = "cardPress"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 132.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(Color.White)
-            .clickable(onClick = onClick)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .height(150.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(SetCardGradient)
+            .clickable(
+                interactionSource = interactionSource,
+                indication        = null,
+                onClick           = onClick
+            )
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 10.dp),
+                .fillMaxSize()
+                .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left column
+            // Left column: title up to 178 dp wide
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .widthIn(max = 178.dp)
                     .padding(end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (label.isNotBlank()) {
                     Text(label, fontSize = 13.sp, color = Color(0xFF565D4B))
                 }
+                // Auto-shrink title: 31 sp down to 25 sp
+                var titleFontSize by remember { mutableStateOf(31.sp) }
                 Text(
-                    text     = set.name,
-                    style    = NumWorkoutTitleSmall,
-                    color    = Color(0xFF12160A),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text      = set.name,
+                    style     = NumWorkoutTitleSmall.copy(fontSize = titleFontSize, lineHeight = titleFontSize * 0.9),
+                    color     = Color(0xFF12160A),
+                    maxLines  = 3,
+                    overflow  = TextOverflow.Ellipsis,
+                    onTextLayout = { result ->
+                        if (result.hasVisualOverflow && titleFontSize > 25.sp) {
+                            titleFontSize = 25.sp
+                        }
+                    }
                 )
+                Spacer(Modifier.weight(1f))
                 Text(
                     text     = cardSubtitle(set, exerciseCount, hasPlannedDate = label.contains("plan")),
                     fontSize = 14.sp,
@@ -485,15 +530,15 @@ private fun WhiteCard(
                 }
             }
 
-            // Right: GIF area 146 × 116
+            // Right: exercise image 150 x 134
             when {
                 showEmptyExerciseHint -> {
                     Box(
                         modifier = Modifier
-                            .width(146.dp)
-                            .height(116.dp)
+                            .width(150.dp)
+                            .height(134.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFF5F5F3)),
+                            .background(Color(0x1AF5F5F3)),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -513,10 +558,10 @@ private fun WhiteCard(
                 gifImages.isEmpty() -> {
                     Box(
                         modifier = Modifier
-                            .width(146.dp)
-                            .height(116.dp)
+                            .width(150.dp)
+                            .height(134.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFF5F5F3)),
+                            .background(Color(0x1AF5F5F3)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.FitnessCenter, null, tint = Color(0xFFB0B8A8), modifier = Modifier.size(32.dp))
@@ -531,18 +576,17 @@ private fun WhiteCard(
                         contentDescription = set.name,
                         contentScale       = ContentScale.Fit,
                         modifier           = Modifier
-                            .width(146.dp)
-                            .height(116.dp)
+                            .width(150.dp)
+                            .height(134.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
                     )
                 }
                 else -> {
                     ExerciseGifCycler(
                         images       = gifImages,
                         modifier     = Modifier
-                            .width(146.dp)
-                            .height(116.dp)
+                            .width(150.dp)
+                            .height(134.dp)
                             .clip(RoundedCornerShape(16.dp)),
                         startDelayMs = index.toLong() * 300L,
                         contentScale = ContentScale.Fit
