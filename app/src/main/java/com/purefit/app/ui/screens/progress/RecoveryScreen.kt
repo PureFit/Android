@@ -122,7 +122,10 @@ fun RecoveryScreen(
 
         if (state.items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Все мышцы отдохнули", color = Lime, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Все мышцы отдохнули", color = Lime, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Данные появятся после первой тренировки", color = colors.textHint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                }
             }
             return@Column
         }
@@ -151,12 +154,13 @@ fun RecoveryScreen(
                 Spacer(Modifier.height(8.dp))
                 // Bottom summary — list ready muscle names
                 val readyItems = state.items.filter { it.readinessPct >= RecoveryDecay.READY_THRESHOLD }
-                val summaryText = if (readyItems.size == state.items.size)
-                    "Все мышцы отдохнули"
-                else if (readyItems.isNotEmpty())
-                    "Готовы: ${readyItems.joinToString(", ") { it.nameRu }}"
-                else
-                    "Все мышцы отдыхают"
+                val restingItems = state.items.filter { it.readinessPct < RecoveryDecay.READY_THRESHOLD }
+                val summaryText = when {
+                    readyItems.size == state.items.size -> "Все мышцы отдохнули"
+                    restingItems.size == state.items.size -> "Все мышцы отдыхают"
+                    readyItems.isNotEmpty() -> "Готовы: ${readyItems.joinToString(", ") { it.nameRu }}"
+                    else -> "Все мышцы отдыхают"
+                }
                 Text(
                     text = summaryText,
                     color = if (readyItems.size == state.items.size) Lime else colors.onBackground.copy(alpha = 0.6f),

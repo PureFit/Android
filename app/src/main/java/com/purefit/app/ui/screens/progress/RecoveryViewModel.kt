@@ -171,7 +171,7 @@ class RecoveryViewModel(
             "abductors"    -> "Внутренняя часть бедра"
             "calves"       -> "Икры"
             "shins"        -> "Икры"
-            else           -> id
+            else           -> { android.util.Log.w("RecoveryVM", "Unknown muscle id: '$id'"); "Неизвестная мышца" }
         }
 
         fun factory(context: Context) = object : ViewModelProvider.Factory {
