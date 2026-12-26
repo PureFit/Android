@@ -90,6 +90,98 @@ fun AnimatedGradientBackground(
 }
 
 /**
+ * New deep blue-purple-to-black animated background.
+ * Base gradient: #0F0B26 → #0A0818 (55%) → #060510.
+ * Over it: 4 soft radial glow circles at combined 80% opacity (each center alpha = 0.48f).
+ *
+ * Circle specs (center = left+size/2, top+size/2, radius = size/2):
+ *  - #4A2BD6 purple  : center=(90, 70),   radius=280
+ *  - #1F3FB0 blue    : center=(380, 110),  radius=230
+ *  - #3A1A8C dark-purple: center=(90, 680), radius=260
+ *  - #14296E navy    : center=(390, 740),  radius=220
+ *
+ * When animate=false (player, entry sheets) the circles are static.
+ */
+@Composable
+fun DeepAnimatedBackground(
+    animate: Boolean = true,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit = {}
+) {
+    val t = rememberInfiniteTransition(label = "deep_bg")
+
+    // Always create animated values (composable call rules require unconditional invocation).
+    // When animate=false the values still run but we pass 0 drift to the draw call.
+    val x1 = t.animateFloat(-15f, 20f, infiniteRepeatable(tween(17300, easing = LinearEasing), RepeatMode.Reverse), label = "dx1")
+    val y1 = t.animateFloat(-18f, 22f, infiniteRepeatable(tween(19100, easing = LinearEasing), RepeatMode.Reverse), label = "dy1")
+    val x2 = t.animateFloat(-22f, 14f, infiniteRepeatable(tween(16200, easing = LinearEasing), RepeatMode.Reverse), label = "dx2")
+    val y2 = t.animateFloat(-10f, 24f, infiniteRepeatable(tween(20300, easing = LinearEasing), RepeatMode.Reverse), label = "dy2")
+    val x3 = t.animateFloat(-26f, 16f, infiniteRepeatable(tween(18100, easing = LinearEasing), RepeatMode.Reverse), label = "dx3")
+    val y3 = t.animateFloat(-14f, 20f, infiniteRepeatable(tween(17600, easing = LinearEasing), RepeatMode.Reverse), label = "dy3")
+    val x4 = t.animateFloat(-16f, 24f, infiniteRepeatable(tween(19700, easing = LinearEasing), RepeatMode.Reverse), label = "dx4")
+    val y4 = t.animateFloat(-22f, 12f, infiniteRepeatable(tween(16800, easing = LinearEasing), RepeatMode.Reverse), label = "dy4")
+
+    Box(
+        modifier = modifier.drawBehind {
+            // ── Base vertical gradient ───────────────────────────────────────
+            val baseGradient = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xFF0F0B26),
+                    0.55f to Color(0xFF0A0818),
+                    1.00f to Color(0xFF060510)
+                ),
+                startY = 0f,
+                endY = size.height
+            )
+            drawRect(brush = baseGradient)
+
+            val d = density
+
+            // Each circle: center alpha = 0.6 × 0.8 = 0.48 to achieve combined 80% opacity layer
+            fun deepGlow(color: Color, baseCxDp: Float, baseCyDp: Float, dxDp: Float, dyDp: Float, radiusDp: Float) {
+                val cx = (baseCxDp + dxDp) * d
+                val cy = (baseCyDp + dyDp) * d
+                val r  = radiusDp * d
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f    to color.copy(alpha = 0.48f),
+                            0.68f to Color.Transparent,
+                            1f    to Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = r
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy)
+                )
+            }
+
+            // Circle specs: center=(left+size/2, top+size/2), radius=size/2
+            // When animate=false, pass 0 drift so circles stay static.
+            val dx1 = if (animate) x1.value else 0f
+            val dy1 = if (animate) y1.value else 0f
+            val dx2 = if (animate) x2.value else 0f
+            val dy2 = if (animate) y2.value else 0f
+            val dx3 = if (animate) x3.value else 0f
+            val dy3 = if (animate) y3.value else 0f
+            val dx4 = if (animate) x4.value else 0f
+            val dy4 = if (animate) y4.value else 0f
+            // #4A2BD6: left=-190, top=-210, size=560 → center=(90, 70), r=280
+            deepGlow(Color(0xFF4A2BD6), 90f, 70f, dx1, dy1, 280f)
+            // #1F3FB0: left=150, top=-120, size=460 → center=(380, 110), r=230
+            deepGlow(Color(0xFF1F3FB0), 380f, 110f, dx2, dy2, 230f)
+            // #3A1A8C: left=-170, top=420, size=520 → center=(90, 680), r=260
+            deepGlow(Color(0xFF3A1A8C), 90f, 680f, dx3, dy3, 260f)
+            // #14296E: left=170, top=520, size=440 → center=(390, 740), r=220
+            deepGlow(Color(0xFF14296E), 390f, 740f, dx4, dy4, 220f)
+        }
+    ) {
+        content()
+    }
+}
+
+/**
  * Gradient workout card background modifier for the main home-screen workout card.
  *
  * Gradient at 112°: #CCF71A(0–34%) → #EDF3B0(48%) → #D9C6FF(62%) → #A47BFF(82%) → #8250F5(100%).

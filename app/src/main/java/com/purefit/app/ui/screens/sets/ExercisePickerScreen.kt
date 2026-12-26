@@ -411,7 +411,8 @@ private fun PickerExerciseCard(
     onLongPress: () -> Unit
 ) {
     val isSelected = selectionIndex != null
-    val darkBottom = Color(0xFF2B2F27)
+    // Gradient theme uses deep purple (#241F40 solid); dark theme uses original dark (#2B2F27)
+    val darkBottom = if (colors.background == Color(0xFF0F0B26)) Color(0xFF241F40) else Color(0xFF2B2F27)
     val displayName = exercise.nameRu ?: exercise.name
     val bodyPartLabel = (exercise.bodyPartsRu.firstOrNull()?.takeIf { it.isNotBlank() }
         ?: exercise.bodyParts.firstOrNull())

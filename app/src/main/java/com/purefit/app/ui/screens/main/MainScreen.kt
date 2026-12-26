@@ -59,6 +59,7 @@ import com.purefit.app.R
 import com.purefit.app.ui.screens.social.SocialScreen
 import androidx.compose.ui.graphics.Color
 import com.purefit.app.ui.theme.AnimatedGradientBackground
+import com.purefit.app.ui.theme.DeepAnimatedBackground
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import com.purefit.app.ui.theme.ThemeManager
@@ -147,7 +148,7 @@ fun MainScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         // Gradient animated background — rendered once, shared across all tabs
         if (isGradient) {
-            AnimatedGradientBackground(modifier = Modifier.fillMaxSize())
+            DeepAnimatedBackground(animate = true, modifier = Modifier.fillMaxSize())
         }
         Scaffold(
             containerColor = if (isGradient) Color.Transparent else colors.background,

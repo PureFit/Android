@@ -618,9 +618,8 @@ private fun TodayWorkoutCard(
             }
         }
 
-        // Exercise image — top right, multiply blend (white → transparent on lime).
-        // Use AnimatedContent with slide transition (not alpha/crossfade) to avoid white
-        // flash: BlendMode.Multiply + partial alpha = white artifact during Crossfade.
+        // Exercise image — top right, inside a white oval so BlendMode.Multiply
+        // renders correctly on both lime and purple parts of the gradient card.
         if (readyImages.isNotEmpty()) {
             val safeIdx = cycleIdx.coerceIn(0, readyImages.size - 1)
             androidx.compose.animation.AnimatedContent(
@@ -640,17 +639,23 @@ private fun TodayWorkoutCard(
                     .padding(end = 8.dp, top = 16.dp)
                     .size(width = 160.dp, height = 146.dp)
             ) { idx ->
-                AsyncImage(
-                    model = readyImages.getOrNull(idx),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            compositingStrategy = CompositingStrategy.Offscreen
-                            blendMode = BlendMode.Multiply
-                        }
-                )
+                        .background(Color.White.copy(alpha = 0.85f), CircleShape)
+                ) {
+                    AsyncImage(
+                        model = readyImages.getOrNull(idx),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                compositingStrategy = CompositingStrategy.Offscreen
+                                blendMode = BlendMode.Multiply
+                            }
+                    )
+                }
             }
         }
 

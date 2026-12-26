@@ -90,14 +90,14 @@ fun lightAppColors() = AppColors(
 )
 
 fun gradientAppColors() = AppColors(
-    background     = Color(0xFF160D30),          // solid base — used for overlay screens
-    surface        = Color(0x6B0A0814),          // rgba(10, 8, 20, 0.42) — semi-transparent card
-    surfaceVariant = Color(0x6B0A0814),
-    card           = Color(0x6B0A0814),          // rgba(10, 8, 20, 0.42)
-    cardButton     = Color(0x800A0814),          // rgba(10, 8, 20, 0.5)
-    bottomBar      = Color(0x800A0814),          // rgba(10, 8, 20, 0.5)
+    background     = Color(0xFF0F0B26),          // darkest deep-blue base — used for overlay screens
+    surface        = Color(0x13FFFFFF),          // white 7.5% — regular cards
+    surfaceVariant = Color(0x1CFFFFFF),          // white 11% — buttons and chips
+    card           = Color(0x13FFFFFF),          // white 7.5% — regular cards
+    cardButton     = Color(0x1CFFFFFF),          // white 11% — button/chip inside card
+    bottomBar      = Color(0x99080612),          // #080612 at 60% opacity
     onBackground   = Color(0xFFF2F4EC),
-    textSecondary  = Color(0xFFD3D1E0),
+    textSecondary  = Color(0xFFBDBaD2),          // #BDBAD2
     textHint       = Color(0xFF7A7890),
     divider        = Color(0x33FFFFFF),
     isDark         = true
