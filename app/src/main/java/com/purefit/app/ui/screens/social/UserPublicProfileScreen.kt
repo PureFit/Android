@@ -68,7 +68,8 @@ class UserPublicProfileViewModel(
     private val targetUserId: String,
     private val repo: SocialRepository,
     private val setRepo: TrainingSetRepository,
-    private val exerciseRepo: ExerciseRepository
+    private val exerciseRepo: ExerciseRepository,
+    private val tokenDataStore: TokenDataStore
 ) : ViewModel() {
 
     private val _profile = MutableStateFlow<UserPublicProfileDto?>(null)
@@ -77,13 +78,22 @@ class UserPublicProfileViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    private val _isMe = MutableStateFlow(false)
+    val isMe: StateFlow<Boolean> = _isMe
+
     private val _muscleSvg = MutableStateFlow<String?>(null)
     val muscleSvg: StateFlow<String?> = _muscleSvg
 
     private val _svgLoading = MutableStateFlow(false)
     val svgLoading: StateFlow<Boolean> = _svgLoading
 
-    init { load() }
+    init {
+        viewModelScope.launch {
+            val currentUserId = tokenDataStore.getUserId()
+            _isMe.value = currentUserId != null && currentUserId == targetUserId
+        }
+        load()
+    }
 
     private fun load() {
         viewModelScope.launch {
@@ -138,7 +148,8 @@ class UserPublicProfileViewModel(
                 targetUserId,
                 SocialRepository(tokenDataStore),
                 TrainingSetRepository(tokenDataStore),
-                ExerciseRepository(tokenDataStore)
+                ExerciseRepository(tokenDataStore),
+                tokenDataStore
             ) as T
         }
     }
@@ -172,6 +183,7 @@ fun UserPublicProfileScreen(
     val colors = LocalAppColors.current
     val profile by vm.profile.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
+    val isMe by vm.isMe.collectAsState()
     val muscleSvg by vm.muscleSvg.collectAsState()
     val svgLoading by vm.svgLoading.collectAsState()
     var showRaw by remember { mutableStateOf(false) }
@@ -267,8 +279,8 @@ fun UserPublicProfileScreen(
                                     color = colors.onBackground
                                 )
 
-                                // Friend action
-                                when (p.friendshipStatus) {
+                                // Friend action (hide when viewing own profile)
+                                if (!isMe) when (p.friendshipStatus) {
                                     null -> Button(
                                         onClick = vm::sendFriendRequest,
                                         shape = RoundedCornerShape(50),
