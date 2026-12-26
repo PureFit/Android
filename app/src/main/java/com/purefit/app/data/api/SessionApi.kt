@@ -1,5 +1,6 @@
 package com.purefit.app.data.api
 
+import com.purefit.app.data.api.models.FinishSessionRequest
 import com.purefit.app.data.api.models.SaveProgressRequest
 import com.purefit.app.data.api.models.SessionHistoryResponse
 import com.purefit.app.data.api.models.StartSessionRequest
@@ -18,7 +19,8 @@ interface SessionApi {
     @POST("api/sessions/{id}/finish")
     suspend fun finish(
         @Header("Authorization") bearer: String,
-        @Path("id") sessionId: String
+        @Path("id") sessionId: String,
+        @Body request: FinishSessionRequest = FinishSessionRequest()
     ): Response<ApiResponse<TrainingSessionDto>>
 
     @POST("api/sessions/{id}/abandon")

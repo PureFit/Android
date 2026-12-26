@@ -19,6 +19,13 @@ data class TrainingSessionDto(
 
 data class SaveProgressRequest(val stepIndex: Int)
 
+/**
+ * Optional body for POST api/sessions/{id}/finish.
+ * Pass feeling to improve AI recovery accuracy.
+ * Values: "легко" | "в самый раз" | "тяжело"
+ */
+data class FinishSessionRequest(val feeling: String? = null)
+
 data class SessionHistoryResponse(
     val items: List<TrainingSessionDto>,
     val totalCount: Int

@@ -56,6 +56,7 @@ import com.purefit.app.ui.screens.profile.AchievementsScreen
 import com.purefit.app.ui.screens.profile.ProfileSetupScreen
 import com.purefit.app.ui.screens.session.WorkoutSessionScreen
 import com.purefit.app.ui.screens.sets.TrainingSetDetailScreen
+import com.purefit.app.ui.screens.progress.RecoveryScreen
 import com.purefit.app.ui.screens.social.UserPublicProfileScreen
 import com.purefit.app.ui.screens.splash.SplashScreen
 import com.purefit.app.ui.theme.Lime
@@ -75,6 +76,7 @@ object Routes {
     const val WORKOUT_SESSION = "workout_session/{setId}?planTrainingId={planTrainingId}"
     const val READY_CHECK = "ready_check/{setId}?planTrainingId={planTrainingId}"
     const val USER_PROFILE = "user_profile/{userId}"
+    const val RECOVERY = "recovery"
     fun trainingDetail(setId: String, planTrainingId: String? = null) =
         if (planTrainingId != null) "training_set/$setId?planTrainingId=$planTrainingId"
         else "training_set/$setId"
@@ -334,6 +336,10 @@ fun NavGraph() {
                     },
                     onBack = { navController.popBackStack() }
                 )
+            }
+
+            composable(Routes.RECOVERY) {
+                RecoveryScreen(onBack = { navController.popBackStack() })
             }
 
             composable(

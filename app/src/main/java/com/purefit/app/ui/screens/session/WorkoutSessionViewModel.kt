@@ -376,8 +376,10 @@ class WorkoutSessionViewModel(
         }
     }
 
-    /** Complete the workout early — marks session as Completed */
-    fun completeEarly() {
+    /** Complete the workout early — marks session as Completed.
+     *  @param feeling optional "как прошло?" answer: "легко" | "в самый раз" | "тяжело"
+     */
+    fun completeEarly(feeling: String? = null) {
         elapsedJob?.cancel()
         restJob?.cancel()
         intervalPrepJob?.cancel()
@@ -390,7 +392,7 @@ class WorkoutSessionViewModel(
         }.toFloat()
         val results = exerciseResults.toList()
         viewModelScope.launch {
-            sessionId?.let { sessionRepository.finishSession(it) }
+            sessionId?.let { sessionRepository.finishSession(it, feeling) }
             val records = postExerciseRecords(results, sessionId)
             _phase.value = SessionPhase.Summary(
                 durationSeconds = actualSeconds,
@@ -467,7 +469,7 @@ class WorkoutSessionViewModel(
 
     // ── Finish ────────────────────────────────────────────────────────────────
 
-    private fun finishWorkout() {
+    private fun finishWorkout(feeling: String? = null) {
         elapsedJob?.cancel()
         restJob?.cancel()
         val actualSeconds = if (sessionStartMs > 0)
@@ -478,7 +480,7 @@ class WorkoutSessionViewModel(
         }.toFloat()
         val results = exerciseResults.toList()
         viewModelScope.launch {
-            sessionId?.let { sessionRepository.finishSession(it) }
+            sessionId?.let { sessionRepository.finishSession(it, feeling) }
             val records = postExerciseRecords(results, sessionId)
             _phase.value = SessionPhase.Summary(
                 durationSeconds = actualSeconds,

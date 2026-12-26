@@ -1,6 +1,7 @@
 package com.purefit.app.data.repository
 
 import com.purefit.app.data.api.ApiClient
+import com.purefit.app.data.api.models.FinishSessionRequest
 import com.purefit.app.data.api.models.SaveProgressRequest
 import com.purefit.app.data.api.models.StartSessionRequest
 import com.purefit.app.data.api.models.TrainingSessionDto
@@ -19,10 +20,10 @@ class SessionRepository(private val tokenDataStore: TokenDataStore) {
         } catch (e: Exception) { null }
     }
 
-    suspend fun finishSession(sessionId: String): TrainingSessionDto? {
+    suspend fun finishSession(sessionId: String, feeling: String? = null): TrainingSessionDto? {
         return try {
             val token = bearer() ?: return null
-            val response = ApiClient.sessionApi.finish(token, sessionId)
+            val response = ApiClient.sessionApi.finish(token, sessionId, FinishSessionRequest(feeling))
             if (response.isSuccessful) response.body()?.data else null
         } catch (e: Exception) { null }
     }

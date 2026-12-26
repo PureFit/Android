@@ -23,11 +23,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.purefit.app.data.api.models.WorkloadStatDto
 import com.purefit.app.data.local.TokenDataStore
-import com.purefit.app.data.repository.ProfileRepository
+import com.purefit.app.data.repository.RecoveryRepository
 import com.purefit.app.data.repository.TrainingSetRepository
-import com.purefit.app.ui.components.RecoveryCalculator
+import com.purefit.app.ui.components.RecoveryDecay
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,8 +51,12 @@ sealed class ReadyCheckState {
 
 // ── ViewModel ─────────────────────────────────────────────────────────────────
 
+/**
+ * Task-05: uses GET /api/recovery/current + WorkoutLoad to decide warnings.
+ * Rule: warn if fatigue > 40 AND the workout's planned load on that muscle >= 40.
+ */
 class ReadyCheckViewModel(
-    private val profileRepo: ProfileRepository,
+    private val recoveryRepo: RecoveryRepository,
     private val setRepo: TrainingSetRepository
 ) : ViewModel() {
 
@@ -72,37 +75,32 @@ class ReadyCheckViewModel(
                     return@launch
                 }
 
-                val workloadStats = profileRepo.getWorkloadStats()
-                if (workloadStats.isEmpty()) {
+                val recoveryStates = recoveryRepo.getCurrent()
+                if (recoveryStates.isEmpty()) {
                     _state.value = ReadyCheckState.NoData
                     return@launch
                 }
 
-                // Max percentage for threshold calculation (≥10% of max = significant)
-                val maxPct = musclePercentages.values.maxOrNull() ?: 1f
-                val significantMuscles = musclePercentages
-                    .filter { (_, pct) -> pct / maxPct >= 0.10f }
-                    .keys
-                    .map { it.lowercase() }
+                // Build a map: muscleId (lowercase) → plannedLoad (from musclePercentages)
+                val plannedLoadByMuscle: Map<String, Float> = musclePercentages
+                    .mapKeys { it.key.lowercase() }
 
-                // Cross-reference with workload stats
-                val warnings = workloadStats
-                    .filter { stat ->
-                        stat.category == "Muscle" &&
-                        significantMuscles.any { it.contains(stat.name.lowercase()) || stat.name.lowercase().contains(it) }
-                    }
-                    .mapNotNull { stat ->
-                        val readiness = RecoveryCalculator.readiness(stat)
-                        if (readiness < RecoveryCalculator.Config.PARTIAL_THRESHOLD) {
-                            MuscleWarning(
-                                name = stat.name,
-                                nameRu = MuscleSvgRuName.get(stat.name),
-                                readinessPct = readiness,
-                                hoursUntilReady = RecoveryCalculator.hoursUntilReady(stat)
-                            )
-                        } else null
-                    }
-                    .sortedBy { it.readinessPct }
+                // Warn if: fatigue > 40 AND plannedLoad >= 40
+                val warnings = recoveryStates.mapNotNull { dto ->
+                    val fatigueNow = RecoveryDecay.fatigueNow(dto)
+                    val plannedLoad = plannedLoadByMuscle[dto.muscleId.lowercase()] ?: 0f
+
+                    if (fatigueNow > 40f && plannedLoad >= 40f) {
+                        val readiness = 100f - fatigueNow
+                        val hoursRem = RecoveryDecay.hoursRemaining(dto)
+                        MuscleWarning(
+                            name = dto.muscleId,
+                            nameRu = MuscleSvgRuName.get(dto.muscleId),
+                            readinessPct = readiness,
+                            hoursUntilReady = if (hoursRem > 0f) hoursRem.toLong() else null
+                        )
+                    } else null
+                }.sortedBy { it.readinessPct }
 
                 _state.value = if (warnings.isEmpty()) ReadyCheckState.Clear
                                else ReadyCheckState.HasWarnings(warnings)
@@ -116,7 +114,7 @@ class ReadyCheckViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val token = TokenDataStore(context)
-            return ReadyCheckViewModel(ProfileRepository(token), TrainingSetRepository(token)) as T
+            return ReadyCheckViewModel(RecoveryRepository(token), TrainingSetRepository(token)) as T
         }
     }
 }

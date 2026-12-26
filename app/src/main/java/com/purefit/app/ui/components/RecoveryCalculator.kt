@@ -4,19 +4,16 @@ import com.purefit.app.data.api.models.WorkloadStatDto
 import kotlin.math.pow
 
 /**
- * Client-side recovery formula.
+ * @deprecated Task-05: replaced by AI-assigned fatigue + linear decay.
+ * New formula is in [RecoveryDecay]. This class is kept only because
+ * [MuscleMapSheet] still references it. It will be removed once the map
+ * is updated to use [MuscleRecoveryDto] data.
  *
- * Immediately after workout:
+ * Old formula (exponential, based on rawVolume — DO NOT USE for new screens):
  *   readiness_after = 100 × e^(−work / DECAY_K)
- *
- * Over time (halves every 24 hours):
  *   readiness(t) = 100 − (100 − readiness_after) × 0.5^(hoursElapsed / 24)
- *
- * "work" is rawVolume from the server divided by WORK_SCALE so that
- * ~4 heavy sets for a primary muscle ≈ work 4 → readiness ~51 %.
- *
- * All constants are grouped in [Config] for easy tuning.
  */
+@Deprecated("Use RecoveryDecay with MuscleRecoveryDto from GET /api/recovery/current")
 object RecoveryCalculator {
 
     object Config {
