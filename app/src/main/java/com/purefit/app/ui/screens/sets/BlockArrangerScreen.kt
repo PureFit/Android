@@ -87,12 +87,15 @@ fun BlockArrangerScreen(
     val blockRects = remember { mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
     var addBlockRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
 
-    // Active drop target
-    val hoverBlockId = remember(dragState, blockRects) {
-        dragState?.let { ds ->
-            val pt = ds.offset
-            blockRects.entries.firstOrNull { (_, rect) -> rect.contains(pt) }?.key
-                ?: if (addBlockRect?.contains(pt) == true) "__add__" else null
+    // Active drop target — must be derivedStateOf so stale lambdas inside
+    // pointerInput read the latest value via the State object reference.
+    val hoverBlockId by remember {
+        derivedStateOf {
+            dragState?.let { ds ->
+                val pt = ds.offset
+                blockRects.entries.firstOrNull { (_, rect) -> rect.contains(pt) }?.key
+                    ?: if (addBlockRect?.contains(pt) == true) "__add__" else null
+            }
         }
     }
 
