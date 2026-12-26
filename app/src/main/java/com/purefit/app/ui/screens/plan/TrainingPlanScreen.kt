@@ -142,7 +142,7 @@ fun TrainingPlanScreen(
 private fun PlanLoadingContent() {
     val colors = LocalAppColors.current
     Box(
-        modifier = Modifier.fillMaxSize().background(colors.background),
+        modifier = Modifier.fillMaxSize().background(colors.screenBackground),
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(color = Lime)
@@ -162,7 +162,7 @@ private fun PlanGeneratingContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .padding(horizontal = 24.dp)
             .padding(top = 56.dp, bottom = 24.dp)
     ) {
@@ -296,7 +296,7 @@ private fun PlaceholderBarsChart(colors: com.purefit.app.ui.theme.AppColors) {
 private fun PlanFailedContent(onRetry: () -> Unit) {
     val colors = LocalAppColors.current
     Box(
-        modifier = Modifier.fillMaxSize().background(colors.background),
+        modifier = Modifier.fillMaxSize().background(colors.screenBackground),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -336,7 +336,7 @@ private fun PlanFailedContent(onRetry: () -> Unit) {
 private fun PlanNoPlanContent(onCreatePlan: () -> Unit) {
     val colors = LocalAppColors.current
     Box(
-        modifier = Modifier.fillMaxSize().background(colors.background),
+        modifier = Modifier.fillMaxSize().background(colors.screenBackground),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -437,7 +437,7 @@ private fun PlanActiveContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(colors.screenBackground),
         contentPadding = PaddingValues(bottom = 100.dp)
     ) {
         // Header: title + date line

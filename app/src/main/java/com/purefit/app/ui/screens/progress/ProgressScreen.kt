@@ -59,7 +59,7 @@ fun ProgressScreen(onBack: (() -> Unit)? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 56.dp, bottom = 32.dp)

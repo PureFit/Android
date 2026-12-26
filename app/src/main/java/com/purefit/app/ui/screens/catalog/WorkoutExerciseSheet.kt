@@ -158,7 +158,7 @@ fun WorkoutExerciseSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.background,
+        containerColor = colors.surface,
         dragHandle = null,
         shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
     ) {

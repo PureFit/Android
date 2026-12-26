@@ -107,7 +107,7 @@ fun CatalogScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.background)
+                .background(colors.screenBackground)
         ) {
             // ── Header: tab switcher ──────────────────────────────────────────
             Row(

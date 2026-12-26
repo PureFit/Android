@@ -64,7 +64,7 @@ fun SocialScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
     ) {
         // ── Шапка ───────────────────────────────────────────────────────────────
         Row(

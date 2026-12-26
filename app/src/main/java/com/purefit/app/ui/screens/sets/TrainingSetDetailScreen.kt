@@ -269,13 +269,13 @@ fun TrainingSetDetailScreen(
 
     when {
         isLoading && set == null -> {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Lime)
             }
             return
         }
         set == null -> {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Error, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(40.dp))
                     Text(stringResource(R.string.detail_failed_load), color = colors.textSecondary, fontSize = 14.sp)
@@ -375,12 +375,12 @@ fun TrainingSetDetailScreen(
                 }
             }
         },
-        containerColor = colors.background
+        containerColor = colors.screenBackground
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.background)
+                .background(colors.screenBackground)
         ) {
             // ── Scrollable content ─────────────────────────────────────────────
             Column(

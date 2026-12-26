@@ -55,6 +55,7 @@ import com.purefit.app.ui.screens.profile.ProfileScreen
 import com.purefit.app.ui.screens.settings.SettingsScreen
 import com.purefit.app.ui.screens.session.SessionHistoryScreen
 import com.purefit.app.ui.screens.progress.ProgressScreen
+import com.purefit.app.ui.screens.progress.RecoveryScreen
 import com.purefit.app.R
 import com.purefit.app.ui.screens.social.SocialScreen
 import androidx.compose.ui.graphics.Color
@@ -104,6 +105,7 @@ fun MainScreen(
         else if (lastOpenSetDetailId != null) setDetailRefreshTrigger++
     }
     var showProgress by rememberSaveable { mutableStateOf(false) }
+    var showRecovery by rememberSaveable { mutableStateOf(false) }
     var showAchievements by rememberSaveable { mutableStateOf(false) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showPaywall by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +144,7 @@ fun MainScreen(
     BackHandler(enabled = showHistory) { showHistory = false }
     BackHandler(enabled = showAchievements && !showHistory) { showAchievements = false }
     BackHandler(enabled = showProgress && !showAchievements && !showHistory) { showProgress = false }
+    BackHandler(enabled = showRecovery && !showProgress && !showAchievements && !showHistory) { showRecovery = false }
     BackHandler(enabled = showSettings && !showProgress && !showAchievements && !showHistory) { showSettings = false }
     BackHandler(enabled = showProfile && !showSettings && !showProgress && !showAchievements && !showHistory) { showProfile = false }
 
@@ -189,6 +192,7 @@ fun MainScreen(
                         onDismissError = { viewModel.dismissGenerationError() },
                         onCreatePlan = { if (isPro != true) showPaywall = true else onCreatePlan() },
                         onNavigateToProgress = { showProgress = true },
+                        onNavigateToRecovery = { showRecovery = true },
                         onNavigateToProfile = { showProfile = true },
                         onNavigateToWorkouts = { selectedTab = navItems.indexOfFirst { it.route == "Catalog" }.coerceAtLeast(0) },
                         onTrainingClick = onTrainingClick,
@@ -218,13 +222,19 @@ fun MainScreen(
         }
 
         if (showProgress) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                 ProgressScreen(onBack = { showProgress = false })
             }
         }
 
+        if (showRecovery) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+                RecoveryScreen(onBack = { showRecovery = false })
+            }
+        }
+
         if (showPaywall) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                 PaywallScreen(
                     monthlyPriceId = com.purefit.app.BuildConfig.STRIPE_MONTHLY_PRICE_ID,
                     annualPriceId = com.purefit.app.BuildConfig.STRIPE_ANNUAL_PRICE_ID,
@@ -238,7 +248,7 @@ fun MainScreen(
         }
 
         if (showProfile) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                 ProfileScreen(
                     onLogout = onLogout,
                     onViewAchievements = { showAchievements = true },
@@ -249,20 +259,20 @@ fun MainScreen(
         }
 
         if (showAchievements) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                 AchievementsScreen(onBack = { showAchievements = false })
             }
         }
 
         if (showSettings) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                 SettingsScreen(onBack = { showSettings = false })
             }
         }
 
         // History is opened from Profile — must render after Profile so it draws on top
         if (showHistory) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                 SessionHistoryScreen(onBack = { showHistory = false })
             }
         }
@@ -275,7 +285,7 @@ fun MainScreen(
             exit  = slideOutVertically(animationSpec = tween(300)) { it }
         ) {
             lastOpenSetDetailId?.let { id ->
-                Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
                     com.purefit.app.ui.screens.sets.TrainingSetDetailScreen(
                         setId = id,
                         onBack = { openSetDetailId = null },

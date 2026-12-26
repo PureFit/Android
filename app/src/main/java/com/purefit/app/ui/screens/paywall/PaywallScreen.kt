@@ -60,7 +60,7 @@ fun PaywallScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
     ) {
         Column(
             modifier = Modifier

@@ -19,6 +19,7 @@ class TokenDataStore(private val context: Context) {
         private val USERNAME_KEY        = stringPreferencesKey("username")
         private val PLAN_READY_SHOWN    = stringPreferencesKey("plan_ready_shown")
         private val PLAN_REQUEST_JSON   = stringPreferencesKey("plan_request_json")
+        private val THEME_MODE_KEY      = stringPreferencesKey("theme_mode")
     }
 
     suspend fun saveTokens(accessToken: String, refreshToken: String, username: String) {
@@ -58,6 +59,14 @@ class TokenDataStore(private val context: Context) {
             json.optString("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid").takeIf { it.isNotEmpty() }
         } catch (e: Exception) { null }
     }
+
+    suspend fun saveThemeMode(mode: String) {
+        context.dataStore.edit { it[THEME_MODE_KEY] = mode }
+    }
+
+    /** Returns the saved theme mode name, or null if never set (→ use default GRADIENT). */
+    suspend fun getThemeMode(): String? =
+        context.dataStore.data.map { it[THEME_MODE_KEY] }.first()
 
     suspend fun clearTokens() {
         context.dataStore.edit { it.clear() }

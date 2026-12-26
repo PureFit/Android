@@ -196,7 +196,7 @@ private fun ExerciseDetailContent(
 
     Scaffold(
         bottomBar = { AddToWorkoutBar(onClick = onAddToWorkout) },
-        containerColor = colors.background
+        containerColor = colors.screenBackground
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
@@ -356,7 +356,7 @@ private fun ExerciseTabRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .padding(horizontal = Dimens.screenH, vertical = Dimens.sm)
     ) {
         tabs.forEachIndexed { index, label ->
@@ -1187,7 +1187,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun LoadingScreen(colors: AppColors) {
     Box(
-        modifier         = Modifier.fillMaxSize().background(colors.background),
+        modifier         = Modifier.fillMaxSize().background(colors.screenBackground),
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(color = Lime, strokeWidth = 2.dp)
@@ -1197,7 +1197,7 @@ private fun LoadingScreen(colors: AppColors) {
 @Composable
 private fun ErrorScreen(colors: AppColors) {
     Box(
-        modifier         = Modifier.fillMaxSize().background(colors.background),
+        modifier         = Modifier.fillMaxSize().background(colors.screenBackground),
         contentAlignment = Alignment.Center
     ) {
         Text("Exercise not found", color = Error, style = MaterialTheme.typography.bodyLarge)

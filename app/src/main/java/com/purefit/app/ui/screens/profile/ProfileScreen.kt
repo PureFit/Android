@@ -117,7 +117,7 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .verticalScroll(rememberScrollState())
     ) {
         // ── Hero ──────────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.07f), colors.background)
+                        listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.07f), colors.screenBackground)
                     )
                 )
                 .statusBarsPadding()

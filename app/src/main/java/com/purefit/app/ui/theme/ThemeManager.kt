@@ -8,7 +8,7 @@ enum class ThemeMode { DARK, LIGHT, SYSTEM, GRADIENT }
 
 object ThemeManager {
 
-    private val _mode = MutableStateFlow(ThemeMode.DARK)
+    private val _mode = MutableStateFlow(ThemeMode.GRADIENT)
     val mode: StateFlow<ThemeMode> = _mode
 
     // Legacy: isDark reflects DARK/LIGHT; for SYSTEM callers should use mode + system check

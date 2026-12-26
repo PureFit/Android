@@ -132,13 +132,13 @@ fun CreateWorkoutScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.background,
+                    containerColor = colors.screenBackground,
                     titleContentColor = colors.onBackground,
                     navigationIconContentColor = colors.onBackground
                 )
             )
         },
-        containerColor = colors.background
+        containerColor = colors.screenBackground
     ) { innerPadding ->
 
         Box(modifier = Modifier.fillMaxSize()) {

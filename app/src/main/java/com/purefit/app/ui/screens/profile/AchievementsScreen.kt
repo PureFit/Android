@@ -46,7 +46,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .statusBarsPadding()
     ) {
         // Header

@@ -76,7 +76,7 @@ fun AiTrainerScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
     ) {
         // ── Top bar ──────────────────────────────────────────────────────
         Row(

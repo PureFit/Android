@@ -159,7 +159,7 @@ fun SessionHistoryScreen(onBack: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .padding(top = 56.dp)
     ) {
         Row(

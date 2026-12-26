@@ -167,7 +167,7 @@ fun SetsScreen(
     }
     LaunchedEffect(shouldLoadMore) { if (shouldLoadMore) viewModel.loadMore() }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
 
             // ── Search ────────────────────────────────────────────────────────────

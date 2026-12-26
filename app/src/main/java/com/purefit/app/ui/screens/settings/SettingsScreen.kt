@@ -32,6 +32,7 @@ import com.purefit.app.data.local.LangDataStore
 import com.purefit.app.ui.screens.auth.getCalendarConnectIntent
 import com.purefit.app.ui.screens.profile.CalendarState
 import com.purefit.app.ui.screens.profile.ProfileViewModel
+import com.purefit.app.data.local.TokenDataStore
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
 import com.purefit.app.ui.theme.ThemeManager
@@ -66,7 +67,7 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .statusBarsPadding()
     ) {
         // ── Шапка ──────────────────────────────────────────────────────────────
@@ -108,13 +109,13 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
                         ThemeMode.GRADIENT -> 0  // falls back to dark highlight when gradient is on
                     },
                     onSelect = { idx ->
-                        ThemeManager.setMode(
-                            when (idx) {
-                                0 -> ThemeMode.DARK
-                                1 -> ThemeMode.LIGHT
-                                else -> ThemeMode.SYSTEM
-                            }
-                        )
+                        val mode = when (idx) {
+                            0 -> ThemeMode.DARK
+                            1 -> ThemeMode.LIGHT
+                            else -> ThemeMode.SYSTEM
+                        }
+                        ThemeManager.setMode(mode)
+                        scope.launch { TokenDataStore(context).saveThemeMode(mode.name) }
                     },
                     colors = colors
                 )
@@ -126,7 +127,9 @@ fun SettingsScreen(onBack: () -> Unit = {}) {
                 subtitle = "Зелёно-фиолетовые круги на главных вкладках",
                 checked = themeMode == ThemeMode.GRADIENT,
                 onChecked = { on ->
-                    ThemeManager.setMode(if (on) ThemeMode.GRADIENT else ThemeMode.DARK)
+                    val mode = if (on) ThemeMode.GRADIENT else ThemeMode.DARK
+                    ThemeManager.setMode(mode)
+                    scope.launch { TokenDataStore(context).saveThemeMode(mode.name) }
                 },
                 colors = colors
             )

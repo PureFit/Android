@@ -44,7 +44,7 @@ fun RecoveryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .statusBarsPadding()
     ) {
         // ── Top bar ──────────────────────────────────────────────────────────

@@ -117,7 +117,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.screenBackground)
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .padding(horizontal = Dimens.screenH)

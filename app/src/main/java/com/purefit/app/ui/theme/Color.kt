@@ -49,6 +49,7 @@ private val LightTextHint       = Color(0xFF8E9882)
 // ── Набор токенов AppColors ───────────────────────────────────────
 data class AppColors(
     val background: Color,
+    val screenBackground: Color, // transparent in gradient mode (gradient rendered once behind all screens)
     val surface: Color,
     val surfaceVariant: Color,
     val card: Color,
@@ -63,6 +64,7 @@ data class AppColors(
 
 fun darkAppColors() = AppColors(
     background     = DarkBackground,
+    screenBackground = DarkBackground,
     surface        = DarkSurface,
     surfaceVariant = DarkSurfaceVariant,
     card           = DarkCard,
@@ -77,6 +79,7 @@ fun darkAppColors() = AppColors(
 
 fun lightAppColors() = AppColors(
     background     = LightBackground,
+    screenBackground = LightBackground,
     surface        = LightSurface,
     surfaceVariant = LightSurfaceVariant,
     card           = LightCard,
@@ -90,8 +93,9 @@ fun lightAppColors() = AppColors(
 )
 
 fun gradientAppColors() = AppColors(
-    background     = Color(0xFF0F0B26),          // darkest deep-blue base — used for overlay screens
-    surface        = Color(0x13FFFFFF),          // white 7.5% — regular cards
+    background     = Color(0xFF0F0B26),          // solid fallback for text color / non-overlay contexts
+    screenBackground = Color.Transparent,         // screens transparent — shared gradient shows through
+    surface        = Color(0xFF1A1631),          // sheets, windows, bottom panels
     surfaceVariant = Color(0x1CFFFFFF),          // white 11% — buttons and chips
     card           = Color(0x13FFFFFF),          // white 7.5% — regular cards
     cardButton     = Color(0x1CFFFFFF),          // white 11% — button/chip inside card
