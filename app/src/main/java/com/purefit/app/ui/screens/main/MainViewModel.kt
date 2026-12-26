@@ -113,9 +113,16 @@ class MainViewModel(
                 when (statusDto?.status) {
                     "Active" -> {
                         _hasPlan.value = true
+                        // Only show the building/ready screen if the plan just finished
+                        // generating in this session. If the app cold-started and the plan
+                        // is already Active, the user has seen it before — mark as shown.
                         val shown = tokenDataStore.getPlanReadyShown()
-                        if (!shown) {
+                        if (!shown && _cachedSkeletonWeeks.value != null) {
+                            // We have cached weeks → plan finished generating this session
                             _shouldShowBuilding.value = true
+                        } else if (!shown) {
+                            // Cold start with an already-active plan — don't show building screen
+                            tokenDataStore.savePlanReadyShown(true)
                         }
                     }
                     "Failed" -> {
