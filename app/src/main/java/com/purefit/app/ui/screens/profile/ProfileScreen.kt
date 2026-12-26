@@ -287,7 +287,7 @@ fun ProfileScreen(
                     ) {
                         HistoryRowInCard(colors = colors, totalCount = totalSessions, onClick = onViewHistory)
                         HorizontalDivider(color = colors.surfaceVariant, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                        WorkloadNavRow(colors = colors)
+                        WorkloadNavRow(colors = colors, state = workloadState)
                     }
                 }
             }
@@ -512,10 +512,24 @@ private fun HistoryRowInCard(colors: AppColors, totalCount: Int = 0, onClick: ()
 }
 
 @Composable
-private fun WorkloadNavRow(colors: AppColors) {
+private fun WorkloadNavRow(colors: AppColors, state: WorkloadUiState) {
+    var showMap by remember { mutableStateOf(false) }
+
+    if (showMap && state.muscleStats.isNotEmpty()) {
+        com.purefit.app.ui.components.MuscleMapSheet(
+            data = com.purefit.app.ui.components.MuscleMapData.Load(
+                percentages = state.muscleStats.associate { it.name to it.percent },
+                subtitle = "",
+                svg = state.muscleSvg
+            ),
+            onDismiss = { showMap = false }
+        )
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { showMap = true }
             .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
