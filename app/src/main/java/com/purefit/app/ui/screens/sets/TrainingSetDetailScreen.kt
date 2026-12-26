@@ -575,33 +575,44 @@ fun TrainingSetDetailScreen(
                             val canVote = !isOwner
                             val isLiked    = s.userVote == "Like"
                             val isDisliked = s.userVote == "Dislike"
-                            val likedBg   = if (isLiked) Color(0xFFF2F4EC) else Color(0xFF1F231B)
-                            val dislikedBg = if (isDisliked) Color(0xFFF2F4EC) else Color(0xFF1F231B)
-                            val likedText  = if (isLiked) Color(0xFF1A1A1A) else Color.White
-                            val dislikedText = if (isDisliked) Color(0xFF1A1A1A) else Color.White
+                            val likedBg   = if (isLiked) colors.onBackground else colors.surfaceVariant
+                            val dislikedBg = if (isDisliked) colors.onBackground else colors.surfaceVariant
+                            val likedText  = if (isLiked) colors.background else colors.onBackground
+                            val dislikedText = if (isDisliked) colors.background else colors.onBackground
 
-                            // Like button
-                            Box(
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(likedBg)
-                                    .then(if (canVote) Modifier.clickable { viewModel.voteSet(setId, true) } else Modifier)
-                                    .padding(horizontal = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            // Like button: show for others; for own workout show just count if > 0
+                            if (canVote) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(likedBg)
+                                        .clickable { viewModel.voteSet(setId, true) }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            if (isLiked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
+                                            null, tint = likedText, modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            if (s.likesCount > 0) formatLikeCount(s.likesCount) else "Нравится",
+                                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = likedText
+                                        )
+                                    }
+                                }
+                            } else if (s.likesCount > 0) {
+                                // Own workout: show like count only (no button)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(
-                                        if (isLiked) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
-                                        null, tint = likedText, modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        if (s.likesCount > 0) formatLikeCount(s.likesCount) else "Нравится",
-                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = likedText
-                                    )
+                                    Icon(Icons.Outlined.ThumbUp, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                    Text(formatLikeCount(s.likesCount), fontSize = 13.sp, color = colors.textSecondary)
                                 }
                             }
 

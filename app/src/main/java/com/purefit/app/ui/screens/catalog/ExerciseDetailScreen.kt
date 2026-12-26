@@ -164,7 +164,7 @@ fun ExerciseDetailScreen(
         detail?.let { ex ->
             com.purefit.app.ui.components.AddToSetSheet(
                 exerciseId    = ex.id,
-                exerciseName  = ex.name,
+                exerciseName  = (ex.nameRu ?: ex.name).replaceFirstChar { it.uppercase() },
                 exerciseGifUrl = ex.gifUrl,
                 exerciseTypes  = ex.exerciseTypes,
                 allowsWeight   = ex.allowsWeight,
@@ -328,12 +328,14 @@ private fun ExerciseTitleSection(ex: ExerciseDetailsDto) {
             .padding(top = Dimens.md, bottom = Dimens.base)
     ) {
         Text(
-            text  = ex.name.replaceFirstChar { it.uppercase() },
+            text  = (ex.nameRu ?: ex.name).replaceFirstChar { it.uppercase() },
             style = MaterialTheme.typography.headlineMedium,
             color = colors.onBackground
         )
         Spacer(Modifier.height(Dimens.sm))
-        val subtitle = "${ex.category} · ${ex.bodyParts.joinToString(", ")} · ${ex.equipments.joinToString(", ")}"
+        val bodyPartsList = ex.bodyPartsRu.ifEmpty { ex.bodyParts }
+        val equipmentsList = ex.equipmentsRu.ifEmpty { ex.equipments }
+        val subtitle = "${ex.category} · ${bodyPartsList.joinToString(", ")} · ${equipmentsList.joinToString(", ")}"
         Text(
             text     = subtitle,
             fontSize = 14.sp,
@@ -1100,7 +1102,7 @@ private fun RelatedExerciseCard(ex: ExerciseDto, onSelect: (String) -> Unit) {
                     .data(ex.gifUrl?.takeIf { it.isNotBlank() })
                     .crossfade(true)
                     .build(),
-                contentDescription = ex.name,
+                contentDescription = ex.nameRu ?: ex.name,
                 contentScale       = ContentScale.Fit,
                 placeholder        = painterResource(R.drawable.ic_exercise_placeholder),
                 error              = painterResource(R.drawable.ic_exercise_placeholder),
@@ -1108,7 +1110,7 @@ private fun RelatedExerciseCard(ex: ExerciseDto, onSelect: (String) -> Unit) {
             )
         }
         Text(
-            text       = ex.name.replaceFirstChar { it.uppercase() },
+            text       = (ex.nameRu ?: ex.name).replaceFirstChar { it.uppercase() },
             style      = MaterialTheme.typography.bodyMedium,
             color      = colors.onBackground,
             maxLines   = 2,
