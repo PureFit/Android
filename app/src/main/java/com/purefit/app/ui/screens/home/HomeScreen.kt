@@ -69,6 +69,7 @@ fun HomeScreen(
     onDismissError: () -> Unit = {},
     onCreatePlan: () -> Unit = {},
     onNavigateToProgress: () -> Unit = {},
+    onNavigateToRecovery: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToWorkouts: () -> Unit = {},
     onTrainingClick: (setId: String, planTrainingId: String?) -> Unit = { _, _ -> },
@@ -286,7 +287,7 @@ fun HomeScreen(
             MuscleRecoveryCard(
                 stats = muscleStats,
                 muscleSvg = muscleSvg,
-                onExpandClick = { showMuscleMap = true }
+                onExpandClick = onNavigateToRecovery
             )
         }
 
