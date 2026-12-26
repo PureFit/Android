@@ -122,23 +122,18 @@ private fun roundsLabel(count: Int): String {
 
 // ── Rest format ───────────────────────────────────────────────────────────────
 
+/** Unified time format: "45 сек", "5 мин", "1 мин 30 сек" */
 private fun formatRest(seconds: Int): String = when {
-    seconds >= 60 -> "${seconds / 60}м${if (seconds % 60 > 0) " ${seconds % 60}с" else ""}"
-    else -> "${seconds}с"
-}
-
-/** "1 мин", "1:30", "45с" — used in view-mode rest labels */
-private fun formatRestRu(seconds: Int): String = when {
     seconds >= 60 && seconds % 60 == 0 -> "${seconds / 60} мин"
-    seconds >= 60 -> "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-    else -> "${seconds}с"
+    seconds >= 60 -> "${seconds / 60} мин ${seconds % 60} сек"
+    else -> "$seconds сек"
 }
 
-/** "1:30" — used for rest-between-rounds in block header */
-private fun formatRestMmSs(seconds: Int): String = when {
-    seconds >= 60 -> "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-    else -> "0:${seconds.toString().padStart(2, '0')}"
-}
+/** Same as formatRest — single consistent format everywhere */
+private fun formatRestRu(seconds: Int): String = formatRest(seconds)
+
+/** Same as formatRest — single consistent format everywhere */
+private fun formatRestMmSs(seconds: Int): String = formatRest(seconds)
 
 // ── Entry params ──────────────────────────────────────────────────────────────
 
@@ -153,7 +148,7 @@ private fun entryParams(entry: ExerciseEntryDto): String {
         if (entry.intervals.isNotEmpty()) {
             val n = entry.intervals.size
             val dur = entry.intervals.firstOrNull()?.durationSeconds
-            if (dur != null) add("$n × ${dur}с") else add("$n инт.")
+            if (dur != null) add("$n × ${formatRest(dur)}") else add("$n инт.")
         } else {
             entry.durationSeconds?.let { add(formatRest(it)) }
             entry.distanceMeters?.let { m ->
@@ -377,11 +372,110 @@ fun TrainingSetDetailScreen(
         },
         containerColor = colors.screenBackground
     ) { paddingValues ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.screenBackground)
         ) {
+            // ── Fixed top bar ────────────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0F0B26))
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isEditing) {
+                    // "Отменить" dark pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(colors.surface)
+                            .clickable { isEditing = false }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.workout_cancel_btn),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onBackground
+                        )
+                    }
+                    // Title in center
+                    Text(
+                        s.name,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                    // "Готово" lime pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Lime)
+                            .clickable {
+                                isEditing = false
+                                viewModel.onEditModeExited(setId)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.workout_done_btn),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF1A1A1A)
+                        )
+                    }
+                } else {
+                    // Back button
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.onBackground, modifier = Modifier.size(22.dp))
+                    }
+                    // Title in center
+                    Text(
+                        s.name,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                    // "Изменить" pill (owner only)
+                    if (isOwner) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(colors.surface)
+                                .clickable { isEditing = true }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Default.Edit, null, tint = colors.onBackground, modifier = Modifier.size(14.dp))
+                                Text(
+                                    stringResource(R.string.workout_edit_btn),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.onBackground
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.size(40.dp))
+                    }
+                }
+            }
+
             // ── Scrollable content ─────────────────────────────────────────────
             Column(
                 modifier = Modifier
@@ -748,85 +842,6 @@ fun TrainingSetDetailScreen(
 
                 // Extra spacer so last content clears the bottom bar
                 Spacer(Modifier.height(24.dp))
-            }
-
-            // ── Fixed top bar ──────────────────────────────────────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isEditing) {
-                    // "Отменить" dark pill
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(colors.surface)
-                            .clickable { isEditing = false }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.workout_cancel_btn),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.onBackground
-                        )
-                    }
-                    // "Готово" lime pill
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Lime)
-                            .clickable {
-                                isEditing = false
-                                viewModel.onEditModeExited(setId)
-                            }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.workout_done_btn),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF1A1A1A)
-                        )
-                    }
-                } else {
-                    // Back circle button
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface.copy(alpha = 0.85f))
-                    ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.onBackground, modifier = Modifier.size(22.dp))
-                    }
-                    // "Изменить" pill (owner only)
-                    if (isOwner) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(colors.surface.copy(alpha = 0.85f))
-                                .clickable { isEditing = true }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(Icons.Default.Edit, null, tint = colors.onBackground, modifier = Modifier.size(14.dp))
-                                Text(
-                                    stringResource(R.string.workout_edit_btn),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = colors.onBackground
-                                )
-                            }
-                        }
-                    } else {
-                        Spacer(Modifier.size(40.dp))
-                    }
-                }
             }
         }
     }
@@ -1535,7 +1550,7 @@ private fun AddBlockSheetContent(
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary), border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)) {
-                Text("Cancel")
+                Text(stringResource(R.string.common_cancel))
             }
             Button(
                 onClick = { onConfirm(name.takeIf { it.isNotBlank() }, setsCount.toIntOrNull() ?: 3, restBetweenSets.toIntOrNull() ?: 90, restAfterBlock.toIntOrNull() ?: 120) },
@@ -2082,7 +2097,7 @@ private fun EntryFields(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)
-            ) { Text("Cancel") }
+            ) { Text(stringResource(R.string.common_cancel)) }
             Button(
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
@@ -2191,7 +2206,7 @@ private fun EditSetSheetContent(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textSecondary),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.surfaceVariant)
-            ) { Text("Cancel") }
+            ) { Text(stringResource(R.string.common_cancel)) }
             Button(
                 onClick = {
                     if (name.isNotBlank()) onConfirm(

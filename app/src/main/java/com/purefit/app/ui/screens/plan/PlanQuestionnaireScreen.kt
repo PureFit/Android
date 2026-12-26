@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.purefit.app.BuildConfig
@@ -542,7 +543,7 @@ private fun CompetitionsFields(
                         val year = cal.get(Calendar.YEAR)
                         onUpdate { (it as GoalMetadataState.Competitions).copy(competitionDate = "$day.$month.$year") }
                     }
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.plan_ok)) }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Отмена") } }
         ) { DatePicker(state = pickerState) }

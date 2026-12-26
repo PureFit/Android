@@ -255,6 +255,12 @@ class TrainingSetDetailViewModel(
             _bodyPartsByExercise.value = bodyParts
             _exerciseDetailsMap.value = detailsMap
             _exerciseImages.value = images.toMap()
+            // Update exercise names with localized versions from exercise details
+            val updatedNames = names.toMutableMap()
+            detailsMap.forEach { (id, d) ->
+                updatedNames[id] = com.purefit.app.util.displayExerciseName(d.name, d.nameRu)
+            }
+            _exerciseNames.value = updatedNames
             // Compute client-side percentages; use as SVG fallback if server returned nothing
             val computed = computeMusclePercentages(set, detailsMap)
             _clientMusclePercentages.value = computed

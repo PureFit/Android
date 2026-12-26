@@ -552,10 +552,6 @@ private fun FilterChipGroup(
 
 // ── Exercise card ─────────────────────────────────────────────────────────────
 
-/** Strip erroneous Cyrillic "B" that appears before "°" in some exercise names (e.g. "45B° side bend" → "45° side bend") */
-private fun sanitizeExerciseName(name: String): String =
-    name.replace(Regex("([0-9])B°")) { it.groupValues[1] + "°" }
-
 @Composable
 private fun ExerciseCard(
     exercise: ExerciseDto,
@@ -564,7 +560,7 @@ private fun ExerciseCard(
     onAddToSet: () -> Unit = {}
 ) {
     val darkBottom = Color(0xFF2B2F27)
-    val displayName = sanitizeExerciseName(exercise.name)
+    val displayName = com.purefit.app.util.displayExerciseName(exercise.name, exercise.nameRu)
     // Prefer Russian body part name if available, fall back to English
     val bodyPartLabel = (exercise.bodyPartsRu.firstOrNull()?.takeIf { it.isNotBlank() }
         ?: exercise.bodyParts.firstOrNull())
