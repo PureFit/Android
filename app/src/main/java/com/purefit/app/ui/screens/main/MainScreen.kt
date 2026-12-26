@@ -60,6 +60,7 @@ import com.purefit.app.R
 import com.purefit.app.ui.screens.social.SocialScreen
 import androidx.compose.ui.graphics.Color
 import com.purefit.app.ui.theme.AnimatedGradientBackground
+import com.purefit.app.ui.theme.AppScreen
 import com.purefit.app.ui.theme.DeepAnimatedBackground
 import com.purefit.app.ui.theme.Lime
 import com.purefit.app.ui.theme.LocalAppColors
@@ -222,19 +223,19 @@ fun MainScreen(
         }
 
         if (showProgress) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 ProgressScreen(onBack = { showProgress = false })
             }
         }
 
         if (showRecovery) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 RecoveryScreen(onBack = { showRecovery = false })
             }
         }
 
         if (showPaywall) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 PaywallScreen(
                     monthlyPriceId = com.purefit.app.BuildConfig.STRIPE_MONTHLY_PRICE_ID,
                     annualPriceId = com.purefit.app.BuildConfig.STRIPE_ANNUAL_PRICE_ID,
@@ -248,7 +249,7 @@ fun MainScreen(
         }
 
         if (showProfile) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 ProfileScreen(
                     onLogout = onLogout,
                     onViewAchievements = { showAchievements = true },
@@ -259,20 +260,20 @@ fun MainScreen(
         }
 
         if (showAchievements) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 AchievementsScreen(onBack = { showAchievements = false })
             }
         }
 
         if (showSettings) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 SettingsScreen(onBack = { showSettings = false })
             }
         }
 
         // History is opened from Profile — must render after Profile so it draws on top
         if (showHistory) {
-            Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+            AppScreen {
                 SessionHistoryScreen(onBack = { showHistory = false })
             }
         }
@@ -285,7 +286,7 @@ fun MainScreen(
             exit  = slideOutVertically(animationSpec = tween(300)) { it }
         ) {
             lastOpenSetDetailId?.let { id ->
-                Box(modifier = Modifier.fillMaxSize().background(colors.screenBackground)) {
+                AppScreen {
                     com.purefit.app.ui.screens.sets.TrainingSetDetailScreen(
                         setId = id,
                         onBack = { openSetDetailId = null },

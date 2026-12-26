@@ -94,7 +94,7 @@ fun lightAppColors() = AppColors(
 
 fun gradientAppColors() = AppColors(
     background     = Color(0xFF0F0B26),          // solid fallback for text color / non-overlay contexts
-    screenBackground = Color.Transparent,         // screens transparent — shared gradient shows through
+    screenBackground = Color(0xFF0F0B26),          // solid dark fallback; full gradient rendered by AppScreen wrapper
     surface        = Color(0xFF1A1631),          // sheets, windows, bottom panels
     surfaceVariant = Color(0x1CFFFFFF),          // white 11% — buttons and chips
     card           = Color(0x13FFFFFF),          // white 7.5% — regular cards
