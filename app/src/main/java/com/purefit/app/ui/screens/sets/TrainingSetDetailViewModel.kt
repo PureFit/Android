@@ -347,6 +347,7 @@ class TrainingSetDetailViewModel(
         weightKg: Float?,
         speedKmh: Float?,
         rest: Int,
+        intensity: Int? = null,
         onDone: () -> Unit
     ) {
         viewModelScope.launch {
@@ -361,6 +362,7 @@ class TrainingSetDetailViewModel(
                     distanceMeters = distanceMeters,
                     weightKg = weightKg,
                     speedKmh = speedKmh,
+                    intensity = intensity,
                     restAfterCurrentEntrySeconds = rest
                 )
             )
@@ -380,6 +382,7 @@ class TrainingSetDetailViewModel(
         speedKmh: Float?,
         rest: Int,
         intervals: List<IntervalRequest>? = null,
+        intensity: Int? = null,
         onDone: () -> Unit
     ) {
         viewModelScope.launch {
@@ -391,6 +394,7 @@ class TrainingSetDetailViewModel(
                     distanceMeters = distanceMeters,
                     weightKg = weightKg,
                     speedKmh = speedKmh,
+                    intensity = intensity,
                     restAfterCurrentEntrySeconds = rest,
                     intervals = intervals
                 )

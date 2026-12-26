@@ -60,6 +60,7 @@ data class ExerciseEntryDto(
     val distanceMeters: Float?,
     val weightKg: Float?,
     val speedKmh: Float?,
+    val intensity: Int? = null,
     val restAfterCurrentEntrySeconds: Int,
     val intervals: List<ExerciseIntervalDto> = emptyList()
 )
@@ -130,6 +131,7 @@ data class UpdateEntryRequest(
     val distanceMeters: Float? = null,
     val weightKg: Float? = null,
     val speedKmh: Float? = null,
+    val intensity: Int? = null,
     val restAfterCurrentEntrySeconds: Int? = null,
     val order: Int? = null,
     val intervals: List<IntervalRequest>? = null
@@ -143,6 +145,7 @@ data class AddExerciseEntryRequest(
     val distanceMeters: Float?,
     val weightKg: Float?,
     val speedKmh: Float?,
+    val intensity: Int? = null,
     val restAfterCurrentEntrySeconds: Int,
     val intervals: List<IntervalRequest> = emptyList()
 )

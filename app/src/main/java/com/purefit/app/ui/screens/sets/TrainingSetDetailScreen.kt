@@ -142,6 +142,12 @@ private fun formatRestMmSs(seconds: Int): String = when {
 
 // ── Entry params ──────────────────────────────────────────────────────────────
 
+private fun formatPaceDetail(sec: Int): String {
+    val m = sec / 60
+    val s = sec % 60
+    return "$m:${s.toString().padStart(2, '0')} на 500 м"
+}
+
 private fun entryParams(entry: ExerciseEntryDto): String {
     val parts = buildList {
         if (entry.intervals.isNotEmpty()) {
@@ -154,7 +160,14 @@ private fun entryParams(entry: ExerciseEntryDto): String {
                 val km = m / 1000f
                 add(if (km.toLong().toFloat() == km) "${km.toLong()} км" else "%.1f км".format(km))
             }
-            entry.speedKmh?.let { add("${it.toInt()} км/ч") }
+            entry.speedKmh?.let { spd ->
+                val paceSec = (1800f / spd).toInt().coerceIn(60, 300)
+                add(formatPaceDetail(paceSec))
+            }
+            entry.intensity?.let { lvl ->
+                val label = when (lvl) { 1 -> "Легко"; 3 -> "Тяжело"; else -> "Средне" }
+                add(label)
+            }
             if (entry.reps != null && entry.weightKg != null) add("${entry.weightKg!!.toInt()} кг × ${entry.reps}")
             else entry.reps?.let { add("$it раз") }
         }
@@ -940,8 +953,8 @@ fun TrainingSetDetailScreen(
                 exerciseDetails = exerciseDetailsMap[entry.exerciseId],
                 exerciseName = exerciseNames[entry.exerciseId] ?: "",
                 exerciseImageUrl = exerciseImages[entry.exerciseId],
-                onConfirm = { _, reps, duration, distance, weight, speed, rest ->
-                    viewModel.updateEntry(s.id, block.id, entry.id, reps, duration, distance, weight, speed, rest) {
+                onConfirm = { _, reps, duration, distance, weight, speed, intensity, rest ->
+                    viewModel.updateEntry(s.id, block.id, entry.id, reps, duration, distance, weight, speed, rest, intensity = intensity) {
                         scope.launch { editEntrySheetState.hide() }.invokeOnCompletion { editEntry = null }
                     }
                 },
@@ -1017,8 +1030,8 @@ fun TrainingSetDetailScreen(
         ) {
             EntryConfigContent(
                 exercise = exercise,
-                onConfirm = { exerciseTypeId, reps, duration, distance, weight, speed, rest ->
-                    viewModel.addEntry(s.id, block.id, exercise.id, exerciseTypeId, reps, duration, distance, weight, speed, rest) {
+                onConfirm = { exerciseTypeId, reps, duration, distance, weight, speed, intensity, rest ->
+                    viewModel.addEntry(s.id, block.id, exercise.id, exerciseTypeId, reps, duration, distance, weight, speed, rest, intensity = intensity) {
                         scope.launch { configSheetState.hide() }.invokeOnCompletion {
                             pickerExercise = null
                             addEntryForBlock = null
@@ -1724,7 +1737,7 @@ private fun ExercisePickerContent(
 @Composable
 private fun EntryConfigContent(
     exercise: ExerciseDto,
-    onConfirm: (exerciseTypeId: String, reps: Int?, durationSeconds: Int?, distanceMeters: Float?, weightKg: Float?, speedKmh: Float?, restSeconds: Int) -> Unit,
+    onConfirm: (exerciseTypeId: String, reps: Int?, durationSeconds: Int?, distanceMeters: Float?, weightKg: Float?, speedKmh: Float?, intensity: Int?, restSeconds: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val types = exercise.exerciseTypes
@@ -1734,8 +1747,9 @@ private fun EntryConfigContent(
     var duration by remember { mutableStateOf("30") }
     var distance by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf("") }
-    var speed by remember { mutableStateOf("") }
+    var pace by remember { mutableStateOf("120") }
     var rest by remember { mutableStateOf("60") }
+    var intensityLvl by remember { mutableIntStateOf(2) }
     val selectedType = types.getOrNull(selectedTypeIndex)
     val category = selectedType?.measureCategory ?: ""
 
@@ -1751,18 +1765,23 @@ private fun EntryConfigContent(
         duration = duration, onDuration = { duration = it },
         distance = distance, onDistance = { distance = it },
         weight = weight, onWeight = { weight = it },
-        speed = speed, onSpeed = { speed = it },
+        pace = pace, onPace = { pace = it },
         rest = rest, onRest = { rest = it },
+        intensity = intensityLvl, onIntensity = { intensityLvl = it },
         confirmLabel = stringResource(R.string.detail_add_button),
         onConfirm = {
             if (selectedType == null) return@EntryFields
+            val paceSecs = pace.toIntOrNull()?.coerceIn(60, 300) ?: 120
+            val spdKmh = if (category == "DistanceBased") 1800f / paceSecs else null
+            val intentVal = if (category == "DurationOnly") intensityLvl else null
             onConfirm(
                 selectedType.id,
                 if (category == "RepsBased") reps.toIntOrNull() ?: 12 else null,
                 if (category != "RepsBased") duration.toIntOrNull() else null,
                 if (category == "DistanceBased") distance.toFloatOrNull() else null,
                 if (allowsWeight) weight.toFloatOrNull() else null,
-                if (category == "DistanceBased") speed.toFloatOrNull() else null,
+                spdKmh,
+                intentVal,
                 rest.toIntOrNull() ?: 60
             )
         },
@@ -1778,7 +1797,7 @@ private fun EditEntrySheetContent(
     exerciseDetails: ExerciseDetailsDto?,
     exerciseName: String,
     exerciseImageUrl: String?,
-    onConfirm: (exerciseTypeId: String, reps: Int?, durationSeconds: Int?, distanceMeters: Float?, weightKg: Float?, speedKmh: Float?, restSeconds: Int) -> Unit,
+    onConfirm: (exerciseTypeId: String, reps: Int?, durationSeconds: Int?, distanceMeters: Float?, weightKg: Float?, speedKmh: Float?, intensity: Int?, restSeconds: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val types = exerciseDetails?.exerciseTypes ?: emptyList()
@@ -1790,8 +1809,11 @@ private fun EditEntrySheetContent(
     var duration by remember { mutableStateOf(entry.durationSeconds?.toString() ?: "") }
     var distance by remember { mutableStateOf(entry.distanceMeters?.toString() ?: "") }
     var weight by remember { mutableStateOf(entry.weightKg?.toString() ?: "") }
-    var speed by remember { mutableStateOf(entry.speedKmh?.toString() ?: "") }
+    // Convert stored speedKmh → paceSecsPer500 for display; save back as speedKmh
+    val loadedPace = if ((entry.speedKmh ?: 0f) > 0f) (1800f / entry.speedKmh!!).toInt().coerceIn(60, 300) else 120
+    var pace by remember { mutableStateOf(loadedPace.toString()) }
     var rest by remember { mutableStateOf(entry.restAfterCurrentEntrySeconds.toString()) }
+    var intensityLvl by remember { mutableIntStateOf(entry.intensity ?: 2) }
     val selectedType = types.getOrNull(selectedTypeIndex)
     val initialCardioMode = when {
         entry.distanceMeters != null && entry.speedKmh != null && entry.durationSeconds == null -> CardioMode.DISTANCE_SPEED
@@ -1811,18 +1833,23 @@ private fun EditEntrySheetContent(
         duration = duration, onDuration = { duration = it },
         distance = distance, onDistance = { distance = it },
         weight = weight, onWeight = { weight = it },
-        speed = speed, onSpeed = { speed = it },
+        pace = pace, onPace = { pace = it },
         rest = rest, onRest = { rest = it },
+        intensity = intensityLvl, onIntensity = { intensityLvl = it },
         confirmLabel = stringResource(R.string.detail_save_button),
         onConfirm = {
             val category = selectedType?.measureCategory ?: ""
+            val paceSecs = pace.toIntOrNull()?.coerceIn(60, 300) ?: 120
+            val spdKmh = if (category == "DistanceBased") 1800f / paceSecs else null
+            val intentVal = if (category == "DurationOnly") intensityLvl else null
             onConfirm(
                 selectedType?.id ?: entry.exerciseTypeId,
                 if (category == "RepsBased") reps.toIntOrNull() ?: 12 else null,
                 if (category != "RepsBased") duration.toIntOrNull() else null,
                 if (category == "DistanceBased") distance.toFloatOrNull() else null,
                 if (allowsWeight) weight.toFloatOrNull() else null,
-                if (category == "DistanceBased") speed.toFloatOrNull() else null,
+                spdKmh,
+                intentVal,
                 rest.toIntOrNull() ?: 60
             )
         },
@@ -1837,31 +1864,38 @@ private fun EditEntrySheetContent(
 
 private enum class CardioMode { TIME_DISTANCE, TIME_SPEED, DISTANCE_SPEED }
 
-/** Returns the computed 3rd value as a display string, or null if any input is missing/zero. */
-private fun computeCardioThird(mode: CardioMode, duration: String, distance: String, speed: String): String? =
+private fun formatPaceStr(sec: Int): String {
+    val m = sec / 60
+    val s = sec % 60
+    return "$m:${s.toString().padStart(2, '0')} на 500 м"
+}
+
+/** Returns the computed 3rd value as a display string, or null if any input is missing/zero.
+ *  `pace` is seconds-per-500m as a string. */
+private fun computeCardioThird(mode: CardioMode, duration: String, distance: String, pace: String): String? =
     when (mode) {
         CardioMode.TIME_DISTANCE -> {
             val sec = duration.toIntOrNull()?.takeIf { it > 0 } ?: return null
-            val m = distance.toFloatOrNull()?.takeIf { it > 0 } ?: return null
-            val kmh = (m / 1000f) / (sec / 3600f)
-            "Скорость: %.1f км/ч".format(kmh)
+            val distMeters = (distance.toFloatOrNull()?.takeIf { it > 0 } ?: return null)
+            val paceComputed = (sec.toFloat() * 500f / distMeters).toInt().coerceIn(60, 300)
+            "Темп выходит: ${formatPaceStr(paceComputed)}"
         }
         CardioMode.TIME_SPEED -> {
             val sec = duration.toIntOrNull()?.takeIf { it > 0 } ?: return null
-            val kmh = speed.toFloatOrNull()?.takeIf { it > 0 } ?: return null
-            val km = sec / 3600f * kmh
-            "Дистанция: %.1f км".format(km)
+            val paceSecs = pace.toIntOrNull()?.takeIf { it in 60..300 } ?: return null
+            val km = sec.toFloat() / paceSecs * 500f / 1000f
+            "Дистанция выходит: %.2f км".format(km)
         }
         CardioMode.DISTANCE_SPEED -> {
-            val m = distance.toFloatOrNull()?.takeIf { it > 0 } ?: return null
-            val kmh = speed.toFloatOrNull()?.takeIf { it > 0 } ?: return null
-            val sec = (m / 1000f / kmh * 3600f).toInt()
-            "Время: %d:%02d".format(sec / 60, sec % 60)
+            val distMeters = (distance.toFloatOrNull()?.takeIf { it > 0 } ?: return null)
+            val paceSecs = pace.toIntOrNull()?.takeIf { it in 60..300 } ?: return null
+            val sec = (distMeters / 500f * paceSecs).toInt()
+            "Время выходит: %d:%02d".format(sec / 60, sec % 60)
         }
     }
 
 /** Returns a hint string for the missing value, or null when both values are present. */
-private fun cardioHint(mode: CardioMode, duration: String, distance: String, speed: String): String? =
+private fun cardioHint(mode: CardioMode, duration: String, distance: String, pace: String): String? =
     when (mode) {
         CardioMode.TIME_DISTANCE -> when {
             duration.toIntOrNull().let { it == null || it <= 0 } -> "Укажи время"
@@ -1870,12 +1904,12 @@ private fun cardioHint(mode: CardioMode, duration: String, distance: String, spe
         }
         CardioMode.TIME_SPEED -> when {
             duration.toIntOrNull().let { it == null || it <= 0 } -> "Укажи время"
-            speed.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи скорость"
+            pace.toIntOrNull().let { it == null || it !in 60..300 } -> "Укажи темп"
             else -> null
         }
         CardioMode.DISTANCE_SPEED -> when {
             distance.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи дистанцию"
-            speed.toFloatOrNull().let { it == null || it <= 0 } -> "Укажи скорость"
+            pace.toIntOrNull().let { it == null || it !in 60..300 } -> "Укажи темп"
             else -> null
         }
     }
@@ -1893,8 +1927,10 @@ private fun EntryFields(
     duration: String, onDuration: (String) -> Unit,
     distance: String, onDistance: (String) -> Unit,
     weight: String, onWeight: (String) -> Unit,
-    speed: String, onSpeed: (String) -> Unit,
+    pace: String, onPace: (String) -> Unit,
     rest: String, onRest: (String) -> Unit,
+    intensity: Int = 2,
+    onIntensity: (Int) -> Unit = {},
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -1904,10 +1940,11 @@ private fun EntryFields(
     val selectedType = types.getOrNull(selectedTypeIndex)
     val category = selectedType?.measureCategory ?: ""
     var cardioMode by remember(initialCardioMode) { mutableStateOf(initialCardioMode) }
+    val intensityLevel = intensity
     val cardioCanSave = if (category == "DistanceBased") when (cardioMode) {
         CardioMode.TIME_DISTANCE -> duration.toIntOrNull().let { it != null && it > 0 } && distance.toFloatOrNull().let { it != null && it > 0 }
-        CardioMode.TIME_SPEED    -> duration.toIntOrNull().let { it != null && it > 0 } && speed.toFloatOrNull().let { it != null && it > 0 }
-        CardioMode.DISTANCE_SPEED -> distance.toFloatOrNull().let { it != null && it > 0 } && speed.toFloatOrNull().let { it != null && it > 0 }
+        CardioMode.TIME_SPEED    -> duration.toIntOrNull().let { it != null && it > 0 } && pace.toIntOrNull().let { it != null && it in 60..300 }
+        CardioMode.DISTANCE_SPEED -> distance.toFloatOrNull().let { it != null && it > 0 } && pace.toIntOrNull().let { it != null && it in 60..300 }
     } else true
 
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
@@ -1983,27 +2020,55 @@ private fun EntryFields(
                     colors = sheetFieldColors()
                 )
             }
-            "DurationOnly" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = duration,
-                    onValueChange = { onDuration(it.filter { c -> c.isDigit() }) },
-                    label = { Text(stringResource(R.string.detail_duration_label), color = colors.textSecondary) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = sheetFieldColors()
-                )
-                if (allowsWeight) OutlinedTextField(
-                    value = weight,
-                    onValueChange = { onWeight(it.filter { c -> c.isDigit() || c == '.' }) },
-                    label = { Text(stringResource(R.string.detail_weight_label), color = colors.textSecondary) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = sheetFieldColors()
-                )
+            "DurationOnly" -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = duration,
+                        onValueChange = { onDuration(it.filter { c -> c.isDigit() }) },
+                        label = { Text(stringResource(R.string.detail_duration_label), color = colors.textSecondary) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = sheetFieldColors()
+                    )
+                    if (allowsWeight) OutlinedTextField(
+                        value = weight,
+                        onValueChange = { onWeight(it.filter { c -> c.isDigit() || c == '.' }) },
+                        label = { Text(stringResource(R.string.detail_weight_label), color = colors.textSecondary) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = sheetFieldColors()
+                    )
+                }
+                // Intensity selector for DurationOnly cardio
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceVariant)
+                        .padding(3.dp)
+                ) {
+                    listOf(1 to "Легко", 2 to "Средне", 3 to "Тяжело").forEach { (level, label) ->
+                        val selected = intensityLevel == level
+                        val bgColor by animateColorAsState(if (selected) colors.card else Color.Transparent, tween(180), label = "int$level")
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(bgColor)
+                                .clickable { onIntensity(level) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) colors.onBackground else colors.textSecondary)
+                        }
+                    }
+                }
             }
             "DistanceBased" -> {
                 // Pair mode switcher
@@ -2016,8 +2081,8 @@ private fun EntryFields(
                 ) {
                     listOf(
                         CardioMode.TIME_DISTANCE to "Время + км",
-                        CardioMode.TIME_SPEED    to "Время + скор.",
-                        CardioMode.DISTANCE_SPEED to "км + скор."
+                        CardioMode.TIME_SPEED    to "Время + темп",
+                        CardioMode.DISTANCE_SPEED to "Км + темп"
                     ).forEach { (mode, label) ->
                         val selected = cardioMode == mode
                         val bgColor by animateColorAsState(if (selected) colors.card else Color.Transparent, tween(180), label = "cm${mode.name}")
@@ -2028,7 +2093,7 @@ private fun EntryFields(
                                 .background(bgColor)
                                 .clickable {
                                     when (mode) {
-                                        CardioMode.TIME_DISTANCE  -> onSpeed("")
+                                        CardioMode.TIME_DISTANCE  -> onPace("120")
                                         CardioMode.TIME_SPEED     -> onDistance("")
                                         CardioMode.DISTANCE_SPEED -> onDuration("")
                                     }
@@ -2070,19 +2135,19 @@ private fun EntryFields(
                     }
                     if (cardioMode != CardioMode.TIME_DISTANCE) {
                         OutlinedTextField(
-                            value = speed,
-                            onValueChange = { onSpeed(it.filter { c -> c.isDigit() || c == '.' }) },
-                            label = { Text("Скорость (км/ч)", color = colors.textSecondary) },
+                            value = pace,
+                            onValueChange = { onPace(it.filter { c -> c.isDigit() }) },
+                            label = { Text("Темп, 500 м (сек)", color = colors.textSecondary) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             colors = sheetFieldColors()
                         )
                     }
                 }
-                val computedText = computeCardioThird(cardioMode, duration, distance, speed)
-                val hintText = if (computedText == null) cardioHint(cardioMode, duration, distance, speed) else null
+                val computedText = computeCardioThird(cardioMode, duration, distance, pace)
+                val hintText = if (computedText == null) cardioHint(cardioMode, duration, distance, pace) else null
                 if (computedText != null) {
                     Spacer(Modifier.height(6.dp))
                     Text(computedText, fontSize = 13.sp, color = colors.textSecondary)
