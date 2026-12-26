@@ -41,6 +41,7 @@ object ApiClient {
     private var _aiChatApi: AiChatApi? = null
     private var _subscriptionApi: SubscriptionApi? = null
     private var _exerciseRecordApi: ExerciseRecordApi? = null
+    private var _workoutLoadApi: WorkoutLoadApi? = null
 
     val profileApi: ProfileApi get() = _profileApi!!
     val exerciseApi: ExerciseApi get() = _exerciseApi!!
@@ -54,6 +55,7 @@ object ApiClient {
     val aiChatApi: AiChatApi get() = _aiChatApi!!
     val subscriptionApi: SubscriptionApi get() = _subscriptionApi!!
     val exerciseRecordApi: ExerciseRecordApi get() = _exerciseRecordApi!!
+    val workoutLoadApi: WorkoutLoadApi get() = _workoutLoadApi!!
 
     fun init(context: Context) {
         if (_profileApi != null) return
@@ -82,5 +84,6 @@ object ApiClient {
         _aiChatApi       = authenticatedRetrofit.create(AiChatApi::class.java)
         _subscriptionApi      = authenticatedRetrofit.create(SubscriptionApi::class.java)
         _exerciseRecordApi   = authenticatedRetrofit.create(ExerciseRecordApi::class.java)
+        _workoutLoadApi      = authenticatedRetrofit.create(WorkoutLoadApi::class.java)
     }
 }

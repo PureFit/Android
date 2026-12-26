@@ -208,6 +208,8 @@ fun TrainingSetDetailScreen(
     val hasActiveSession by viewModel.hasActiveSession.collectAsState()
     val planContext by viewModel.planContext.collectAsState()
     val clientMusclePercentages by viewModel.clientMusclePercentages.collectAsState()
+    val loadStatus by viewModel.loadStatus.collectAsState()
+    val loadResult by viewModel.loadResult.collectAsState()
 
     LaunchedEffect(setId) { viewModel.loadSet(setId) }
     LaunchedEffect(sessionRefreshTrigger) {
@@ -729,116 +731,17 @@ fun TrainingSetDetailScreen(
                         Spacer(Modifier.height(12.dp))
                     }
 
-                    // Muscles card (view mode only)
-                    val showMuscleSvg = muscleSvg != null || muscleSvgLoading
+                    // ── AI Workout Load card (view mode only) ──────────────────
                     val hasExercises = s.setBlocks.any { it.exerciseEntries.isNotEmpty() }
-                    if (!effectiveMusclePercentages.isNullOrEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(colors.card)
-                                .clickable { showMuscleMap = true }
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Box(modifier = Modifier.width(110.dp).height(140.dp)) {
-                                when {
-                                    muscleSvgLoading -> CircularProgressIndicator(
-                                        color = Lime,
-                                        modifier = Modifier.size(24.dp).align(Alignment.Center),
-                                        strokeWidth = 2.dp
-                                    )
-                                    muscleSvg != null -> AndroidView(
-                                        factory = { ctx ->
-                                            android.webkit.WebView(ctx).apply {
-                                                settings.javaScriptEnabled = true
-                                                settings.loadWithOverviewMode = true
-                                                settings.useWideViewPort = true
-                                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                                isHorizontalScrollBarEnabled = false
-                                                isVerticalScrollBarEnabled = false
-                                            }
-                                        },
-                                        update = { wv ->
-                                            val svg = muscleSvg!!
-                                            val dark = if (colors.isDark) svg.replace("fill=\"#e0e0e0\"", "fill=\"#2d2d3a\"") else svg
-                                            val html = """<!DOCTYPE html><html><head>
-                                                <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
-                                                <style>* { -webkit-user-select:none; } html,body{margin:0;padding:0;background:transparent;} svg{width:100%;height:auto;display:block;}</style>
-                                                </head><body>$dark</body></html>"""
-                                            wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-                                        },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        stringResource(R.string.workout_muscles_title),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = colors.onBackground
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Outlined.OpenInFull,
-                                        contentDescription = null,
-                                        tint = colors.textHint,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                val grouped = aggregateMuscleGroups(effectiveMusclePercentages)
-                                grouped.entries
-                                    .sortedByDescending { it.value }
-                                    .take(5)
-                                    .forEach { (groupName, pct) ->
-                                        val pctText = if (pct < 1f) "<1%" else "${pct.toInt()}%"
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                groupName,
-                                                fontSize = 13.sp,
-                                                color = colors.textSecondary,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Text(
-                                                pctText,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = accentColor
-                                            )
-                                        }
-                                    }
-                            }
-                        }
-                    } else if (hasExercises && !isEditing) {
-                        // Exercises exist but load can't be computed (e.g., cardio with no distance and no reference speed)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(colors.card)
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.FitnessCenter, null, tint = colors.textHint, modifier = Modifier.size(20.dp))
-                            Text(
-                                "Не хватает данных для расчёта нагрузки",
-                                fontSize = 13.sp,
-                                color = colors.textSecondary
-                            )
-                        }
+                    if (hasExercises && !isEditing) {
+                        WorkoutLoadCard(
+                            status = loadStatus,
+                            result = loadResult,
+                            onRetry = { viewModel.retryLoad() },
+                            onExpand = { showMuscleMap = true },
+                            colors = colors,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
                     }
 
                 }
@@ -877,7 +780,10 @@ fun TrainingSetDetailScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(Lime)
-                            .clickable { isEditing = false }
+                            .clickable {
+                                isEditing = false
+                                viewModel.onEditModeExited(setId)
+                            }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Text(
@@ -2332,4 +2238,178 @@ private fun sheetFieldColors(): TextFieldColors {
         unfocusedTextColor = colors.onBackground,
         cursorColor = Lime
     )
+}
+
+// ── WorkoutLoadCard ───────────────────────────────────────────────────────────
+
+private fun muscleLoadColor(load: Int): Color = when {
+    load >= 70 -> Color(0xFFF23A2E)
+    load >= 40 -> Color(0xFFFF8A2A)
+    else       -> Color(0xFFFFD84A)
+}
+
+@Composable
+private fun WorkoutLoadCard(
+    status: String,
+    result: WorkoutLoadDto?,
+    onRetry: () -> Unit,
+    onExpand: () -> Unit,
+    colors: AppColors,
+    modifier: Modifier = Modifier
+) {
+    val cardAlpha = if (status == "stale") 0.4f else 1f
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.card)
+            .graphicsLayer { alpha = cardAlpha }
+            .then(if (status == "done") Modifier.clickable { onExpand() } else Modifier)
+            .padding(16.dp)
+    ) {
+        when (status) {
+            "calculating", "stale" -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = colors.textHint,
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Text(
+                        if (status == "stale") "Обновляем" else "Считаем нагрузку",
+                        fontSize = 14.sp,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+
+            "failed" -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Не удалось посчитать нагрузку",
+                        fontSize = 14.sp,
+                        color = colors.textSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text("Повторить", fontSize = 13.sp, color = Lime)
+                    }
+                }
+            }
+
+            "done" -> {
+                val r = result ?: return@Box
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.workout_muscles_title),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = colors.onBackground
+                            )
+                            if (r.approximate) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFFFD84A).copy(alpha = 0.2f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        "Приблизительно",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFFFFD84A),
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.OpenInFull,
+                            contentDescription = null,
+                            tint = colors.textHint,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+
+                    if (!r.summary.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            r.summary,
+                            fontSize = 13.sp,
+                            color = colors.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (r.muscles.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        // Show top muscles sorted by load, with colored load bar
+                        r.muscles
+                            .sortedByDescending { it.load }
+                            .take(5)
+                            .forEach { muscle ->
+                                val barColor = muscleLoadColor(muscle.load)
+                                val muscleNameRu = muscleToGroupRu(muscle.id)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        muscleNameRu,
+                                        fontSize = 13.sp,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.width(120.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(colors.surfaceVariant)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(muscle.load / 100f)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(barColor)
+                                        )
+                                    }
+                                    Text(
+                                        "${muscle.load}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = barColor,
+                                        modifier = Modifier.width(28.dp),
+                                        textAlign = TextAlign.End
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
+        }
+    }
 }

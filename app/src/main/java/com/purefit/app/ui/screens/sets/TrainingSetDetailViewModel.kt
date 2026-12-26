@@ -11,7 +11,10 @@ import com.purefit.app.data.repository.ExerciseRepository
 import com.purefit.app.data.repository.PlanRepository
 import com.purefit.app.data.repository.SessionRepository
 import com.purefit.app.data.repository.TrainingSetRepository
+import com.purefit.app.data.repository.WorkoutLoadRepository
 import android.util.Log
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -22,7 +25,8 @@ class TrainingSetDetailViewModel(
     private val setRepository: TrainingSetRepository,
     private val exerciseRepository: ExerciseRepository,
     private val sessionRepository: SessionRepository,
-    private val tokenDataStore: TokenDataStore
+    private val tokenDataStore: TokenDataStore,
+    private val workoutLoadRepository: WorkoutLoadRepository
 ) : ViewModel() {
 
     private val _set = MutableStateFlow<TrainingSetDto?>(null)
@@ -80,6 +84,18 @@ class TrainingSetDetailViewModel(
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving
 
+    // ── AI Workout Load ───────────────────────────────────────────────────────
+
+    /** "calculating" | "done" | "failed" | "stale" (edit in progress, old result faded) */
+    private val _loadStatus = MutableStateFlow("calculating")
+    val loadStatus: StateFlow<String> = _loadStatus
+
+    private val _loadResult = MutableStateFlow<WorkoutLoadDto?>(null)
+    val loadResult: StateFlow<WorkoutLoadDto?> = _loadResult
+
+    private var loadPollingJob: Job? = null
+    private var currentSetId: String? = null
+
     fun loadPlanContext(planTrainingId: String) {
         viewModelScope.launch {
             val plan = PlanRepository(tokenDataStore).getPlan() ?: return@launch
@@ -112,6 +128,63 @@ class TrainingSetDetailViewModel(
             }
             checkActiveSession(setId)
         }
+        startLoadPolling(setId)
+    }
+
+    private fun startLoadPolling(setId: String, expectNewResult: Boolean = false) {
+        currentSetId = setId
+        loadPollingJob?.cancel()
+        loadPollingJob = viewModelScope.launch {
+            var sawCalculating = false
+            while (true) {
+                val dto = workoutLoadRepository.getLoad(setId)
+                if (dto != null) {
+                    val isStale = _loadStatus.value == "stale"
+                    if (isStale) {
+                        when (dto.status) {
+                            "calculating" -> {
+                                // New job is in flight — keep showing "stale"
+                                sawCalculating = true
+                            }
+                            "done", "failed" -> {
+                                if (!expectNewResult || sawCalculating) {
+                                    // Either not expecting fresh result, or we saw it go through calculating
+                                    _loadResult.value = dto
+                                    _loadStatus.value = dto.status
+                                    break
+                                }
+                                // else: still showing old "done" — keep polling
+                            }
+                        }
+                    } else {
+                        _loadResult.value = dto
+                        _loadStatus.value = dto.status
+                        if (dto.status != "calculating") break
+                    }
+                }
+                delay(2000)
+            }
+        }
+    }
+
+    fun retryLoad() {
+        val setId = currentSetId ?: return
+        _loadStatus.value = "calculating"
+        viewModelScope.launch {
+            workoutLoadRepository.triggerLoad(setId)
+        }
+        startLoadPolling(setId, expectNewResult = true)
+    }
+
+    /** Call when user exits edit mode — marks current result stale and re-polls. */
+    fun onEditModeExited(setId: String) {
+        _loadStatus.value = "stale"
+        startLoadPolling(setId, expectNewResult = true)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        loadPollingJob?.cancel()
     }
 
     fun checkActiveSession(setId: String) {
@@ -468,7 +541,8 @@ class TrainingSetDetailViewModel(
                 TrainingSetRepository(tokenDataStore),
                 ExerciseRepository(tokenDataStore),
                 SessionRepository(tokenDataStore),
-                tokenDataStore
+                tokenDataStore,
+                WorkoutLoadRepository(tokenDataStore)
             ) as T
         }
     }
