@@ -134,6 +134,8 @@ class TrainingSetDetailViewModel(
     private fun startLoadPolling(setId: String, expectNewResult: Boolean = false) {
         currentSetId = setId
         loadPollingJob?.cancel()
+        // Snapshot the current result timestamp so we can detect when a newer result arrives.
+        val knownCalculatedAt = _loadResult.value?.calculatedAt
         loadPollingJob = viewModelScope.launch {
             var sawCalculating = false
             val startTime = System.currentTimeMillis()
@@ -148,13 +150,17 @@ class TrainingSetDetailViewModel(
                 val dto = workoutLoadRepository.getLoad(setId)
                 if (dto != null) {
                     val isStale = _loadStatus.value == "stale"
+                    // A result is "new" if it has a different (newer) calculatedAt than what we
+                    // knew before polling started. This unblocks the stale case where the backend
+                    // never shows "calculating" because the old result still exists in the DB.
+                    val isNewResult = dto.calculatedAt != null && dto.calculatedAt != knownCalculatedAt
                     if (isStale) {
                         when (dto.status) {
                             "calculating" -> {
                                 sawCalculating = true
                             }
                             "done", "failed" -> {
-                                if (!expectNewResult || sawCalculating) {
+                                if (!expectNewResult || sawCalculating || isNewResult) {
                                     _loadResult.value = dto
                                     _loadStatus.value = dto.status
                                     break
