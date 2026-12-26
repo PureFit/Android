@@ -136,33 +136,46 @@ class TrainingSetDetailViewModel(
         loadPollingJob?.cancel()
         loadPollingJob = viewModelScope.launch {
             var sawCalculating = false
+            val startTime = System.currentTimeMillis()
             while (true) {
+                val elapsedMs = System.currentTimeMillis() - startTime
+
+                // After 60s of "calculating" — switch to slow mode, keep polling in background
+                if (elapsedMs > 60_000 && _loadStatus.value == "calculating") {
+                    _loadStatus.value = "slow"
+                }
+
                 val dto = workoutLoadRepository.getLoad(setId)
                 if (dto != null) {
                     val isStale = _loadStatus.value == "stale"
                     if (isStale) {
                         when (dto.status) {
                             "calculating" -> {
-                                // New job is in flight — keep showing "stale"
                                 sawCalculating = true
                             }
                             "done", "failed" -> {
                                 if (!expectNewResult || sawCalculating) {
-                                    // Either not expecting fresh result, or we saw it go through calculating
                                     _loadResult.value = dto
                                     _loadStatus.value = dto.status
                                     break
                                 }
-                                // else: still showing old "done" — keep polling
                             }
                         }
                     } else {
-                        _loadResult.value = dto
-                        _loadStatus.value = dto.status
-                        if (dto.status != "calculating") break
+                        if (dto.status == "done" || dto.status == "failed") {
+                            _loadResult.value = dto
+                            _loadStatus.value = dto.status
+                            break
+                        }
                     }
                 }
-                delay(2000)
+
+                // After 20s without result, trigger a retry once
+                if (elapsedMs in 20_000..22_000 && !sawCalculating) {
+                    workoutLoadRepository.triggerLoad(setId)
+                }
+
+                delay(3000)
             }
         }
     }

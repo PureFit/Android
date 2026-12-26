@@ -2269,7 +2269,7 @@ private fun WorkoutLoadCard(
             .padding(16.dp)
     ) {
         when (status) {
-            "calculating", "stale" -> {
+            "calculating", "stale", "slow" -> {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -2280,7 +2280,11 @@ private fun WorkoutLoadCard(
                         strokeWidth = 2.dp
                     )
                     Text(
-                        if (status == "stale") "Обновляем" else "Считаем нагрузку",
+                        when (status) {
+                            "stale" -> "Обновляем"
+                            "slow"  -> "Считаем дольше обычного. Покажем, когда будет готово"
+                            else    -> "Считаем нагрузку"
+                        },
                         fontSize = 14.sp,
                         color = colors.textSecondary
                     )
