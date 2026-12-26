@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
@@ -566,11 +567,11 @@ private fun TodayWorkoutCard(
 
     LaunchedEffect(exerciseImages) { cycleIdx = 0 }
 
-    // Cycling every 3.5 seconds — restarts whenever readyImages changes size
+    // Cycling every 3 seconds — restarts whenever readyImages changes size
     LaunchedEffect(readyImages) {
         if (readyImages.size > 1) {
             while (true) {
-                delay(3500)
+                delay(3000)
                 cycleIdx = (cycleIdx + 1) % readyImages.size
             }
         }
@@ -619,44 +620,35 @@ private fun TodayWorkoutCard(
             }
         }
 
-        // Exercise image — top right, inside a white oval so BlendMode.Multiply
-        // renders correctly on both lime and purple parts of the gradient card.
+        // Exercise image — top right, no background circle.
+        // ColorMatrix makes white→transparent, keeps dark lines and red muscles.
         if (readyImages.isNotEmpty()) {
             val safeIdx = cycleIdx.coerceIn(0, readyImages.size - 1)
-            androidx.compose.animation.AnimatedContent(
-                targetState = safeIdx,
-                transitionSpec = {
-                    androidx.compose.animation.slideInVertically(
-                        animationSpec = tween(500),
-                        initialOffsetY = { it / 4 }
-                    ) togetherWith androidx.compose.animation.slideOutVertically(
-                        animationSpec = tween(400),
-                        targetOffsetY = { -it / 4 }
+            val whiteToTransparentMatrix = ColorFilter.colorMatrix(
+                androidx.compose.ui.graphics.ColorMatrix(
+                    floatArrayOf(
+                         1f,    -0.5f,  -0.5f,  0f, 0f,
+                        -0.5f,   1f,    -0.5f,  0f, 0f,
+                        -0.5f,  -0.5f,   1f,    0f, 0f,
+                        -0.333f,-0.333f,-0.333f, 1f, 0f
                     )
-                },
+                )
+            )
+            androidx.compose.animation.Crossfade(
+                targetState = safeIdx,
+                animationSpec = tween(300),
                 label = "exercise_image",
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 8.dp, top = 16.dp)
-                    .size(width = 160.dp, height = 146.dp)
+                    .size(width = 204.dp, height = 196.dp)
             ) { idx ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.White.copy(alpha = 0.85f), CircleShape)
-                ) {
-                    AsyncImage(
-                        model = readyImages.getOrNull(idx),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                                blendMode = BlendMode.Multiply
-                            }
-                    )
-                }
+                AsyncImage(
+                    model = readyImages.getOrNull(idx),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = whiteToTransparentMatrix,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
 
@@ -726,7 +718,7 @@ private fun TodayWorkoutCard(
  */
 @Composable
 private fun WorkoutCardTitle(text: String, color: Color) {
-    val fontSizeSteps = listOf(50.sp, 42.sp, 36.sp, 30.sp, 28.sp)
+    val fontSizeSteps = listOf(50.sp, 46.sp, 42.sp, 38.sp)
     var fontSize by remember(text) { mutableStateOf(fontSizeSteps.first()) }
     var readyToRender by remember(text) { mutableStateOf(false) }
 
@@ -740,7 +732,8 @@ private fun WorkoutCardTitle(text: String, color: Color) {
         color = if (readyToRender) color else Color.Transparent,
         maxLines = 3,
         softWrap = true,
-        modifier = Modifier.widthIn(max = 185.dp),
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = 150.dp),
         onTextLayout = { result ->
             if (result.hasVisualOverflow) {
                 val idx = fontSizeSteps.indexOf(fontSize)
