@@ -65,16 +65,21 @@ private data class GroupEntry(
 // ── Muscle group mapping ─────────────────────────────────────────────────────
 
 internal val GROUP_TO_SVG_IDS: Map<String, List<String>> = mapOf(
-    "Грудь"      to listOf("chest"),
-    "Спина"      to listOf("lats", "lowerBack", "neck", "rotatorCuffs", "traps"),
-    "Плечи"      to listOf("frontDelts", "sideDelts", "rearDelts"),
-    "Бицепс"     to listOf("biceps"),
-    "Трицепс"    to listOf("triceps"),
-    "Предплечья" to listOf("forearms"),
-    "Пресс"      to listOf("abs", "obliques"),
-    "Ягодицы"    to listOf("glutes"),
-    "Бёдра"      to listOf("quads", "hamstrings", "adductors", "abductors"),
-    "Икры"       to listOf("calves", "shins")
+    "Грудь"                   to listOf("chest"),
+    "Плечи"                   to listOf("frontDelts", "sideDelts", "rearDelts"),
+    "Трицепс"                 to listOf("triceps"),
+    "Бицепс"                  to listOf("biceps"),
+    "Предплечья"              to listOf("forearms"),
+    "Трапеции"                to listOf("traps"),
+    "Спина"                   to listOf("lats", "rotatorCuffs"),
+    "Поясница"                to listOf("lowerBack", "neck"),
+    "Пресс"                   to listOf("abs"),
+    "Косые"                   to listOf("obliques"),
+    "Ягодицы"                 to listOf("glutes"),
+    "Квадрицепс"              to listOf("quads"),
+    "Задняя часть бедра"      to listOf("hamstrings"),
+    "Внутренняя часть бедра"  to listOf("adductors", "abductors"),
+    "Икры"                    to listOf("calves", "shins")
 )
 
 private val SVG_ID_TO_GROUP: Map<String, String> =
@@ -107,6 +112,7 @@ private fun computeRecoveryRows(stats: List<WorkloadStatDto>): List<GroupEntry> 
     val grouped = stats.groupBy { MuscleSvgMap.getGroup(it.name) }
     return GROUP_TO_SVG_IDS.keys.mapNotNull { group ->
         val gs = grouped[group] ?: return@mapNotNull null
+        // Group value = worst (most tired) part
         val worst = gs.minByOrNull { RecoveryCalculator.readiness(it) } ?: return@mapNotNull null
         val pct = RecoveryCalculator.readiness(worst)
         val (statusText, statusColor, barColor) = when {
@@ -150,39 +156,39 @@ private fun computeLoadRows(percentages: Map<String, Float>): List<GroupEntry> {
         if (group == "Прочее") continue
         grouped.getOrPut(group) { mutableListOf() }.add(muscleName to pct)
     }
-    data class Row(val group: String, val total: Float, val svgIds: List<String>, val kids: List<Pair<String, Int>>?)
+    data class Row(val group: String, val maxPct: Float, val svgIds: List<String>, val kids: List<Pair<String, Int>>?)
     val rows = grouped.entries.mapNotNull { (group, musclePcts) ->
-        val total = musclePcts.sumOf { it.second.toDouble() }.toFloat()
-        if (total < 0.5f) return@mapNotNull null
+        // Group value = MAX of its parts (not sum/average)
+        val maxVal = musclePcts.maxOf { it.second }
+        if (maxVal < 0.5f) return@mapNotNull null
         val svgIds = GROUP_TO_SVG_IDS[group] ?: emptyList()
         val kids = if (musclePcts.size > 1)
             musclePcts.sortedByDescending { it.second }.map { (n, p) -> MuscleSvgMap.getRuName(n) to p.toInt() }
         else null
-        Row(group, total, svgIds, kids)
-    }.sortedByDescending { it.total }
-    val maxPct = rows.firstOrNull()?.total ?: return emptyList()
+        Row(group, maxVal, svgIds, kids)
+    }.sortedByDescending { it.maxPct }
+    val globalMax = rows.firstOrNull()?.maxPct ?: return emptyList()
     return rows.map { r ->
-        val fraction = if (maxPct > 0) r.total / maxPct else 0f
+        val fraction = if (globalMax > 0) r.maxPct / globalMax else 0f
         val barColor = loadColor(fraction)
         GroupEntry(
-            groupName = r.group, displayPercent = r.total.toInt(),
-            barFraction = (r.total / 100f).coerceIn(0f, 1f), barColor = barColor,
+            groupName = r.group, displayPercent = r.maxPct.toInt(),
+            barFraction = (r.maxPct / 100f).coerceIn(0f, 1f), barColor = barColor,
             svgIds = r.svgIds, children = r.kids
         )
     }
 }
 
 private fun buildLoadSvgColors(percentages: Map<String, Float>): Map<String, String> {
-    val grouped = mutableMapOf<String, Float>()
-    for ((muscleName, pct) in percentages) {
-        val group = MuscleSvgMap.getGroup(muscleName)
-        if (group != "Прочее") grouped[group] = (grouped[group] ?: 0f) + pct
-    }
-    val maxPct = grouped.values.maxOrNull() ?: 0f
+    // Use mergeToGroups (MAX per group) instead of SUM
+    val grouped = MuscleSvgMap.mergeToGroups(percentages)
+    val globalMax = grouped.values.maxOrNull() ?: 0f
     return buildMap {
         for ((group, pct) in grouped) {
-            val fraction = if (maxPct > 0) pct / maxPct else 0f
-            GROUP_TO_SVG_IDS[group]?.forEach { put(it, loadHex(fraction)) }
+            val fraction = if (globalMax > 0) pct / globalMax else 0f
+            // 0 value -> gray, not colored
+            val hex = if (pct < 0.5f) "#555555" else loadHex(fraction)
+            GROUP_TO_SVG_IDS[group]?.forEach { put(it, hex) }
         }
     }
 }

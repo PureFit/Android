@@ -147,29 +147,30 @@ class RecoveryViewModel(
     // ── Static helpers ────────────────────────────────────────────────────────
 
     companion object {
-        /** Readable Russian name for each SVG muscle id. */
+        /** Readable Russian name for each SVG muscle id.
+         *  Uses the 15-group naming from MuscleSvgMap. */
         fun muscleIdToRu(id: String): String = when (id) {
             "chest"        -> "Грудь"
-            "lats"         -> "Широчайшие"
+            "lats"         -> "Спина"
             "lowerBack"    -> "Поясница"
-            "neck"         -> "Шея"
-            "rotatorCuffs" -> "Вращатели плеча"
+            "neck"         -> "Поясница"
+            "rotatorCuffs" -> "Спина"
             "traps"        -> "Трапеции"
-            "frontDelts"   -> "Передние дельты"
-            "sideDelts"    -> "Средние дельты"
-            "rearDelts"    -> "Задние дельты"
+            "frontDelts"   -> "Плечи"
+            "sideDelts"    -> "Плечи"
+            "rearDelts"    -> "Плечи"
             "biceps"       -> "Бицепс"
             "triceps"      -> "Трицепс"
             "forearms"     -> "Предплечья"
             "abs"          -> "Пресс"
             "obliques"     -> "Косые"
             "glutes"       -> "Ягодицы"
-            "quads"        -> "Квадрицепсы"
-            "hamstrings"   -> "Бицепс бедра"
-            "adductors"    -> "Приводящие"
-            "abductors"    -> "Отводящие"
+            "quads"        -> "Квадрицепс"
+            "hamstrings"   -> "Задняя часть бедра"
+            "adductors"    -> "Внутренняя часть бедра"
+            "abductors"    -> "Внутренняя часть бедра"
             "calves"       -> "Икры"
-            "shins"        -> "Голень"
+            "shins"        -> "Икры"
             else           -> id
         }
 
