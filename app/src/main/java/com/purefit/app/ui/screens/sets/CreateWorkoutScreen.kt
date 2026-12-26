@@ -69,25 +69,24 @@ private data class DraftBlock(
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 private val FOCUS_OPTIONS = listOf(
-    "Chest" to "Грудь",
-    "Back" to "Спина",
-    "Legs" to "Ноги",
-    "Shoulders" to "Плечи",
-    "Arms" to "Руки",
-    "Core" to "Пресс"
+    "Chest" to "Chest",
+    "Back" to "Back",
+    "Legs" to "Legs",
+    "Shoulders" to "Shoulders",
+    "Arms" to "Arms",
+    "Core" to "Core"
 )
 
 private fun setsCountLabel(n: Int): String = when {
-    n % 10 == 1 && n % 100 != 11 -> "круг"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "круга"
-    else -> "кругов"
+    n == 1 -> "round"
+    else -> "rounds"
 }
 
 private fun formatRestSeconds(s: Int): String = when {
-    s <= 0 -> "нет"
-    s < 60 -> "$s сек"
-    s % 60 == 0 -> "${s / 60} мин"
-    else -> "${s / 60} мин ${s % 60} сек"
+    s <= 0 -> "none"
+    s < 60 -> "$s sec"
+    s % 60 == 0 -> "${s / 60} min"
+    else -> "${s / 60} min ${s % 60} sec"
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -126,7 +125,7 @@ fun CreateWorkoutScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Новый воркаут", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("New workout", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -162,7 +161,7 @@ fun CreateWorkoutScreen(
                         value = name,
                         onValueChange = { name = it },
                         placeholder = {
-                            Text("Название воркаута", color = colors.textHint, fontSize = 15.sp)
+                            Text("Workout name", color = colors.textHint, fontSize = 15.sp)
                         },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -187,7 +186,7 @@ fun CreateWorkoutScreen(
                 item(key = "focus") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Упор",
+                            "Focus",
                             fontSize = 12.sp,
                             color = colors.textSecondary,
                             fontWeight = FontWeight.Medium
@@ -245,13 +244,13 @@ fun CreateWorkoutScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Простой режим",
+                                    "Simple mode",
                                     fontSize = 15.sp,
                                     color = colors.onBackground,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    "Один блок без настройки пауз",
+                                    "Single block, no rest configuration",
                                     fontSize = 12.sp,
                                     color = colors.textSecondary
                                 )
@@ -288,13 +287,13 @@ fun CreateWorkoutScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Видна всем",
+                                    "Visible to everyone",
                                     fontSize = 15.sp,
                                     color = colors.onBackground,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    "Друзья смогут её повторить",
+                                    "Friends can use this workout",
                                     fontSize = 12.sp,
                                     color = colors.textSecondary
                                 )
@@ -343,7 +342,7 @@ fun CreateWorkoutScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                if (hasExercises) "Изменить упражнения" else "Выбрать упражнения",
+                                if (hasExercises) "Change exercises" else "Choose exercises",
                                 fontSize = 14.sp,
                                 color = if (hasExercises) colors.textSecondary else Lime,
                                 fontWeight = if (hasExercises) FontWeight.Normal else FontWeight.SemiBold
@@ -440,7 +439,7 @@ fun CreateWorkoutScreen(
                                     tint = colors.textSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Text("Добавить блок", fontSize = 14.sp, color = colors.textSecondary)
+                                Text("Add block", fontSize = 14.sp, color = colors.textSecondary)
                             }
                         }
                     }
@@ -502,7 +501,7 @@ fun CreateWorkoutScreen(
                                     )
                                 )
                                 if (!created) {
-                                    errorMsg = "Не удалось создать воркаут"
+                                    errorMsg = "Failed to create workout"
                                     isSaving = false
                                     return@launch
                                 }
@@ -511,7 +510,7 @@ fun CreateWorkoutScreen(
                                 val afterSets = repository.getPickerSets() ?: emptyList()
                                 val newSetId = afterSets.firstOrNull { it.id !in existingIds }?.id
                                 if (newSetId == null) {
-                                    errorMsg = "Не удалось найти созданный воркаут"
+                                    errorMsg = "Could not find the created workout"
                                     isSaving = false
                                     return@launch
                                 }
@@ -529,7 +528,7 @@ fun CreateWorkoutScreen(
                                         )
                                     )
                                     if (!ok) {
-                                        errorMsg = "Не удалось создать блок"
+                                        errorMsg = "Failed to create block"
                                         isSaving = false
                                         return@launch
                                     }
@@ -538,7 +537,7 @@ fun CreateWorkoutScreen(
                                 // 5. Fetch set to get block IDs
                                 val fetchedSet = repository.getSetById(newSetId)
                                 if (fetchedSet == null) {
-                                    errorMsg = "Ошибка загрузки воркаута"
+                                    errorMsg = "Error loading workout"
                                     isSaving = false
                                     return@launch
                                 }
@@ -582,7 +581,7 @@ fun CreateWorkoutScreen(
                         )
                     } else {
                         Text(
-                            "Завершить",
+                            "Finish",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 16.sp,
                             color = if (canSave) Color(0xFF12160A) else colors.textHint
@@ -695,7 +694,7 @@ private fun BlockCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "Блок ${blockIndex + 1}",
+                "Block ${blockIndex + 1}",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textSecondary,
@@ -744,7 +743,7 @@ private fun BlockCard(
                     .padding(vertical = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Нет упражнений", fontSize = 13.sp, color = colors.textHint)
+                Text("No exercises", fontSize = 13.sp, color = colors.textHint)
             }
         } else {
             block.entries.forEachIndexed { i, entry ->
@@ -780,14 +779,14 @@ private fun BlockCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = null, tint = Lime, modifier = Modifier.size(16.dp))
-            Text("Добавить упражнение", fontSize = 13.sp, color = Lime, fontWeight = FontWeight.Medium)
+            Text("Add exercise", fontSize = 13.sp, color = Lime, fontWeight = FontWeight.Medium)
         }
 
         // Rest rows (hidden in simple mode)
         if (!simpleMode) {
             HorizontalDivider(color = colors.surfaceVariant, thickness = 0.5.dp)
             RestRow(
-                label = "Отдых между кругами",
+                label = "Rest between rounds",
                 seconds = block.restBetweenSetsSeconds,
                 step = 15,
                 min = 0,
@@ -801,7 +800,7 @@ private fun BlockCard(
                 thickness = 0.5.dp
             )
             RestRow(
-                label = "Отдых после блока",
+                label = "Rest after block",
                 seconds = block.restAfterBlockSeconds,
                 step = 30,
                 min = 0,
@@ -870,8 +869,8 @@ private fun EntryRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                if (simpleMode) "${entry.reps} повт."
-                else "${setsCount}×${entry.reps} повт.",
+                if (simpleMode) "${entry.reps} reps"
+                else "${setsCount}x${entry.reps} reps",
                 fontSize = 12.sp,
                 color = colors.textSecondary
             )
@@ -978,7 +977,7 @@ private fun PauseTransitionRow(seconds: Int, colors: AppColors) {
     ) {
         HorizontalDivider(modifier = Modifier.weight(1f), color = colors.surfaceVariant)
         Text(
-            "Пауза ${formatRestSeconds(seconds)}",
+            "Rest ${formatRestSeconds(seconds)}",
             fontSize = 11.sp,
             color = colors.textHint,
             fontWeight = FontWeight.Medium

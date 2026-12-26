@@ -65,18 +65,18 @@ private fun planDayLabel(isoDate: String): String {
     return try {
         val ldt = java.time.LocalDateTime.parse(isoDate)
         val today = java.time.LocalDate.now()
-        if (ldt.toLocalDate() == today) "Сегодня по плану"
+        if (ldt.toLocalDate() == today) "Today's plan"
         else {
             val names = mapOf(
-                java.time.DayOfWeek.MONDAY    to "Понедельник",
-                java.time.DayOfWeek.TUESDAY   to "Вторник",
-                java.time.DayOfWeek.WEDNESDAY to "Среда",
-                java.time.DayOfWeek.THURSDAY  to "Четверг",
-                java.time.DayOfWeek.FRIDAY    to "Пятница",
-                java.time.DayOfWeek.SATURDAY  to "Суббота",
-                java.time.DayOfWeek.SUNDAY    to "Воскресенье"
+                java.time.DayOfWeek.MONDAY    to "Monday",
+                java.time.DayOfWeek.TUESDAY   to "Tuesday",
+                java.time.DayOfWeek.WEDNESDAY to "Wednesday",
+                java.time.DayOfWeek.THURSDAY  to "Thursday",
+                java.time.DayOfWeek.FRIDAY    to "Friday",
+                java.time.DayOfWeek.SATURDAY  to "Saturday",
+                java.time.DayOfWeek.SUNDAY    to "Sunday"
             )
-            "${names[ldt.dayOfWeek] ?: ""} по плану"
+            "${names[ldt.dayOfWeek] ?: ""} plan"
         }
     } catch (_: Exception) { "" }
 }
@@ -85,15 +85,15 @@ private fun planDoneDayLabel(isoDate: String): String {
     return try {
         val ldt = java.time.LocalDateTime.parse(isoDate)
         val names = mapOf(
-            java.time.DayOfWeek.MONDAY    to "понедельник",
-            java.time.DayOfWeek.TUESDAY   to "вторник",
-            java.time.DayOfWeek.WEDNESDAY to "среду",
-            java.time.DayOfWeek.THURSDAY  to "четверг",
-            java.time.DayOfWeek.FRIDAY    to "пятницу",
-            java.time.DayOfWeek.SATURDAY  to "субботу",
-            java.time.DayOfWeek.SUNDAY    to "воскресенье"
+            java.time.DayOfWeek.MONDAY    to "Monday",
+            java.time.DayOfWeek.TUESDAY   to "Tuesday",
+            java.time.DayOfWeek.WEDNESDAY to "Wednesday",
+            java.time.DayOfWeek.THURSDAY  to "Thursday",
+            java.time.DayOfWeek.FRIDAY    to "Friday",
+            java.time.DayOfWeek.SATURDAY  to "Saturday",
+            java.time.DayOfWeek.SUNDAY    to "Sunday"
         )
-        "Сделано в ${names[ldt.dayOfWeek] ?: ""}"
+        "Done on ${names[ldt.dayOfWeek] ?: ""}"
     } catch (_: Exception) { "" }
 }
 
@@ -147,7 +147,7 @@ fun SetsScreen(
         }
     }
 
-    // Chips state: 0=Все, 1=Из плана, 2=Мои, 3=Друзья
+    // Chips state: 0=All, 1=From plan, 2=Mine, 3=Friends
     var selectedChip by remember { mutableIntStateOf(0) }
     LaunchedEffect(tab) {
         selectedChip = when (tab) {
@@ -175,7 +175,7 @@ fun SetsScreen(
                 value = searchQuery,
                 onValueChange = { viewModel.onSearchQueryChange(it) },
                 placeholder = {
-                    Text("Название или автор", color = Color(0xFFA5AB99), fontSize = 14.sp)
+                    Text("Name or author", color = Color(0xFFA5AB99), fontSize = 14.sp)
                 },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null, tint = colors.textHint, modifier = Modifier.size(18.dp))
@@ -204,8 +204,8 @@ fun SetsScreen(
                 )
             )
 
-            // ── Filter chips: Все / Из плана / Мои / Друзья ───────────────────────
-            val chipLabels = listOf("Все", "Из плана", "Мои", "Друзья")
+            // ── Filter chips: All / From plan / Mine / Friends ───────────────────────
+            val chipLabels = listOf("All", "From plan", "Mine", "Friends")
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -324,10 +324,10 @@ fun SetsScreen(
                     ) {
                         itemsIndexed(allSets, key = { _, s -> s.id }) { index, set ->
                             val label = when {
-                                tab == SetsTab.MINE -> "Моя"
+                                tab == SetsTab.MINE -> "Mine"
                                 set.createdByUsername != null && set.createdByUserId != currentUserId ->
                                     set.createdByUsername
-                                else -> "Моя"
+                                else -> "Mine"
                             }
                             SetCard(
                                 set                    = set,
@@ -468,7 +468,7 @@ private fun WhiteCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text     = cardSubtitle(set, exerciseCount, hasPlannedDate = label.contains("плану")),
+                    text     = cardSubtitle(set, exerciseCount, hasPlannedDate = label.contains("plan")),
                     fontSize = 14.sp,
                     color    = Color(0xFF565D4B)
                 )
@@ -502,7 +502,7 @@ private fun WhiteCard(
                         ) {
                             Icon(Icons.Default.FitnessCenter, null, tint = Color(0xFFB0B8A8), modifier = Modifier.size(28.dp))
                             Text(
-                                "Добавь\nупражнения",
+                                "Add\nexercises",
                                 fontSize  = 11.sp,
                                 color     = Color(0xFF8A9A80),
                                 textAlign = TextAlign.Center
@@ -733,7 +733,7 @@ private fun CoverStatsRow(set: TrainingSetDto, onVote: ((Boolean) -> Unit)?) {
         }
         Spacer(Modifier.weight(1f))
         if (set.uniqueUsersCount > 0) {
-            Text("Сделали ${formatCount(set.uniqueUsersCount)}", fontSize = 12.sp, color = Color.White.copy(0.7f))
+            Text("${formatCount(set.uniqueUsersCount)} completed", fontSize = 12.sp, color = Color.White.copy(0.7f))
         }
     }
 }
@@ -741,7 +741,7 @@ private fun CoverStatsRow(set: TrainingSetDto, onVote: ((Boolean) -> Unit)?) {
 private fun buildCoverSubtitle(set: TrainingSetDto, exerciseCount: Int): String {
     val parts = listOfNotNull(
         dominantBodyPart(set),
-        "${estimateDurationMinutes(set)} мин",
+        "${estimateDurationMinutes(set)} min",
         if (exerciseCount > 0) "$exerciseCount ${exerciseCountLabel(exerciseCount)}" else null
     )
     return parts.joinToString(" · ")
@@ -757,31 +757,31 @@ private fun dominantBodyPart(set: TrainingSetDto): String? {
 }
 
 private fun translateBodyPart(key: String): String = when (key.lowercase()) {
-    "chest"                       -> "Грудь"
-    "back"                        -> "Спина"
-    "legs", "leg"                 -> "Ноги"
-    "shoulders", "shoulder"       -> "Плечи"
-    "arms", "arm"                 -> "Руки"
-    "core", "abs"                 -> "Пресс"
-    "cardio"                      -> "Кардио"
-    "fullbody", "full body", "full_body" -> "Всё тело"
-    "glutes"                      -> "Ягодицы"
-    "calves"                      -> "Икры"
+    "chest"                       -> "Chest"
+    "back"                        -> "Back"
+    "legs", "leg"                 -> "Legs"
+    "shoulders", "shoulder"       -> "Shoulders"
+    "arms", "arm"                 -> "Arms"
+    "core", "abs"                 -> "Core"
+    "cardio"                      -> "Cardio"
+    "fullbody", "full body", "full_body" -> "Full body"
+    "glutes"                      -> "Glutes"
+    "calves"                      -> "Calves"
     else                          -> key
 }
 
 private fun formatCount(n: Int): String = when {
-    n >= 10_000 -> "${n / 1000}к"
-    n >= 1_000  -> "${n / 1000}.${(n % 1000) / 100}к"
+    n >= 10_000 -> "${n / 1000}k"
+    n >= 1_000  -> "${n / 1000}.${(n % 1000) / 100}k"
     else        -> n.toString()
 }
 
 private fun translateTrainingType(type: String): String = when (type) {
-    "Strength"    -> "Сила"
-    "Hypertrophy" -> "Гипертрофия"
-    "Cardio"      -> "Кардио"
-    "Mobility"    -> "Мобильность"
-    else          -> type   // FullBody, Push, Pull — оставляем как есть
+    "Strength"    -> "Strength"
+    "Hypertrophy" -> "Hypertrophy"
+    "Cardio"      -> "Cardio"
+    "Mobility"    -> "Mobility"
+    else          -> type
 }
 
 @Composable
@@ -887,7 +887,7 @@ private fun CardFooterRow(
 
 private fun cardSubtitle(set: TrainingSetDto, exerciseCount: Int, hasPlannedDate: Boolean): String {
     val durationPart = if (hasPlannedDate && exerciseCount > 0) {
-        "${estimateDurationMinutes(set)} мин"
+        "${estimateDurationMinutes(set)} min"
     } else null
     val focusPart = set.bodyPartFocus?.takeIf { it.isNotBlank() }
     val countPart = if (exerciseCount > 0) {
@@ -898,9 +898,8 @@ private fun cardSubtitle(set: TrainingSetDto, exerciseCount: Int, hasPlannedDate
 }
 
 private fun exerciseCountLabel(count: Int): String = when {
-    count % 10 == 1 && count % 100 != 11 -> "упражнение"
-    count % 10 in 2..4 && count % 100 !in 12..14 -> "упражнения"
-    else -> "упражнений"
+    count == 1 -> "exercise"
+    else -> "exercises"
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

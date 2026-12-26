@@ -701,8 +701,8 @@ document.addEventListener('DOMContentLoaded',init);
         ) {
             ex.primaryMuscles.forEach { muscle ->
                 MuscleRoleRow(
-                    name = MuscleSvgMap.getRuName(muscle),
-                    role = if (isFlexibility) "Растягивается" else "Основная",
+                    name = MuscleSvgMap.getDisplayName(muscle),
+                    role = if (isFlexibility) "Stretched" else "Primary",
                     dotColor = Color(0xFFF2392E),
                     labelColor = Color(0xFFFF8A7A),
                     colors = colors
@@ -710,8 +710,8 @@ document.addEventListener('DOMContentLoaded',init);
             }
             ex.secondaryMuscles.take(4).forEach { muscle ->
                 MuscleRoleRow(
-                    name = MuscleSvgMap.getRuName(muscle),
-                    role = "Помогает",
+                    name = MuscleSvgMap.getDisplayName(muscle),
+                    role = "Synergist",
                     dotColor = Color(0xFFFF9A3D),
                     labelColor = Color(0xFFFFB470),
                     colors = colors

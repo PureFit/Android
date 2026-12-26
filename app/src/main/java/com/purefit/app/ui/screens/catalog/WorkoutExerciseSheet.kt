@@ -852,9 +852,9 @@ private fun MusclesTab(
 
     val isFlexibility = detail.category.lowercase() == "flexibility"
 
-    // Always use MuscleSvgMap for Russian names (overrides backend translation)
-    val primaryRu = detail.primaryMuscles.map { MuscleSvgMap.getRuName(it) }
-    val secondaryRu = detail.secondaryMuscles.map { MuscleSvgMap.getRuName(it) }
+    // Always use MuscleSvgMap for display names
+    val primaryRu = detail.primaryMuscles.map { MuscleSvgMap.getDisplayName(it) }
+    val secondaryRu = detail.secondaryMuscles.map { MuscleSvgMap.getDisplayName(it) }
 
     // SVG region IDs for coloring the preview
     val primarySvgIds = detail.primaryMuscles.mapNotNull { MuscleSvgMap.getSvgId(it) }.distinct()

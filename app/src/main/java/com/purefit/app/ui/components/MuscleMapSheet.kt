@@ -65,21 +65,22 @@ private data class GroupEntry(
 // ── Muscle group mapping ─────────────────────────────────────────────────────
 
 internal val GROUP_TO_SVG_IDS: Map<String, List<String>> = mapOf(
-    "Грудь"                   to listOf("chest"),
-    "Плечи"                   to listOf("frontDelts", "sideDelts", "rearDelts"),
-    "Трицепс"                 to listOf("triceps"),
-    "Бицепс"                  to listOf("biceps"),
-    "Предплечья"              to listOf("forearms"),
-    "Трапеции"                to listOf("traps"),
-    "Спина"                   to listOf("lats", "rotatorCuffs"),
-    "Поясница"                to listOf("lowerBack", "neck"),
-    "Пресс"                   to listOf("abs"),
-    "Косые"                   to listOf("obliques"),
-    "Ягодицы"                 to listOf("glutes"),
-    "Квадрицепс"              to listOf("quads"),
-    "Задняя часть бедра"      to listOf("hamstrings"),
-    "Внутренняя часть бедра"  to listOf("adductors", "abductors"),
-    "Икры"                    to listOf("calves", "shins")
+    "Chest"       to listOf("chest"),
+    "Shoulders"   to listOf("frontDelts", "sideDelts", "rearDelts"),
+    "Triceps"     to listOf("triceps"),
+    "Biceps"      to listOf("biceps"),
+    "Forearms"    to listOf("forearms"),
+    "Traps"       to listOf("traps"),
+    "Back"        to listOf("lats", "rotatorCuffs"),
+    "Lower back"  to listOf("lowerBack"),
+    "Neck"        to listOf("neck"),
+    "Abs"         to listOf("abs"),
+    "Obliques"    to listOf("obliques"),
+    "Glutes"      to listOf("glutes"),
+    "Quads"       to listOf("quads"),
+    "Hamstrings"  to listOf("hamstrings"),
+    "Inner thigh" to listOf("adductors", "abductors"),
+    "Calves"      to listOf("calves", "shins"),
 )
 
 private val SVG_ID_TO_GROUP: Map<String, String> =
@@ -116,14 +117,14 @@ private fun computeRecoveryRows(stats: List<WorkloadStatDto>): List<GroupEntry> 
         val worst = gs.minByOrNull { RecoveryCalculator.readiness(it) } ?: return@mapNotNull null
         val pct = RecoveryCalculator.readiness(worst)
         val (statusText, statusColor, barColor) = when {
-            pct >= RecoveryCalculator.Config.READY_THRESHOLD    -> Triple("готово",   MuscleReady,  MuscleReady)
-            pct >= RecoveryCalculator.Config.PARTIAL_THRESHOLD  -> Triple("почти",    MuscleMedium, MuscleMedium)
-            else                                                 -> Triple("отдыхает", MuscleRest,   MuscleRest)
+            pct >= RecoveryCalculator.Config.READY_THRESHOLD    -> Triple("ready",    MuscleReady,  MuscleReady)
+            pct >= RecoveryCalculator.Config.PARTIAL_THRESHOLD  -> Triple("almost",   MuscleMedium, MuscleMedium)
+            else                                                 -> Triple("resting",  MuscleRest,   MuscleRest)
         }
         val kids = if (gs.size > 1) {
             gs.map { s ->
                 val cp = RecoveryCalculator.readiness(s)
-                MuscleSvgMap.getRuName(s.name) to cp.toInt()
+                MuscleSvgMap.getDisplayName(s.name) to cp.toInt()
             }.sortedBy { it.second }
         } else null
         GroupEntry(
@@ -153,7 +154,7 @@ private fun computeLoadRows(percentages: Map<String, Float>): List<GroupEntry> {
     val grouped = mutableMapOf<String, MutableList<Pair<String, Float>>>()
     for ((muscleName, pct) in percentages) {
         val group = MuscleSvgMap.getGroup(muscleName)
-        if (group == "Прочее") continue
+        if (group == "Other") continue
         grouped.getOrPut(group) { mutableListOf() }.add(muscleName to pct)
     }
     data class Row(val group: String, val maxPct: Float, val svgIds: List<String>, val kids: List<Pair<String, Int>>?)
@@ -163,7 +164,7 @@ private fun computeLoadRows(percentages: Map<String, Float>): List<GroupEntry> {
         if (maxVal < 0.5f) return@mapNotNull null
         val svgIds = GROUP_TO_SVG_IDS[group] ?: emptyList()
         val kids = if (musclePcts.size > 1)
-            musclePcts.sortedByDescending { it.second }.map { (n, p) -> MuscleSvgMap.getRuName(n) to p.toInt() }
+            musclePcts.sortedByDescending { it.second }.map { (n, p) -> MuscleSvgMap.getDisplayName(n) to p.toInt() }
         else null
         Row(group, maxVal, svgIds, kids)
     }.sortedByDescending { it.maxPct }
@@ -229,11 +230,11 @@ fun MuscleMapSheet(data: MuscleMapData, onDismiss: () -> Unit) {
     val colors = LocalAppColors.current
 
     val title = when (data) {
-        is MuscleMapData.Recovery -> "Восстановление"
-        is MuscleMapData.Load     -> "Нагрузка"
+        is MuscleMapData.Recovery -> "Recovery"
+        is MuscleMapData.Load     -> "Muscle load"
     }
     val subtitle = when (data) {
-        is MuscleMapData.Recovery -> "Насколько мышцы отдохнули"
+        is MuscleMapData.Recovery -> "How recovered your muscles are"
         is MuscleMapData.Load     -> data.subtitle
     }
     val svg = when (data) {
@@ -254,8 +255,8 @@ fun MuscleMapSheet(data: MuscleMapData, onDismiss: () -> Unit) {
     }
     val footnote = when (data) {
         is MuscleMapData.Recovery ->
-            "Оценка по нагрузке последних тренировок. Если что-то болит, ориентируйся на самочувствие."
-        is MuscleMapData.Load -> "Доля каждой группы в общей нагрузке."
+            "Based on recent workout loads. If something hurts, trust how you feel."
+        is MuscleMapData.Load -> "Each group's share of the total load."
     }
 
     var selectedGroup by remember { mutableStateOf<String?>(null) }
@@ -335,7 +336,7 @@ fun MuscleMapSheet(data: MuscleMapData, onDismiss: () -> Unit) {
                         .clickable { onDismiss() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Закрыть", tint = colors.onBackground)
+                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = colors.onBackground)
                 }
             }
 

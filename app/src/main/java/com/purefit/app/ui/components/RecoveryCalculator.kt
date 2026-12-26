@@ -95,9 +95,9 @@ object RecoveryCalculator {
 
     /** Three-state label for readiness %. */
     fun statusLabel(readinessPct: Float): String = when {
-        readinessPct >= Config.READY_THRESHOLD    -> "готово"
-        readinessPct >= Config.PARTIAL_THRESHOLD  -> "почти"
-        else                                      -> "отдыхает"
+        readinessPct >= Config.READY_THRESHOLD    -> "ready"
+        readinessPct >= Config.PARTIAL_THRESHOLD  -> "almost"
+        else                                      -> "resting"
     }
 
     /** Hex color for SVG coloring by readiness %. */

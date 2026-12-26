@@ -68,9 +68,9 @@ object RecoveryDecay {
 
     /** Three-state label. */
     fun statusLabel(readinessPct: Float): String = when {
-        readinessPct >= READY_THRESHOLD   -> "готово"
-        readinessPct >= PARTIAL_THRESHOLD -> "почти"
-        else                              -> "отдыхает"
+        readinessPct >= READY_THRESHOLD   -> "ready"
+        readinessPct >= PARTIAL_THRESHOLD -> "almost"
+        else                              -> "resting"
     }
 
     private fun parseInstant(s: String): Instant? = try {

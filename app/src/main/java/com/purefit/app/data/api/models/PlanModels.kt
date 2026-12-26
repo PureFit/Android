@@ -3,30 +3,30 @@ package com.purefit.app.data.api.models
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
 enum class PlanType(val label: String, val description: String) {
-    Performance("Спорт и соревнования", "Стать сильнее и быстрее в своём виде спорта, подойти к старту на пике."),
-    Mix("Всего понемногу", "Немного всего: сила, кардио и подвижность — без фанатизма."),
-    BodyComposition("Форма тела", "Снизить жир и подтянуть тело без лишних заморочек."),
-    AestheticShaping("Красивый рельеф", "Выделить мышцы, добавить рельеф и улучшить пропорции."),
-    HealthRehab("Здоровье и восстановление", "Укрепить здоровье, убрать дискомфорт, стать подвижнее.")
+    Performance("Sport & competitions", "Get stronger and faster for your sport, peak at race day."),
+    Mix("A bit of everything", "Strength, cardio and mobility without going overboard."),
+    BodyComposition("Body composition", "Reduce fat and tone up without the hassle."),
+    AestheticShaping("Aesthetic shaping", "Highlight muscles, add definition and improve proportions."),
+    HealthRehab("Health & recovery", "Improve health, reduce discomfort, become more mobile.")
 }
 
 enum class PlanSubType(val label: String, val description: String = "") {
     // Performance
-    Competitions("Подготовка к старту", "План подводит к дате: сначала база, потом сила и пик, за неделю до старта нагрузка снижается."),
-    StrengthGain("Рост силовых", "Линейная прогрессия нагрузок: каждую неделю становишься сильнее."),
-    Endurance("Выносливость", "Акцент на кардио и функциональные тренировки."),
+    Competitions("Competition prep", "Plan builds up to a date: base first, then strength and peak, deload before the event."),
+    StrengthGain("Strength gain", "Linear load progression: get stronger every week."),
+    Endurance("Endurance", "Focus on cardio and functional training."),
     // Mix
-    Custom("Своя комбинация", "Сам выбираешь мышцы, упражнения и приоритеты."),
+    Custom("Custom mix", "Choose your own muscles, exercises and priorities."),
     // BodyComposition
-    FatLoss("Снижение жира", "Дефицит через нагрузку: жиросжигающие протоколы и кардио."),
-    Hypertrophy("Набор массы", "Объём и прогрессия: растишь мышцы грамотно и равномерно."),
+    FatLoss("Fat loss", "Deficit through load: fat-burning protocols and cardio."),
+    Hypertrophy("Hypertrophy", "Volume and progression: build muscle smart and evenly."),
     // AestheticShaping
-    BodyPartFocus("Акцент на зону", "Акцент на нужную зону — остальное для поддержки."),
-    FullBodyRelief("Рельеф всего тела", "Интервальные и метаболические нагрузки на весь корпус."),
+    BodyPartFocus("Body part focus", "Focus on the target area, the rest is for support."),
+    FullBodyRelief("Full body definition", "Interval and metabolic loads for the whole body."),
     // HealthRehab
-    PostureAndBack("Осанка и спина", "Коррекция осанки, снятие напряжения, укрепление кора."),
-    MobilityFlexibility("Мобильность", "Суставная гимнастика, растяжка и функциональная подвижность."),
-    GFP("Общая физподготовка", "Универсальная подготовка: сила, кардио, ловкость, координация.")
+    PostureAndBack("Posture & back", "Posture correction, tension relief, core strengthening."),
+    MobilityFlexibility("Mobility", "Joint exercises, stretching and functional mobility."),
+    GFP("General fitness", "Universal prep: strength, cardio, agility, coordination.")
 }
 
 fun PlanType.subTypes(): List<PlanSubType> = when (this) {
@@ -37,11 +37,11 @@ fun PlanType.subTypes(): List<PlanSubType> = when (this) {
     PlanType.HealthRehab    -> listOf(PlanSubType.PostureAndBack, PlanSubType.MobilityFlexibility, PlanSubType.GFP)
 }
 
-// Подтипы без специфичных вопросов
+// Subtypes without specific questions
 fun PlanSubType.hasGoalMetadata(): Boolean = this !in listOf(
     PlanSubType.FullBodyRelief,
     PlanSubType.MobilityFlexibility,
-    PlanSubType.Custom  // у Custom тоже есть поля, но они не обязательны
+    PlanSubType.Custom  // Custom has fields too, but they are optional
 )
 
 // ─── GoalMetadata state (ViewModel-side, не DTO) ───────────────────────────────
@@ -61,7 +61,7 @@ sealed class GoalMetadataState {
     ) : GoalMetadataState()
 
     data class Endurance(
-        var activity: String = "Бег",
+        var activity: String = "Running",
         var currentResult: String = "",
         var targetResult: String = ""
     ) : GoalMetadataState()
@@ -86,7 +86,7 @@ sealed class GoalMetadataState {
 
     data class BodyPartFocus(
         var bodyPart: String = "",
-        var characteristic: String = "Рельеф"  // Рельеф | Масса
+        var characteristic: String = "Definition"  // Definition | Mass
     ) : GoalMetadataState()
 
     data class PostureAndBack(
@@ -119,7 +119,7 @@ fun PlanSubType.emptyMetadataState(): GoalMetadataState = when (this) {
 data class CreatePlanRequest(
     val planType: String,
     val planSubType: String,
-    val goalMetadata: String,       // JSON строка
+    val goalMetadata: String,       // JSON string
     val sessionsPerWeek: Int,
     val sessionDurationMinutes: Int,
     val availableEquipment: List<String>,
@@ -172,7 +172,7 @@ data class PlanWeekSkeletonDto(
     val endDate: String
 )
 
-// ─── Общие опции для UI ───────────────────────────────────────────────────────
+// ─── Common UI options ───────────────────────────────────────────────────────
 
 // English values matching exercise catalog equipment names exactly
 val equipmentOptions = listOf(
@@ -183,21 +183,21 @@ val equipmentOptions = listOf(
 )
 
 val muscleOptions = listOf(
-    "Грудь", "Спина", "Плечи", "Бицепс", "Трицепс",
-    "Пресс/Кор", "Ноги", "Ягодицы", "Предплечья"
+    "Chest", "Back", "Shoulders", "Biceps", "Triceps",
+    "Abs/Core", "Legs", "Glutes", "Forearms"
 )
 
 val bodyPartOptions = listOf(
-    "Грудь", "Спина", "Плечи", "Руки", "Пресс", "Ноги", "Ягодицы"
+    "Chest", "Back", "Shoulders", "Arms", "Abs", "Legs", "Glutes"
 )
 
-val enduranceActivities = listOf("Бег", "Велосипед", "Плавание", "Лыжи", "Гребля")
+val enduranceActivities = listOf("Running", "Cycling", "Swimming", "Skiing", "Rowing")
 
 val predefinedSports = listOf(
-    "Бег", "Плавание", "Велоспорт", "Триатлон", "Лыжи",
-    "Футбол", "Баскетбол", "Волейбол", "Теннис",
-    "Борьба", "Бокс", "ММА", "Дзюдо",
-    "Пауэрлифтинг", "Тяжёлая атлетика", "Кроссфит"
+    "Running", "Swimming", "Cycling", "Triathlon", "Skiing",
+    "Football", "Basketball", "Volleyball", "Tennis",
+    "Wrestling", "Boxing", "MMA", "Judo",
+    "Powerlifting", "Weightlifting", "CrossFit"
 )
 
 val planDurationOptions = listOf(4, 6, 8, 10, 12)

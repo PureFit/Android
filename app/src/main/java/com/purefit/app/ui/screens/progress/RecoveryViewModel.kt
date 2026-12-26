@@ -18,10 +18,10 @@ import java.time.Instant
 // ── Time switcher offset options ──────────────────────────────────────────────
 
 enum class RecoveryTimeOffset(val label: String, val hours: Float) {
-    Now("Сейчас", 0f),
-    Plus12h("+12 ч", 12f),
-    PlusDay("+сутки", 24f),
-    PlusTwoDays("+двое суток", 48f)
+    Now("Now", 0f),
+    Plus12h("+12 h", 12f),
+    PlusDay("+1 day", 24f),
+    PlusTwoDays("+2 days", 48f)
 }
 
 // ── Per-muscle display item ───────────────────────────────────────────────────
@@ -116,7 +116,7 @@ class RecoveryViewModel(
             val hoursRemaining = RecoveryDecay.hoursRemaining(dto, now)
             MuscleRecoveryItem(
                 muscleId = dto.muscleId,
-                nameRu = muscleIdToRu(dto.muscleId),
+                nameRu = muscleIdToDisplayName(dto.muscleId),
                 readinessPct = readiness,
                 hoursRemaining = hoursRemaining,
                 isCalculating = dto.status == "calculating",
@@ -149,29 +149,29 @@ class RecoveryViewModel(
     companion object {
         /** Readable Russian name for each SVG muscle id.
          *  Uses the 15-group naming from MuscleSvgMap. */
-        fun muscleIdToRu(id: String): String = when (id) {
-            "chest"        -> "Грудь"
-            "lats"         -> "Спина"
-            "lowerBack"    -> "Поясница"
-            "neck"         -> "Поясница"
-            "rotatorCuffs" -> "Спина"
-            "traps"        -> "Трапеции"
-            "frontDelts"   -> "Плечи"
-            "sideDelts"    -> "Плечи"
-            "rearDelts"    -> "Плечи"
-            "biceps"       -> "Бицепс"
-            "triceps"      -> "Трицепс"
-            "forearms"     -> "Предплечья"
-            "abs"          -> "Пресс"
-            "obliques"     -> "Косые"
-            "glutes"       -> "Ягодицы"
-            "quads"        -> "Квадрицепс"
-            "hamstrings"   -> "Задняя часть бедра"
-            "adductors"    -> "Внутренняя часть бедра"
-            "abductors"    -> "Внутренняя часть бедра"
-            "calves"       -> "Икры"
-            "shins"        -> "Икры"
-            else           -> { android.util.Log.w("RecoveryVM", "Unknown muscle id: '$id'"); "Неизвестная мышца" }
+        fun muscleIdToDisplayName(id: String): String = when (id) {
+            "chest"        -> "Chest"
+            "lats"         -> "Back"
+            "lowerBack"    -> "Lower back"
+            "neck"         -> "Neck"
+            "rotatorCuffs" -> "Back"
+            "traps"        -> "Traps"
+            "frontDelts"   -> "Shoulders"
+            "sideDelts"    -> "Shoulders"
+            "rearDelts"    -> "Shoulders"
+            "biceps"       -> "Biceps"
+            "triceps"      -> "Triceps"
+            "forearms"     -> "Forearms"
+            "abs"          -> "Abs"
+            "obliques"     -> "Obliques"
+            "glutes"       -> "Glutes"
+            "quads"        -> "Quads"
+            "hamstrings"   -> "Hamstrings"
+            "adductors"    -> "Inner thigh"
+            "abductors"    -> "Inner thigh"
+            "calves"       -> "Calves"
+            "shins"        -> "Calves"
+            else           -> { android.util.Log.w("RecoveryVM", "Unknown muscle id: '$id'"); "Unknown muscle" }
         }
 
         fun factory(context: Context) = object : ViewModelProvider.Factory {

@@ -2359,7 +2359,7 @@ private fun WorkoutLoadCard(
                             .take(5)
                             .forEach { muscle ->
                                 val barColor = muscleLoadColor(muscle.load)
-                                val muscleNameRu = com.purefit.app.ui.screens.catalog.MuscleSvgMap.getRuName(muscle.id)
+                                val muscleNameRu = com.purefit.app.ui.screens.catalog.MuscleSvgMap.getDisplayName(muscle.id)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()

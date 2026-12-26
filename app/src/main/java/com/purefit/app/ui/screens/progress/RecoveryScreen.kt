@@ -61,10 +61,10 @@ fun RecoveryScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = colors.onBackground)
+                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.onBackground)
             }
             Text(
-                text = "Восстановление",
+                text = "Recovery",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground,
@@ -123,8 +123,8 @@ fun RecoveryScreen(
         if (state.items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Все мышцы отдохнули", color = Lime, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text("Данные появятся после первой тренировки", color = colors.textHint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text("All muscles recovered", color = Lime, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Data will appear after your first workout", color = colors.textHint, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             return@Column
@@ -156,10 +156,10 @@ fun RecoveryScreen(
                 val readyItems = state.items.filter { it.readinessPct >= RecoveryDecay.READY_THRESHOLD }
                 val restingItems = state.items.filter { it.readinessPct < RecoveryDecay.READY_THRESHOLD }
                 val summaryText = when {
-                    readyItems.size == state.items.size -> "Все мышцы отдохнули"
-                    restingItems.size == state.items.size -> "Все мышцы отдыхают"
-                    readyItems.isNotEmpty() -> "Готовы: ${readyItems.joinToString(", ") { it.nameRu }}"
-                    else -> "Все мышцы отдыхают"
+                    readyItems.size == state.items.size -> "All muscles recovered"
+                    restingItems.size == state.items.size -> "All muscles are resting"
+                    readyItems.isNotEmpty() -> "Ready: ${readyItems.joinToString(", ") { it.nameRu }}"
+                    else -> "All muscles are resting"
                 }
                 Text(
                     text = summaryText,
@@ -169,7 +169,7 @@ fun RecoveryScreen(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 )
                 Text(
-                    text = "Оценка. Если что-то болит, ориентируйся на самочувствие",
+                    text = "Estimate. If something hurts, trust how you feel.",
                     color = colors.onBackground.copy(alpha = 0.4f),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -261,7 +261,7 @@ private fun MuscleRecoveryRow(
                 if (item.isCalculating) {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Считаем усталость…",
+                        text = "Calculating fatigue...",
                         color = colors.onBackground.copy(alpha = 0.4f),
                         fontSize = 12.sp
                     )
@@ -303,7 +303,7 @@ private fun MuscleRecoveryRow(
                 )
             } else {
                 Text(
-                    text = "готово",
+                    text = "ready",
                     color = MuscleReady,
                     fontSize = 12.sp
                 )
@@ -318,18 +318,18 @@ private fun readinessColor(pct: Float): Color = when {
     else                                   -> MuscleRest
 }
 
-/** e.g. 25.5h → "завтра в 14:00" or "через 3 ч" */
+/** e.g. 25.5h -> "in 3 h" or "01.15 at 14:00" */
 private fun formatReadyTime(hoursRemaining: Float): String {
-    if (hoursRemaining <= 0f) return "готово"
+    if (hoursRemaining <= 0f) return "ready"
     val totalMinutes = (hoursRemaining * 60).roundToInt()
     val h = totalMinutes / 60
     val m = totalMinutes % 60
     return when {
-        h == 0 -> "через $m мин"
-        h < 24 -> "через $h ч"
+        h == 0 -> "in $m min"
+        h < 24 -> "in $h h"
         else   -> {
             val readyAt = Instant.now().plus(hoursRemaining.toLong(), ChronoUnit.HOURS)
-            val fmt = DateTimeFormatter.ofPattern("dd.MM в HH:mm").withZone(ZoneId.systemDefault())
+            val fmt = DateTimeFormatter.ofPattern("dd.MM 'at' HH:mm").withZone(ZoneId.systemDefault())
             fmt.format(readyAt)
         }
     }

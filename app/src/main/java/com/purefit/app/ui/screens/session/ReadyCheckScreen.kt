@@ -95,7 +95,7 @@ class ReadyCheckViewModel(
                         val hoursRem = RecoveryDecay.hoursRemaining(dto)
                         MuscleWarning(
                             name = dto.muscleId,
-                            nameRu = MuscleSvgRuName.get(dto.muscleId),
+                            nameRu = MuscleSvgDisplayName.get(dto.muscleId),
                             readinessPct = readiness,
                             hoursUntilReady = if (hoursRem > 0f) hoursRem.toLong() else null
                         )
@@ -119,21 +119,21 @@ class ReadyCheckViewModel(
     }
 }
 
-// Simple muscle name → Russian name mapping (subset)
-private object MuscleSvgRuName {
+// Simple muscle name -> English name mapping (subset)
+private object MuscleSvgDisplayName {
     private val map = mapOf(
-        "chest" to "Грудь", "pecs" to "Грудь", "pectorals" to "Грудь",
-        "lats" to "Широчайшие", "back" to "Спина", "upperBack" to "Верхняя спина",
-        "lowerBack" to "Нижняя спина", "traps" to "Трапеции",
-        "deltoids" to "Дельты", "frontDelts" to "Передние дельты",
-        "sideDelts" to "Боковые дельты", "rearDelts" to "Задние дельты",
-        "biceps" to "Бицепс", "triceps" to "Трицепс", "forearms" to "Предплечья",
-        "quads" to "Квадрицепс", "hamstrings" to "Бицепс бедра",
-        "glutes" to "Ягодицы", "calves" to "Икры",
-        "abs" to "Пресс", "obliques" to "Косые", "core" to "Корпус",
-        "hipFlexors" to "Сгибатели бедра", "adductors" to "Приводящие",
-        "abductors" to "Отводящие", "neck" to "Шея", "shins" to "Голени",
-        "rotatorCuffs" to "Вращательная манжета"
+        "chest" to "Chest", "pecs" to "Chest", "pectorals" to "Chest",
+        "lats" to "Lats", "back" to "Back", "upperBack" to "Upper back",
+        "lowerBack" to "Lower back", "traps" to "Traps",
+        "deltoids" to "Delts", "frontDelts" to "Front delts",
+        "sideDelts" to "Side delts", "rearDelts" to "Rear delts",
+        "biceps" to "Biceps", "triceps" to "Triceps", "forearms" to "Forearms",
+        "quads" to "Quads", "hamstrings" to "Hamstrings",
+        "glutes" to "Glutes", "calves" to "Calves",
+        "abs" to "Abs", "obliques" to "Obliques", "core" to "Core",
+        "hipFlexors" to "Hip flexors", "adductors" to "Adductors",
+        "abductors" to "Abductors", "neck" to "Neck", "shins" to "Shins",
+        "rotatorCuffs" to "Rotator cuffs"
     )
     fun get(name: String): String = map[name] ?: map.entries.firstOrNull {
         name.lowercase().contains(it.key.lowercase()) || it.key.lowercase().contains(name.lowercase())
@@ -185,9 +185,9 @@ private fun ReadyCheckContent(
     colors: com.purefit.app.ui.theme.AppColors
 ) {
     val title = when (warnings.size) {
-        1 -> "${warnings[0].nameRu} ещё не отдохнула"
-        2 -> "${warnings[0].nameRu} и ${warnings[1].nameRu} ещё не отдохнули"
-        else -> "Не все мышцы отдохнули"
+        1 -> "${warnings[0].nameRu} not fully recovered"
+        2 -> "${warnings[0].nameRu} and ${warnings[1].nameRu} not recovered"
+        else -> "Not all muscles are recovered"
     }
 
     Column(
@@ -205,7 +205,7 @@ private fun ReadyCheckContent(
                 Icon(Icons.Default.ArrowBack, null, tint = colors.onBackground)
             }
             Text(
-                "Перед стартом",
+                "Before you start",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground,
@@ -240,7 +240,7 @@ private fun ReadyCheckContent(
             item {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Оценка по нагрузке. Если что-то болит, ориентируйся на самочувствие.",
+                    "Based on workout load. If something hurts, trust how you feel.",
                     fontSize = 12.sp,
                     color = colors.textSecondary
                 )
@@ -262,7 +262,7 @@ private fun ReadyCheckContent(
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant, contentColor = colors.onBackground)
             ) {
-                Text("Начать как есть", fontWeight = FontWeight.Bold)
+                Text("Start anyway", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -296,7 +296,7 @@ private fun MuscleWarningRow(warning: MuscleWarning, colors: com.purefit.app.ui.
             Text("${warning.readinessPct.toInt()}%", fontWeight = FontWeight.Bold, color = barColor, fontSize = 15.sp)
             if (warning.hoursUntilReady != null) {
                 Text(
-                    "через ${formatHours(warning.hoursUntilReady)}",
+                    "in ${formatHours(warning.hoursUntilReady)}",
                     fontSize = 11.sp,
                     color = colors.textSecondary
                 )
@@ -306,7 +306,7 @@ private fun MuscleWarningRow(warning: MuscleWarning, colors: com.purefit.app.ui.
 }
 
 private fun formatHours(hours: Long): String = when {
-    hours < 1  -> "< 1 ч"
-    hours < 24 -> "$hours ч"
-    else       -> "${hours / 24} д ${hours % 24} ч"
+    hours < 1  -> "< 1 h"
+    hours < 24 -> "$hours h"
+    else       -> "${hours / 24} d ${hours % 24} h"
 }
