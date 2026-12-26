@@ -47,49 +47,11 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableColumn
 
-// ── Muscle group aggregation ──────────────────────────────────────────────────
+// ── Muscle group aggregation (unified via MuscleSvgMap) ──────────────────────
 
-private fun muscleToGroupRu(key: String): String {
-    val k = key.lowercase()
-    return when {
-        k.contains("pec") || k.contains("chest")                     -> "Грудь"
-        k.contains("lat") || (k.contains("back") && !k.contains("lower")) -> "Широчайшие"
-        k.contains("lowerback") || k.contains("lower_back") || k.contains("erector") -> "Нижняя спина"
-        k.contains("trap")                                            -> "Трапеции"
-        k.contains("rhomboid")                                        -> "Ромбовидные"
-        k.contains("frontdelt") || k.contains("front_delt") || k.contains("anteriordelt") -> "Передние дельты"
-        k.contains("sidedelt") || k.contains("side_delt") || k.contains("lateraldelt")    -> "Боковые дельты"
-        k.contains("reardelt") || k.contains("rear_delt") || k.contains("posteriordelt")  -> "Задние дельты"
-        k.contains("delt") || k.contains("shoulder")                 -> "Плечи"
-        k.contains("tricep")                                          -> "Трицепс"
-        k.contains("bicep")                                           -> "Бицепс"
-        k.contains("forearm")                                         -> "Предплечья"
-        k.contains("quad")                                            -> "Квадрицепс"
-        k.contains("hamstring")                                       -> "Бицепс бедра"
-        k.contains("glute")                                           -> "Ягодицы"
-        k.contains("calf") || k.contains("calve")                    -> "Икры"
-        k.contains("shin") || k.contains("tibial")                   -> "Голени"
-        k.contains("adduct")                                          -> "Приводящие"
-        k.contains("abduct")                                          -> "Отводящие"
-        k.contains("hipflex") || k.contains("hip_flex")              -> "Сгибатели бедра"
-        k.contains("obliq")                                           -> "Косые"
-        k.contains("abs") || k.contains("abdomin")                   -> "Пресс"
-        k.contains("core")                                            -> "Корпус"
-        k.contains("neck")                                            -> "Шея"
-        k.contains("rotator")                                         -> "Вращательная манжета"
-        else -> com.purefit.app.ui.screens.catalog.MuscleSvgMap.getRuName(key)
-    }
-}
-
-/** Merge sub-muscles into groups and sum percentages. */
-private fun aggregateMuscleGroups(raw: Map<String, Float>): Map<String, Float> {
-    val grouped = mutableMapOf<String, Float>()
-    for ((k, v) in raw) {
-        val group = muscleToGroupRu(k)
-        grouped[group] = (grouped[group] ?: 0f) + v
-    }
-    return grouped
-}
+/** Convert WorkoutLoadDto.muscles to the Map<String,Float> format used by MuscleMapSheet. */
+private fun loadMusclesAsPercentages(muscles: List<MuscleLoadItem>): Map<String, Float> =
+    muscles.associate { it.id to it.load.toFloat() }
 
 // ── Duration estimate ─────────────────────────────────────────────────────────
 
@@ -223,9 +185,10 @@ fun TrainingSetDetailScreen(
     var showMuscleMap by remember { mutableStateOf(false) }
 
     val currentSet = set
-    // Effective percentages: prefer server values, fall back to client-computed
+    // Effective percentages: prefer AI load result muscles, fall back to server musclePercentages, then client-computed
     val effectiveMusclePercentages: Map<String, Float>? =
-        currentSet?.musclePercentages?.takeIf { it.any { e -> e.value > 0f } }
+        loadResult?.muscles?.takeIf { it.isNotEmpty() }?.let { loadMusclesAsPercentages(it) }
+            ?: currentSet?.musclePercentages?.takeIf { it.any { e -> e.value > 0f } }
             ?: clientMusclePercentages.takeIf { it.isNotEmpty() }
     if (showMuscleMap && currentSet != null && !effectiveMusclePercentages.isNullOrEmpty()) {
         com.purefit.app.ui.components.MuscleMapSheet(
@@ -2385,7 +2348,7 @@ private fun WorkoutLoadCard(
                             .take(5)
                             .forEach { muscle ->
                                 val barColor = muscleLoadColor(muscle.load)
-                                val muscleNameRu = muscleToGroupRu(muscle.id)
+                                val muscleNameRu = com.purefit.app.ui.screens.catalog.MuscleSvgMap.getRuName(muscle.id)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
