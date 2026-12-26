@@ -116,6 +116,8 @@ fun CreateWorkoutScreen(
     var showPicker by remember { mutableStateOf(false) }
     var pickerResult by remember { mutableStateOf<List<ExerciseDto>>(emptyList()) }
     var showArranger by remember { mutableStateOf(false) }
+    // When non-null, exercises from picker go directly into this block (no arranger)
+    var addToBlockId by remember { mutableStateOf<String?>(null) }
 
     val canSave = name.isNotBlank() && blocks.any { it.entries.isNotEmpty() }
     val hasExercises = blocks.any { it.entries.isNotEmpty() }
@@ -326,7 +328,7 @@ fun CreateWorkoutScreen(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
-                            ) { showPicker = true }
+                            ) { addToBlockId = null; showPicker = true }
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -407,7 +409,7 @@ fun CreateWorkoutScreen(
                             onRemoveBlock = if (blocks.size > 1) {
                                 { blocks = blocks.toMutableList().also { it.removeAt(blockIndex) } }
                             } else null,
-                            onAddExercise = { showPicker = true }
+                            onAddExercise = { addToBlockId = block.id; showPicker = true }
                         )
                     }
                 }
@@ -599,10 +601,29 @@ fun CreateWorkoutScreen(
         exit = slideOutVertically(tween(300)) { it }
     ) {
         ExercisePickerScreen(
-            onBack = { showPicker = false },
+            onBack = { showPicker = false; addToBlockId = null },
             onConfirm = { exercises ->
-                pickerResult = exercises
-                showArranger = true
+                val targetId = addToBlockId
+                if (targetId != null) {
+                    // Add directly to the target block — no arranger needed
+                    val newEntries = exercises.map { ex ->
+                        DraftEntry(
+                            exerciseId = ex.id,
+                            exerciseName = ex.name,
+                            nameRu = ex.nameRu,
+                            gifUrl = ex.gifUrl,
+                            exerciseTypeId = ex.exerciseTypes.firstOrNull()?.id ?: ""
+                        )
+                    }
+                    blocks = blocks.map { b ->
+                        if (b.id == targetId) b.copy(entries = b.entries + newEntries) else b
+                    }
+                    showPicker = false
+                    addToBlockId = null
+                } else {
+                    pickerResult = exercises
+                    showArranger = true
+                }
             }
         )
     }
