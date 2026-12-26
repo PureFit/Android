@@ -271,7 +271,7 @@ private fun ReadyCheckContent(
 @Composable
 private fun MuscleWarningRow(warning: MuscleWarning, colors: com.purefit.app.ui.theme.AppColors) {
     val barColor = when {
-        warning.readinessPct >= RecoveryCalculator.Config.PARTIAL_THRESHOLD -> Lime
+        warning.readinessPct >= RecoveryDecay.PARTIAL_THRESHOLD -> Lime
         else -> Color(0xFFFF7A3D)
     }
 
